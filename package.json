@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server": "node backend/server.js",
+    "server:dev": "nodemon backend/server.js",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"

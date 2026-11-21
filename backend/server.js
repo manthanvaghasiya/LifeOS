@@ -67,32 +67,52 @@ app.get('/ping', (req, res) => {
 });
 
 // --- MongoDB Serverless Connection Management ---
-let cachedPromise = null;
+// Fail fast if disconnected instead of hanging queries for 10 seconds in buffer
+mongoose.set('bufferCommands', false);
+
+let cached = global.mongoose;
+if (!cached) {
+  cached = global.mongoose = { conn: null, promise: null };
+}
 
 const connectDB = async () => {
-  if (mongoose.connection.readyState >= 1) return mongoose.connection;
+  if (cached.conn && mongoose.connection.readyState === 1) {
+    return cached.conn;
+  }
 
   if (!process.env.MONGO_URI) {
     throw new Error('MONGO_URI is missing. Please set MONGO_URI in your environment variables.');
   }
 
-  if (!cachedPromise) {
-    cachedPromise = mongoose
-      .connect(process.env.MONGO_URI, {
-        serverSelectionTimeoutMS: 5000,
-      })
+  if (!cached.promise) {
+    const opts = {
+      bufferCommands: false,
+      serverSelectionTimeoutMS: 5000,
+    };
+
+    cached.promise = mongoose
+      .connect(process.env.MONGO_URI, opts)
       .then((conn) => {
         console.log(`MongoDB Connected: ${conn.connection.host}`);
         return conn;
       })
       .catch((error) => {
-        cachedPromise = null;
+        cached.promise = null;
+        cached.conn = null;
         console.error(`MongoDB connection failed: ${error.message}`);
         throw error;
       });
   }
 
-  return cachedPromise;
+  try {
+    cached.conn = await cached.promise;
+  } catch (error) {
+    cached.promise = null;
+    cached.conn = null;
+    throw error;
+  }
+
+  return cached.conn;
 };
 
 // Initiate connection eagerly
@@ -101,7 +121,7 @@ connectDB().catch(() => {});
 // Middleware to ensure DB connection is ready before servicing API requests
 app.use(async (req, res, next) => {
   // Allow health checks and ping to run without blocking on DB connection
-  if (req.path === '/ping' || req.path === '/api/health') {
+  if (req.path === '/ping' || req.path === '/api/health' || req.path === '/health') {
     return next();
   }
 
