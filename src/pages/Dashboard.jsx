@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import API from '../services/api';
 import { generateInsights } from '../utils/smartInsights';
 import { addXP } from '../utils/gamification';
+import { isHabitCompletedOnDate, getTodayStr } from '../utils/habitUtils';
 import { useToast } from '../context/ToastContext';
 import { Haptics } from '../utils/haptics';
 
@@ -135,7 +136,7 @@ const Dashboard = () => {
     };
   }, [transactions, thisMonthTransactions]);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayStr();
   
   const pendingTasks = useMemo(() => tasks.filter(t => !t.isCompleted).sort((a, b) => {
       const pOrder = { 'High': 1, 'Medium': 2, 'Low': 3 };
@@ -203,12 +204,48 @@ const Dashboard = () => {
     }
 
     try { 
-        await API.put(`/habits/${id}/toggle`, { date: todayStr }); 
+        const res = await API.put(`/habits/${id}/toggle`, { date: todayStr });
+        setHabits(prev => prev.map(h => h._id === id ? res.data : h));
     } catch (err) { 
         toast.error("Failed to sync habit.");
         fetchAllData(); 
     } 
   }, [habits, todayStr, toast]);
+
+  const handleLogHabit = useCallback(async (id, date, payload) => {
+    const habit = habits.find(h => h._id === id);
+    const wasCompleted = isHabitCompletedOnDate(habit, date);
+
+    try {
+      const res = await API.put(`/habits/${id}/log`, { date, ...payload });
+      const updated = res.data;
+      setHabits(prev => prev.map(h => h._id === id ? updated : h));
+
+      const isNowCompleted = isHabitCompletedOnDate(updated, date);
+      if (!wasCompleted && isNowCompleted) {
+        const currentMonthPrefix = date.slice(0, 7);
+        const monthlyProgress = updated.completedDates.filter(d => d.startsWith(currentMonthPrefix)).length;
+
+        if (monthlyProgress === updated.target) {
+          triggerConfetti();
+          addXP(50);
+          Haptics.success();
+          toast.success(`🎯 Target Smashed! ${updated.title} completed for the month!`);
+        } else {
+          addXP(10);
+          Haptics.light();
+        }
+      } else {
+        Haptics.light();
+      }
+      return updated;
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to log habit.");
+      fetchAllData();
+      throw err;
+    }
+  }, [habits, toast]);
 
   // 2. Goals
   const handleToggleGoal = useCallback(async (id) => { 
@@ -288,7 +325,8 @@ const Dashboard = () => {
                 <div className="lg:absolute lg:inset-0 h-full">
                   <HabitSection 
                     habits={habits} 
-                    onToggle={handleToggleHabit} 
+                    onToggle={handleToggleHabit}
+                    onLogHabit={handleLogHabit}
                   />
                 </div>
               </div>
