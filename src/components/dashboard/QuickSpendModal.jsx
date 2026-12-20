@@ -54,6 +54,7 @@ const QuickSpendModal = ({ onClose, onSuccess }) => {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [paymentMode, setPaymentMode] = useState('Bank');
+  const [bankAccountName, setBankAccountName] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [loading, setLoading] = useState(false);
   const [animating, setAnimating] = useState(false);
@@ -61,7 +62,13 @@ const QuickSpendModal = ({ onClose, onSuccess }) => {
   const isSubmittingRef = useRef(false);
 
   const toast = useToast();
-  const { expenseCategories, incomeCategories, addCategory, loading: categoriesLoading } = useCategories();
+  const { expenseCategories, incomeCategories, bankAccounts, addCategory, loading: categoriesLoading } = useCategories();
+
+  useEffect(() => {
+    if (bankAccounts?.length > 0 && !bankAccountName) {
+      setBankAccountName(bankAccounts[0]);
+    }
+  }, [bankAccounts, bankAccountName]);
 
   const currentCategories = type === 'expense' ? expenseCategories : incomeCategories;
 
@@ -106,7 +113,8 @@ const QuickSpendModal = ({ onClose, onSuccess }) => {
         category,
         type: type, // Ensure correct type (income/expense)
         date: date, // Use the selected date
-        paymentMode // ✨ FIXED: Included paymentMode in API call
+        paymentMode, // ✨ FIXED: Included paymentMode in API call
+        bankAccountName: paymentMode === 'Bank' ? (bankAccountName || null) : null
       };
 
       const res = await API.post('/transactions', newTransaction);
@@ -246,6 +254,32 @@ const QuickSpendModal = ({ onClose, onSuccess }) => {
                  </button>
               </div>
             </div>
+
+            {/* BANK ACCOUNT CHIPS (When Bank mode is active and user has configured banks) */}
+            {paymentMode === 'Bank' && bankAccounts?.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider shrink-0 flex items-center gap-1">
+                  <Landmark className="w-3 h-3" /> Account:
+                </span>
+                {bankAccounts.map((bank) => (
+                  <button
+                    key={bank}
+                    type="button"
+                    onClick={() => {
+                      Haptics.selection();
+                      setBankAccountName(bank);
+                    }}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap border transition-all ${
+                      bankAccountName === bank
+                        ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 border-gray-900 dark:border-white shadow-sm'
+                        : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-300 border-transparent hover:bg-gray-200 dark:hover:bg-gray-700'
+                    }`}
+                  >
+                    {bank}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* 2. TITLE INPUT (Full Width) */}
             <div className="flex flex-col sm:flex-row gap-3">

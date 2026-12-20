@@ -15,7 +15,8 @@ const FinancialSummary = ({
   monthlyExpensesBank, 
   investmentBalance,
   monthLabel,
-  customBreakdown
+  customBreakdown,
+  onSelectSource
 }) => {
   
   const Card = ({ title, amount, icon: Icon, colorClass, bgClass, breakdown, customBreakdown }) => (
@@ -83,25 +84,47 @@ const FinancialSummary = ({
                     {/* Kept the text-white fix from before */}
                     <h2 className="text-3xl font-black mb-1 text-white">{formatCurrency(totalNetWorth)}</h2>
                     
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-medium text-indigo-100">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs font-medium text-indigo-100">
                         {bankBalances.length > 0 ? (
-                          bankBalances.map((b, index) => (
+                          bankBalances.map((b) => (
                             <React.Fragment key={b.name}>
-                              <span className="flex items-center gap-1 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => onSelectSource && onSelectSource(`bank:${b.name}`)}
+                                title={`Filter transactions for ${b.name}`}
+                                className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-0.5 transition ${
+                                  onSelectSource ? 'hover:bg-white/15 active:scale-95 cursor-pointer' : ''
+                                }`}
+                              >
                                 <Landmark className="w-3 h-3 flex-shrink-0" /> {b.name}: {formatCurrency(b.amount)}
-                              </span>
+                              </button>
                               <span className="w-1 h-1 bg-white/40 rounded-full flex-shrink-0"></span>
                             </React.Fragment>
                           ))
                         ) : (
                           <>
-                            <span className="flex items-center gap-1 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => onSelectSource && onSelectSource('mode:Bank')}
+                              className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-0.5 transition ${
+                                onSelectSource ? 'hover:bg-white/15 active:scale-95 cursor-pointer' : ''
+                              }`}
+                            >
                               <Landmark className="w-3 h-3 flex-shrink-0" /> Bank: {formatCurrency(bankBalance)}
-                            </span>
+                            </button>
                             <span className="w-1 h-1 bg-white/40 rounded-full flex-shrink-0"></span>
                           </>
                         )}
-                        <span className="flex items-center gap-1 whitespace-nowrap"><Banknote className="w-3 h-3 flex-shrink-0" /> Cash: {formatCurrency(cashBalance)}</span>
+                        <button
+                          type="button"
+                          onClick={() => onSelectSource && onSelectSource('mode:Cash')}
+                          title="Filter transactions for Cash"
+                          className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-0.5 transition ${
+                            onSelectSource ? 'hover:bg-white/15 active:scale-95 cursor-pointer' : ''
+                          }`}
+                        >
+                          <Banknote className="w-3 h-3 flex-shrink-0" /> Cash: {formatCurrency(cashBalance)}
+                        </button>
                     </div>
                 </div>
             </div>

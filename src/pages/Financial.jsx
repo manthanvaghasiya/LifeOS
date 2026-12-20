@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import API from '../services/api';
 import Papa from 'papaparse';
 import { formatCurrency, formatDate } from '../utils/helpers';
@@ -32,6 +32,17 @@ const Financial = () => {
   // Modal State
   const [showForm, setShowForm] = useState(false);
   const [editData, setEditData] = useState(null);
+
+  // Transaction Ledger Filter Coordination
+  const [selectedSource, setSelectedSource] = useState('all');
+  const [ledgerScope, setLedgerScope] = useState('month');
+  const ledgerRef = useRef(null);
+
+  const handleJumpToSource = (sourceKey) => {
+    setSelectedSource(sourceKey);
+    setLedgerScope('all');
+    ledgerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   useEffect(() => { fetchTransactions(); }, []);
 
@@ -196,7 +207,7 @@ const Financial = () => {
         Title: t.title, 
         Category: t.category, 
         Type: t.type.toUpperCase(), 
-        Source: t.paymentMode || 'Bank', 
+        Source: t.paymentMode === 'Bank' ? (t.bankAccountName || 'Bank') : (t.paymentMode || 'Bank'), 
         Amount: t.amount
         }));
         const csv = Papa.unparse(csvData);
@@ -267,6 +278,7 @@ const Financial = () => {
           investmentBalance={investmentBalance} 
           monthLabel={formattedMonth} 
           customBreakdown={currentMonthInvestmentBreakdown}
+          onSelectSource={handleJumpToSource}
         />
 
         {/* Analytics Section */}
@@ -285,12 +297,20 @@ const Financial = () => {
           </div>
         </div>
 
-        <TransactionTable 
-          transactions={currentMonthTransactions} 
-          onEdit={(t) => { setEditData(t); setShowForm(true); }} 
-          onDelete={handleDelete} 
-          monthLabel={formattedMonth} 
-        />
+        <div ref={ledgerRef} className="scroll-mt-24">
+          <TransactionTable 
+            transactions={currentMonthTransactions}
+            allTransactions={allTransactions}
+            bankAccounts={bankAccounts}
+            onEdit={(t) => { setEditData(t); setShowForm(true); }} 
+            onDelete={handleDelete} 
+            monthLabel={formattedMonth}
+            selectedSource={selectedSource}
+            onSourceChange={setSelectedSource}
+            timeScope={ledgerScope}
+            onTimeScopeChange={setLedgerScope}
+          />
+        </div>
 
         {showForm && (
           <TransactionForm 
