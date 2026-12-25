@@ -58,6 +58,7 @@ const Footer = () => {
             <h4 className="font-bold text-gray-900 dark:text-white mb-4">Product</h4>
             <ul className="space-y-2 text-sm">
               <li><Link to="/" className="text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors">Dashboard</Link></li>
+              <li><Link to="/routine" className="text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors">Business Routine</Link></li>
               <li><Link to="/transactions" className="text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors">Finance Tracker</Link></li>
               <li><Link to="/habits" className="text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors">Habit Builder</Link></li>
               <li><Link to="/goals" className="text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors">Goal Setting</Link></li>

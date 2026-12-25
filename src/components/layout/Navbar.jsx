@@ -17,13 +17,13 @@ const NavItem = ({ path, label, icon: Icon, isActive, isMobile }) => {
         className="relative flex flex-col items-center justify-center py-1 flex-1 select-none transition-transform duration-100 active:scale-90"
       >
         <div
-          className={`relative px-4 py-1.5 rounded-full transition-all duration-200 flex items-center justify-center ${
+          className={`relative px-2.5 sm:px-4 py-1.5 rounded-full transition-all duration-200 flex items-center justify-center ${
             isActive
               ? "bg-blue-600 text-white shadow-md shadow-blue-600/30 scale-105"
               : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           }`}
         >
-          <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />
+          <Icon size={19} strokeWidth={isActive ? 2.5 : 2} />
         </div>
         <span
           className={`text-[10px] font-bold tracking-tight mt-1 transition-colors ${
@@ -79,6 +79,7 @@ const Navbar = () => {
     { path: '/', label: 'Home', icon: LayoutDashboard }, // Fixed Home Link
     // { path: '/health', label: 'Health', icon: Activity },
     // { path: '/assets', label: 'Assets', icon: Briefcase },
+    { path: '/routine', label: 'Routine', icon: Briefcase },
     { path: '/habits', label: 'Habits', icon: CalendarCheck },
     { path: '/goals', label: 'Goals', icon: Target },
     { path: '/transactions', label: 'Finance', icon: TrendingUp },
@@ -242,7 +243,7 @@ const Navbar = () => {
         className="fixed left-3 right-3 z-50 lg:hidden select-none pointer-events-none"
         style={{ bottom: 'max(env(safe-area-inset-bottom, 0px), 0.75rem)' }}
       >
-        <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xl shadow-slate-950/20 rounded-[2rem] px-3 py-1.5 flex items-center justify-between pointer-events-auto">
+        <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-2xl shadow-slate-950/20 rounded-[2rem] px-2 sm:px-3 py-1.5 flex items-center justify-between pointer-events-auto">
           {navItems.map((item) => (
             <NavItem key={item.path} {...item} isActive={isActive(item.path)} isMobile={true} />
           ))}

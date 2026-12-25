@@ -6,6 +6,7 @@ const Habit = require('../models/Habit');
 const Goal = require('../models/Goal');
 const Note = require('../models/Note');
 const Task = require('../models/Task');
+const BusinessRoutine = require('../models/BusinessRoutine');
 const Health = require('../models/Health');
 const Asset = require('../models/Asset');
 const { protect } = require('../middleware/authMiddleware');
@@ -55,6 +56,7 @@ router.delete('/profile', protect, async (req, res) => {
       Goal.deleteMany({ user: userId }),
       Note.deleteMany({ user: userId }),
       Task.deleteMany({ user: userId }),
+      BusinessRoutine.deleteMany({ user: userId }),
       Health.deleteMany({ user: userId }),
       Asset.deleteMany({ user: userId }),
     ]);

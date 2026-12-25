@@ -15,6 +15,7 @@ const Home = lazy(() => import('./pages/Home'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Financial = lazy(() => import('./pages/Financial'));
 const Habits = lazy(() => import('./pages/Habits'));
+const Routine = lazy(() => import('./pages/Routine'));
 const Goals = lazy(() => import('./pages/Goals'));
 const Notes = lazy(() => import('./pages/Notes'));
 const Settings = lazy(() => import('./pages/Settings'));
@@ -51,6 +52,7 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
         <Route path="/" element={<NativePageTransition>{isAuthenticated ? <Dashboard /> : <Home />}</NativePageTransition>} />
         <Route path="/transactions" element={isAuthenticated ? <NativePageTransition><Financial /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/habits" element={isAuthenticated ? <NativePageTransition><Habits /></NativePageTransition> : <Navigate to="/login" />} />
+        <Route path="/routine" element={isAuthenticated ? <NativePageTransition><Routine /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/goals" element={isAuthenticated ? <NativePageTransition><Goals /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/notes" element={isAuthenticated ? <NativePageTransition><Notes /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/settings" element={isAuthenticated ? <NativePageTransition><Settings /></NativePageTransition> : <Navigate to="/login" />} />

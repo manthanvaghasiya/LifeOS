@@ -18,6 +18,9 @@ const UserSchema = new mongoose.Schema({
     bankAccounts: { type: [String], default: [] }
   },
 
+  // Tracks whether default business daily routine items have been seeded
+  routineInitialized: { type: Boolean, default: false },
+
   createdAt: { type: Date, default: Date.now }
 });
 
