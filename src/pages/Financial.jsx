@@ -6,6 +6,7 @@ import Papa from 'papaparse';
 import { formatCurrency, formatDate } from '../utils/helpers';
 // 1. IMPORT TOAST HOOK
 import { useToast } from '../context/ToastContext';
+import { useTheme } from '../context/ThemeContext';
 
 import FinancialHeader from '../components/financial/FinancialHeader';
 import FinancialSummary from '../components/financial/FinancialSummary';
@@ -33,6 +34,8 @@ const FINANCE_TABS = [
 const Financial = () => {
   // 2. INITIALIZE TOAST
   const toast = useToast();
+  const { uiStyle } = useTheme() || { uiStyle: 'minimal' };
+  const isClassic = uiStyle === 'classic';
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
   const activeTab = FINANCE_TABS.some((t) => t.id === rawTab) ? rawTab : 'overview';
@@ -301,11 +304,11 @@ const Financial = () => {
     .filter((t) => t.type === 'expense' && getTransactionScope(t) === 'personal' && t.category !== 'Investment' && !INVESTMENT_TYPES.includes(t.category))
     .reduce((acc, c) => acc + c.amount, 0);
 
-  if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center text-gray-400">Loading your finances...</div>;
+  if (loading) return <div className="min-h-screen bg-canvas flex items-center justify-center text-muted text-sm">Loading your finances...</div>;
 
   return (
-    <div className="min-h-screen bg-gray-50/50 dark:bg-gray-950/20 p-4 sm:p-6 pb-20">
-      <div className="max-w-7xl mx-auto space-y-8 animate-fade-in">
+    <div className="min-h-screen bg-canvas px-4 sm:px-6 lg:px-8 py-6 pb-24">
+      <div className="max-w-[1380px] mx-auto space-y-6 animate-fade-in">
         
         <FinancialHeader 
           viewDate={viewDate} 
@@ -314,8 +317,8 @@ const Financial = () => {
           onAdd={() => { setEditData(null); setShowForm(true); }} 
         />
 
-        {/* SUB-TAB NAVIGATION */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {/* SUB-TAB NAVIGATION (Moved into Desktop Topbar on lg+ in Soft Indigo Bento mode) */}
+        <div className={`${isClassic ? 'flex' : 'flex lg:hidden'} items-center gap-2 overflow-x-auto no-scrollbar pb-1`}>
           {FINANCE_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;

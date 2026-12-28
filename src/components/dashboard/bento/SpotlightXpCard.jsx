@@ -1,0 +1,61 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Sparkles, Flame, ArrowUpRight } from 'lucide-react';
+
+const SpotlightXpCard = ({ user, bestStreak = 0 }) => {
+  const level = Number(user?.level) || 1;
+  const currentXP = Number(user?.currentXP) || 0;
+  const requiredXP = Math.max(1, Number(user?.requiredXP) || 100);
+  const xpPct = Math.min(100, Math.round((currentXP / requiredXP) * 100));
+
+  return (
+    <div className="col-span-2 rounded-3xl bg-[#6C6CE5] text-white p-5 flex flex-col justify-between shadow-[0_14px_34px_rgba(108,108,229,0.28)] relative overflow-hidden">
+      {/* Subtle light reflection circle */}
+      <div className="pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full bg-white/10" />
+
+      <div className="relative z-10 space-y-3">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[10.5px] font-bold tracking-wide uppercase">
+          <Sparkles size={11} />
+          <span>Level {level}</span>
+        </div>
+
+        <div>
+          <div className="text-[11px] font-medium text-white/75">XP Progress</div>
+          <div className="text-[26px] font-bold leading-tight tabular mt-0.5">
+            {currentXP}
+            <span className="text-[12px] font-medium text-white/70"> / {requiredXP}</span>
+          </div>
+        </div>
+
+        <div className="w-full h-1.5 rounded-full bg-white/20 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-white transition-all duration-500"
+            style={{ width: `${xpPct}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="relative z-10 pt-4 mt-4 border-t border-white/15 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-[10.5px] font-medium text-white/75">Active Streak</div>
+            <div className="text-[20px] font-bold tabular leading-tight mt-0.5">{bestStreak}d</div>
+          </div>
+          <div className="w-9 h-9 rounded-2xl bg-white/15 flex items-center justify-center">
+            <Flame size={17} className="text-[#2DD4BF]" />
+          </div>
+        </div>
+
+        <Link
+          to="/review"
+          className="w-full py-2.5 px-3 rounded-full bg-[#141522] hover:bg-[#1E2034] text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-95 shadow-sm"
+        >
+          <span>Open Review</span>
+          <ArrowUpRight size={13} />
+        </Link>
+      </div>
+    </div>
+  );
+};
+
+export default SpotlightXpCard;

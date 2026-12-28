@@ -114,6 +114,25 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
   );
 };
 
+const ShellContainer = ({ isAuthenticated, children }) => {
+  const { uiStyle } = useTheme();
+  const isClassic = uiStyle === 'classic';
+  return (
+    <div
+      className={`flex flex-col min-h-[100dvh] bg-bento-canvas text-ink transition-[padding-left,background-color] duration-200 ease-out ${
+        isAuthenticated && !isClassic ? 'lg:pl-[96px]' : ''
+      }`}
+      style={{
+        paddingBottom: isAuthenticated
+          ? 'calc(4.75rem + env(safe-area-inset-bottom, 0px))'
+          : undefined,
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
 const App = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('token'));
 
@@ -170,19 +189,10 @@ const App = () => {
         <ToastProvider>
           <Router>
             <NativeShellBridge />
-            {/* Main App Container
-              - Uses 100dvh for dynamic mobile viewport support.
-              - Preserves mobile padding logic with safe-area-inset for bottom navigation.
-            */}
-            <div
-              className="flex flex-col min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300"
-              style={{
-                paddingBottom: isAuthenticated
-                  ? 'calc(5.5rem + env(safe-area-inset-bottom, 0px))'
-                  : undefined,
-              }}
-            >
-              {isAuthenticated && <Navbar />}
+            <ShellContainer isAuthenticated={isAuthenticated}>
+              {isAuthenticated && (
+                <Navbar onQuickAdd={() => setGlobalQuickSpend(true)} />
+              )}
 
               {/* GLOBAL LEVEL UP MODAL */}
               {showLevelUp && (
@@ -215,7 +225,7 @@ const App = () => {
 
               {isAuthenticated && <Footer />}
               <OfflineSyncPill />
-            </div>
+            </ShellContainer>
           </Router>
         </ToastProvider>
       </AuthProvider>

@@ -1,68 +1,85 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  // Add this specific line:
-  darkMode: 'class', 
-  
+  darkMode: 'class',
   content: [
     "./src/**/*.{js,jsx,ts,tsx}",
-    "./public/index.html"
+    "./index.html"
   ],
   theme: {
     extend: {
       colors: {
-        background: "#FFFFFF",
-        surface: "#F8FAFC",
-        primary: "#6491DE",
-        "primary-hover": "#4B7AC7",
-        secondary: "#073D7F",
-        "text-main": "#073D7F",
-        "text-body": "#334155",
-        "text-muted": "#64748B",
-        success: "#10B981",
-        error: "#EF4444",
-        warning: "#F59E0B",
+        // Semantic design-system tokens backed by CSS custom properties
+        canvas: "var(--bg-primary)",
+        subtle: "var(--bg-secondary)",
+        surface: "var(--bg-surface)",
+        ink: "var(--text-primary)",
+        muted: "var(--text-secondary)",
+        line: "var(--border-color)",
+        accent: {
+          DEFAULT: "var(--accent)",
+          hover: "var(--accent-hover)",
+          soft: "var(--accent-soft)",
+        },
+        success: {
+          DEFAULT: "var(--success)",
+          soft: "var(--success-soft)",
+        },
+        warning: {
+          DEFAULT: "var(--warning)",
+          soft: "var(--warning-soft)",
+        },
+        danger: {
+          DEFAULT: "var(--danger)",
+          soft: "var(--danger-soft)",
+        },
+        // Soft Indigo Bento tokens
+        bento: {
+          canvas: "var(--bento-canvas)",
+          card: "var(--bento-card)",
+          tint: "var(--bento-tint)",
+          indigo: "var(--bento-indigo)",
+          "indigo-hover": "var(--bento-indigo-hover)",
+          dark: "var(--bento-dark)",
+          mint: "var(--bento-mint)",
+          rose: "var(--bento-rose)",
+        },
+        // Legacy aliases kept for full compatibility with existing modules
+        background: "var(--bg-primary)",
+        primary: "var(--accent)",
+        "primary-hover": "var(--accent-hover)",
+        secondary: "var(--text-primary)",
+        "text-main": "var(--text-primary)",
+        "text-body": "var(--text-primary)",
+        "text-muted": "var(--text-secondary)",
+        error: "var(--danger)",
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+      },
+      borderRadius: {
+        card: '14px',
+        control: '9px',
       },
       boxShadow: {
-        'soft-blue': '0 4px 14px 0 rgba(100, 145, 222, 0.39)',
+        xs: '0 1px 2px 0 rgba(16, 20, 29, 0.04)',
+        card: '0 1px 3px 0 rgba(16, 20, 29, 0.05), 0 1px 2px -1px rgba(16, 20, 29, 0.03)',
+        popover: '0 10px 30px -10px rgba(16, 20, 29, 0.16), 0 4px 10px -4px rgba(16, 20, 29, 0.08)',
       },
       animation: {
-        'blob': 'blob 7s infinite',
-        'fade-in-down': 'fadeInDown 0.5s ease-out',
-        'fade-in-up': 'fadeInUp 0.5s ease-out',
-        'gradient-x': 'gradient-x 3s ease infinite',
-        'spin-slow': 'spin 3s linear infinite',
+        'fade-in': 'fadeIn 0.18s ease-out forwards',
+        'fade-in-up': 'fadeInUp 0.22s ease-out forwards',
       },
       keyframes: {
-        blob: {
-          '0%': { transform: 'translate(0px, 0px) scale(1)' },
-          '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
-          '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
-          '100%': { transform: 'translate(0px, 0px) scale(1)' },
-        },
-        fadeInDown: {
-            '0%': { opacity: '0', transform: 'translateY(-20px)' },
-            '100%': { opacity: '1', transform: 'translateY(0)' },
+        fadeIn: {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
         },
         fadeInUp: {
-            '0%': { opacity: '0', transform: 'translateY(20px)' },
-            '100%': { opacity: '1', transform: 'translateY(0)' },
+          '0%': { opacity: '0', transform: 'translateY(6px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
         },
-        'gradient-x': {
-          '0%, 100%': {
-              'background-size': '200% 200%',
-              'background-position': 'left center'
-          },
-          '50%': {
-              'background-size': '200% 200%',
-              'background-position': 'right center'
-          },
-        },
-      }
-    
+      },
     },
   },
   plugins: [],
-}
+};

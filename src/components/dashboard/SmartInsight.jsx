@@ -62,10 +62,8 @@ const SmartInsight = ({ insight, insights, weeklySnapshot, onDismiss }) => {
   const Icon = theme.icon;
 
   return (
-    <div className={`relative overflow-hidden rounded-[1.5rem] border ${theme.gradient} bg-white dark:bg-gray-900/60 backdrop-blur-xl shadow-lg transition-all duration-300`}>
-      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-white/20 to-transparent opacity-50 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
-
-      <div className="relative z-10 p-5 sm:p-6 space-y-4">
+    <div className={`relative overflow-hidden ds-card border ${theme.gradient.split(' ')[2] || 'border-line'} transition-colors duration-150`}>
+      <div className="relative z-10 p-5 space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
           <div className={`p-3 rounded-2xl ${theme.iconBg} ${theme.pulse} shadow-md shrink-0`}>
             <Icon className={`w-6 h-6 ${theme.iconColor}`} />
@@ -208,7 +206,6 @@ const SmartInsight = ({ insight, insights, weeklySnapshot, onDismiss }) => {
         )}
       </div>
 
-      <div className={`h-1 w-full bg-gradient-to-r ${theme.gradient.split(' ')[0]} opacity-30`} />
     </div>
   );
 };

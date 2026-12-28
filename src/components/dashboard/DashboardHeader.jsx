@@ -1,8 +1,11 @@
 import React from 'react';
-import { Plus, Calendar, Sparkles } from 'lucide-react';
+import { Plus, SlidersHorizontal, Calendar, Sparkles } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 
-const DashboardHeader = ({ user, onQuickSpend }) => {
-  
+const DashboardHeader = ({ user, onQuickSpend, onCustomize }) => {
+  const { uiStyle } = useTheme() || { uiStyle: 'minimal' };
+  const isClassic = uiStyle === 'classic';
+
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
@@ -10,62 +13,82 @@ const DashboardHeader = ({ user, onQuickSpend }) => {
     return 'Good evening';
   };
 
-  const currentDate = new Date().toLocaleDateString('en-US', { 
-    weekday: 'long', 
-    month: 'long', 
-    day: 'numeric' 
+  const currentDate = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
   });
 
-  const firstName = user.name ? user.name.split(' ')[0] : 'User';
+  const firstName = user?.name ? user.name.trim().split(' ')[0] : 'there';
+
+  if (isClassic) {
+    return (
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-5 animate-fade-in mb-2">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-wider">
+            <Calendar className="w-3.5 h-3.5" />
+            {currentDate}
+          </div>
+          <h1 className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+            {getGreeting()},{' '}
+            <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">
+              {firstName}
+            </span>
+          </h1>
+          <p className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
+            <Sparkles className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+            Your financial overview is ready.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          {onCustomize && (
+            <button
+              type="button"
+              onClick={onCustomize}
+              className="px-4 py-3 bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm hover:bg-white transition"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>Customize</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onQuickSpend}
+            className="flex items-center gap-2.5 px-6 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl font-bold text-sm shadow-xl hover:scale-[1.02] active:scale-95 transition-all"
+          >
+            <Plus className="w-4 h-4 stroke-[3px]" />
+            <span>Quick Spend</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    // Changed items-start to ensure button aligns left on mobile, not stretched
-    <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 animate-fade-in mb-8">
-      
-      {/* LEFT: Greeting & Date */}
+    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-1">
       <div>
-        <div className="flex items-center gap-2 text-xs font-bold text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wider">
-          <Calendar className="w-3.5 h-3.5" />
-          {currentDate}
-        </div>
-        
-        <h1 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-white tracking-tight">
-          {getGreeting()}, <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">{firstName}</span>
-          <span className="ml-2 inline-block animate-wave origin-[70%_70%]">🔔</span>
+        <p className="text-[12px] font-medium text-muted mb-1">{currentDate}</p>
+        <h1 className="ds-page-title">
+          {getGreeting()}, {firstName}
         </h1>
-        
-        <p className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 font-medium mt-1">
-          <Sparkles className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
-          Your financial overview is ready.
+        <p className="text-[13.5px] text-muted mt-1">
+          Here&apos;s your personal and business overview for today.
         </p>
       </div>
 
-      {/* RIGHT: High-Impact Action Button */}
-      {/* Removed 'w-full' from container to prevent stretching */}
-      <div>
-         <button 
-            onClick={onQuickSpend}
-            // UPDATED CLASSES:
-            // 1. Removed 'w-full' -> Now uses auto width
-            // 2. Added 'pr-6 pl-5' -> Balanced padding
-            className="group relative flex items-center gap-3 px-6 py-3.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-[1.25rem] font-bold text-base md:text-lg shadow-xl shadow-gray-200 dark:shadow-none hover:shadow-2xl hover:scale-[1.02] active:scale-95 transition-all duration-300 overflow-hidden"
-         >
-            {/* Animated Gradient Background on Hover */}
-            <div className="absolute inset-0 bg-gradient-to-r from-violet-600 to-fuchsia-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-            
-            {/* Button Content */}
-            <div className="relative flex items-center gap-2.5">
-              <div className="p-1.5 bg-white/20 dark:bg-black/10 rounded-lg group-hover:bg-white/20 transition-colors">
-                  <Plus className="w-5 h-5 stroke-[3px]" /> 
-              </div>
-              <span className="whitespace-nowrap">Quick Spend</span>
-            </div>
-
-            {/* Shine Effect */}
-            <div className="absolute top-0 -left-[100%] w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12 group-hover:animate-shine" />
-         </button>
+      <div className="flex items-center gap-2 shrink-0">
+        {onCustomize && (
+          <button type="button" onClick={onCustomize} className="ds-btn-secondary" title="Customize dashboard widgets">
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Customize</span>
+          </button>
+        )}
+        <button type="button" onClick={onQuickSpend} className="ds-btn-primary">
+          <Plus className="w-4 h-4" strokeWidth={2.2} />
+          <span>Quick Add</span>
+        </button>
       </div>
-
     </div>
   );
 };

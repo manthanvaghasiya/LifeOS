@@ -58,13 +58,13 @@ const CommandCenterBar = ({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between px-1">
-        <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
-          Command Center
+      <div className="flex items-center justify-between px-0.5">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+          Daily Pulse
         </span>
         <Link
           to="/review"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-accent hover:underline"
         >
           <BarChart3 className="w-3.5 h-3.5" />
           <span>Weekly Review &amp; Reports</span>

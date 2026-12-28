@@ -66,33 +66,32 @@ const HealthDashboard = () => {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950/20 p-6 pb-24">
+    <div className="min-h-screen bg-canvas px-4 sm:px-6 lg:px-8 py-6 pb-28">
       <Motion.div 
-        className="max-w-7xl mx-auto space-y-8"
+        className="max-w-[1380px] mx-auto space-y-6"
         variants={containerVariants}
         initial="hidden"
         animate="visible"
       >
         
         {/* HEADER */}
-        <Motion.div variants={itemVariants} className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <Motion.div variants={itemVariants} className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
           <div>
-            <div className="flex items-center gap-2 text-rose-500 mb-1">
-              <HeartPulse size={20} className="animate-pulse" />
-              <span className="font-bold uppercase tracking-wider text-sm">Health & Fitness</span>
+            <div className="flex items-center gap-1.5 text-accent mb-1">
+              <HeartPulse size={14} />
+              <span className="font-medium uppercase tracking-wider text-[11px]">Health &amp; Wellness</span>
             </div>
-            <h1 className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-              Today's Overview
+            <h1 className="ds-page-title">
+              Today&apos;s Overview
             </h1>
+            <p className="text-[13.5px] text-muted mt-1">
+              Calories, daily steps, workout minutes, and weight history.
+            </p>
           </div>
           
           <button 
             onClick={isEditing ? handleSave : handleEditClick}
-            className={`px-6 py-2.5 rounded-full font-bold shadow-lg transition-all active:scale-95 ${
-              isEditing 
-                ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-500/30"
-                : "bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:scale-105"
-            }`}
+            className={isEditing ? 'ds-btn-primary bg-success hover:opacity-90' : 'ds-btn-primary'}
           >
             {isEditing ? 'Save Progress' : 'Update Metrics'}
           </button>

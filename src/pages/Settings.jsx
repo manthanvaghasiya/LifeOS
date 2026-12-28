@@ -15,7 +15,7 @@ import useCategories from '../hooks/useCategories';
 
 const Settings = () => {
     const { user, login, logout } = useAuth();
-    const { theme, toggleTheme } = useTheme();
+    const { theme, toggleTheme, uiStyle, setUiStyle } = useTheme();
     const { expenseCategories, incomeCategories, investmentTypes, bankAccounts, removeCategory } = useCategories();
 
     // LOGIC: Handle Image Upload
@@ -35,16 +35,12 @@ const Settings = () => {
         }
     };
 
-    // State for Navigation Tabs (supports ?tab=reminders deep link)
+    // State for Navigation Tabs (supports ?tab=reminders deep link & reactive URL updates)
     const [searchParams, setSearchParams] = useSearchParams();
-    const initialTab = searchParams.get('tab') || 'profile';
-    const [activeTab, setActiveTabState] = useState(
-      ['profile', 'security', 'appearance', 'reminders', 'data', 'danger'].includes(initialTab)
-        ? initialTab
-        : 'profile'
-    );
+    const validTabs = ['profile', 'security', 'appearance', 'reminders', 'data', 'danger'];
+    const rawTab = searchParams.get('tab');
+    const activeTab = validTabs.includes(rawTab) ? rawTab : 'profile';
     const setActiveTab = (tabId) => {
-      setActiveTabState(tabId);
       setSearchParams(tabId === 'profile' ? {} : { tab: tabId }, { replace: true });
     };
 
@@ -375,6 +371,38 @@ const Settings = () => {
                       </div>
                       {theme === 'dark' && <div className="absolute top-4 right-4 w-3 h-3 bg-blue-500 rounded-full"></div>}
                    </button>
+                </div>
+
+                <div className="mt-8 pt-8 border-t border-slate-100 dark:border-slate-800">
+                  <div className="mb-4">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Interface Style</h3>
+                    <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
+                      Switch anytime between Studio (minimal sidebar) and Classic (floating pill navbar &amp; vibrant glow).
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg">
+                    {[
+                      { id: 'minimal', name: 'Studio', desc: 'Minimal SaaS sidebar & neutral palette' },
+                      { id: 'classic', name: 'Classic', desc: 'Floating pill navbar, ambient glow & gradient hero' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setUiStyle(opt.id)}
+                        className={`relative p-4 rounded-2xl border-2 text-left transition-all ${
+                          uiStyle === opt.id
+                            ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-900/15'
+                            : 'border-slate-200 dark:border-slate-800 hover:border-blue-200 dark:hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="font-bold text-slate-900 dark:text-white">{opt.name}</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{opt.desc}</div>
+                        {uiStyle === opt.id && (
+                          <div className="absolute top-4 right-4 w-2.5 h-2.5 bg-blue-500 rounded-full" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
              </div>
           )}

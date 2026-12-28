@@ -2,18 +2,127 @@
 @tailwind components;
 @tailwind utilities;
 
-/* PRODUCTION LEVEL GLOBAL STYLES */
+/* ==========================================================================
+   LIFEOS DESIGN SYSTEM TOKENS (Light & Dark Themes)
+   Minimalist · Modern SaaS · Data-Driven
+   ========================================================================== */
 
 :root {
+  /* Soft Indigo Bento Design Tokens (Light) */
+  --bento-canvas: #F5F6FA;
+  --bento-card: #FFFFFF;
+  --bento-tint: #F1F2FA;
+  --bento-indigo: #6C6CE5;
+  --bento-indigo-hover: #5A5AD6;
+  --bento-dark: #141522;
+  --bento-mint: #2DD4BF;
+  --bento-rose: #FB7185;
+
+  --bg-primary: #F5F6FA;
+  --bg-secondary: #F1F2FA;
+  --bg-surface: #FFFFFF;
+  --text-primary: #141522;
+  --text-secondary: #6E7385;
+  --border-color: #E8E9F2;
+  --accent: #6C6CE5;
+  --accent-hover: #5A5AD6;
+  --accent-soft: rgba(108, 108, 229, 0.10);
+  --success: #16A36A;
+  --success-soft: rgba(45, 212, 191, 0.14);
+  --warning: #E6A23C;
+  --warning-soft: rgba(230, 162, 60, 0.12);
+  --danger: #FB7185;
+  --danger-soft: rgba(251, 113, 133, 0.12);
+
+  /* Safe-area insets for Capacitor / notched mobile devices */
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
 }
 
+.dark {
+  /* Soft Indigo Bento Design Tokens (Dark) */
+  --bento-canvas: #0F111A;
+  --bento-card: #171A26;
+  --bento-tint: #202436;
+  --bento-indigo: #6C6CE5;
+  --bento-indigo-hover: #5A5AD6;
+  --bento-dark: #141522;
+  --bento-mint: #2DD4BF;
+  --bento-rose: #FB7185;
+
+  --bg-primary: #0F111A;
+  --bg-secondary: #202436;
+  --bg-surface: #171A26;
+  --text-primary: #F3F5F9;
+  --text-secondary: #9CA3B8;
+  --border-color: #252A3E;
+  --accent: #6C6CE5;
+  --accent-hover: #5A5AD6;
+  --accent-soft: rgba(108, 108, 229, 0.18);
+  --success: #2DD4BF;
+  --success-soft: rgba(45, 212, 191, 0.14);
+  --warning: #F0B44C;
+  --warning-soft: rgba(240, 180, 76, 0.14);
+  --danger: #FB7185;
+  --danger-soft: rgba(251, 113, 133, 0.16);
+}
+
+/* Classic UI Style Tokens (Vibrant, floating glass aesthetic) */
+:root[data-ui-style="classic"] {
+  --bg-primary: #F8FAFC;
+  --bg-secondary: #F1F5F9;
+  --bg-surface: #FFFFFF;
+  --text-primary: #0F172A;
+  --text-secondary: #64748B;
+  --border-color: #E2E8F0;
+  --accent: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-soft: rgba(37, 99, 235, 0.10);
+}
+
+.dark[data-ui-style="classic"] {
+  --bg-primary: #020617;
+  --bg-secondary: #0F172A;
+  --bg-surface: #0F172A;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --border-color: #1E293B;
+  --accent: #60A5FA;
+  --accent-hover: #3B82F6;
+  --accent-soft: rgba(96, 165, 250, 0.14);
+}
+
+:root[data-ui-style="classic"] .ds-card,
+:root[data-ui-style="classic"] .glass-panel {
+  border-radius: 1.5rem;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08);
+}
+
+.dark[data-ui-style="classic"] .ds-card,
+.dark[data-ui-style="classic"] .glass-panel {
+  background-color: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(14px);
+}
+
+@keyframes blob {
+  0% { transform: translate(0px, 0px) scale(1); }
+  33% { transform: translate(30px, -50px) scale(1.1); }
+  66% { transform: translate(-20px, 20px) scale(0.9); }
+  100% { transform: translate(0px, 0px) scale(1); }
+}
+.animate-blob {
+  animation: blob 7s infinite;
+}
+.animation-delay-2000 { animation-delay: 2s; }
+.animation-delay-4000 { animation-delay: 4s; }
+
 @layer base {
   html {
-    transition: background-color 0.3s, color 0.3s;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent !important;
     touch-action: manipulation;
@@ -22,137 +131,208 @@
   }
 
   body {
-    @apply bg-background text-text-body font-sans antialiased;
-    -webkit-font-smoothing: antialiased; 
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    @apply font-sans antialiased text-[14px] leading-relaxed;
+    -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    -webkit-tap-highlight-color: transparent !important;
-    overscroll-behavior-y: none;
+    overflow-x: hidden;
   }
 
-  /* Eliminate mobile tap delay & callouts across all interactive elements */
   * {
+    border-color: var(--border-color);
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent !important;
   }
 
-  /* Prevent accidental UI selection on mobile, preserve text selection inside forms/inputs */
+  /* WCAG 2.2 AA Focus Indicators */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   button, nav, header, [role="button"], [role="tab"], .select-none {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
 
-  input, textarea {
+  input, textarea, select {
     user-select: text;
     -webkit-user-select: text;
   }
 
-  /* Typography Hierarchy */
+  /* Refined SaaS Typography Hierarchy */
   h1, h2, h3, h4, h5, h6 {
-    @apply text-text-main font-bold tracking-tight;
+    color: var(--text-primary);
+    @apply font-semibold tracking-tight;
+  }
+}
+
+/* Shared Design-System Utility Classes */
+@layer components {
+  .ds-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px 0 rgba(16, 20, 29, 0.04);
   }
 
-  h1 { @apply text-4xl md:text-5xl; }
-  h2 { @apply text-3xl md:text-4xl; }
-  h3 { @apply text-2xl md:text-3xl; }
+  /* Soft Indigo Bento Standardized Card */
+  .bento-card {
+    background-color: var(--bento-card);
+    @apply rounded-3xl border border-slate-200/50 dark:border-slate-800/60 shadow-[0_8px_30px_rgba(20,21,34,0.04)] transition-colors duration-150;
+  }
+
+  .bento-tint {
+    background-color: var(--bento-tint);
+  }
+
+  .ds-card-hover {
+    @apply ds-card transition-colors duration-150;
+  }
+  .ds-card-hover:hover {
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--border-color));
+  }
+
+  .ds-btn-primary {
+    background-color: var(--accent);
+    color: #FFFFFF;
+    border-radius: 9px;
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-[13px] font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .ds-btn-primary:hover {
+    background-color: var(--accent-hover);
+  }
+
+  .ds-btn-secondary {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-[13px] font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50;
+  }
+  .ds-btn-secondary:hover {
+    background-color: var(--bg-secondary);
+  }
+
+  .ds-input {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    @apply w-full px-3 py-2 text-[14px] transition-colors duration-150 outline-none;
+  }
+  .ds-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .ds-page-title {
+    color: var(--text-primary);
+    @apply text-[26px] sm:text-[30px] font-semibold tracking-[-0.02em] leading-tight;
+  }
+
+  .ds-section-title {
+    color: var(--text-primary);
+    @apply text-[16px] sm:text-[18px] font-semibold tracking-[-0.015em];
+  }
+
+  .ds-stat-value {
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    @apply text-[24px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-none;
+  }
+
+  .glass-panel {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px 0 rgba(16, 20, 29, 0.04);
+  }
 }
 
 @layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
-    @apply bg-background; 
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-gray-300 rounded-full hover:bg-primary transition-colors;
+    background-color: var(--border-color);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--text-secondary);
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
+  }
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
   }
 }
 
-/* src/index.css */
-
-@keyframes blob {
-  0% { transform: translate(0px, 0px) scale(1); }
-  33% { transform: translate(30px, -50px) scale(1.1); }
-  66% { transform: translate(-20px, 20px) scale(0.9); }
-  100% { transform: translate(0px, 0px) scale(1); }
+/* Native touch press feedback */
+.flutter-tap {
+  @apply transition-transform duration-150 active:scale-[0.97] select-none cursor-pointer;
 }
 
-.animate-blob {
-  animation: blob 7s infinite;
+/* Minimal fade-in utilities */
+.animate-fade-in {
+  animation: lifeosFadeIn 180ms ease-out forwards;
 }
-
-.animation-delay-2000 {
-  animation-delay: 2s;
-}
-
-.animation-delay-4000 {
-  animation-delay: 4s;
-}
-
-/* Make fade-in smoother */
 .animate-fade-in-up {
-  animation: fadeInUp 0.8s ease-out forwards;
+  animation: lifeosFadeInUp 220ms ease-out forwards;
 }
-
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(20px); }
+@keyframes lifeosFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lifeosFadeInUp {
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Flutter InkWell Ripple Animation */
-@keyframes inkwell-expand {
-  0% {
-    transform: scale(0);
-    opacity: 0.5;
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-  100% {
-    transform: scale(1);
-    opacity: 0;
-  }
-}
-
-.animate-inkwell {
-  animation: inkwell-expand 450ms cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
-}
-
-/* Hide scrollbars while preserving native momentum touch scrolling */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-/* Safe area padding utilities */
-.pt-safe {
-  padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
-}
-.pb-safe {
-  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
-}
-
-/* Native Flutter-like touch press feedback utility */
-.flutter-tap {
-  @apply transition-transform duration-150 active:scale-[0.97] select-none cursor-pointer;
 }
 
 /* Clean PDF / Print styling for Monthly Review Reports */
 @media print {
   html, body {
-    background: #ffffff !important;
-    color: #0f172a !important;
+    background: #FFFFFF !important;
+    color: #172033 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  footer, nav, header {
+  footer, nav, header, aside {
     display: none !important;
   }
   main {
     padding: 0 !important;
+    margin: 0 !important;
   }
 }
