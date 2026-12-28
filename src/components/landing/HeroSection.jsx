@@ -14,7 +14,7 @@ const HeroSection = () => {
       <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="absolute -top-40 -right-32 w-[520px] h-[520px] bg-blue-500/[0.12] dark:bg-blue-500/[0.10] rounded-full blur-[120px]" />
         <div className="absolute top-1/3 -left-40 w-[440px] h-[440px] bg-cyan-500/[0.10] dark:bg-cyan-500/[0.07] rounded-full blur-[120px]" />
-        <div className="absolute -bottom-40 left-1/3 w-[440px] h-[440px] bg-sky-/[0.10] dark:bg-sky-/[0.06] rounded-full blur-[120px]" />
+        <div className="absolute -bottom-40 left-1/3 w-[440px] h-[440px] bg-sky-500/[0.10] dark:bg-sky-500/[0.06] rounded-full blur-[120px]" />
       </div>
 
       <div className="max-w-5xl mx-auto w-full relative z-10">
@@ -39,7 +39,7 @@ const HeroSection = () => {
           >
             Your Life,
             <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-cyan-500 to-sky- dark:from-blue-400 dark:via-cyan-400 dark:to-sky-">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-cyan-500 to-sky-600 dark:from-blue-400 dark:via-cyan-400 dark:to-sky-400">
               Fully Optimized.
             </span>
           </h1>
@@ -69,7 +69,7 @@ const HeroSection = () => {
 
         {/* Product preview — window chrome + 3 mini dashboard cards */}
         <div className="relative max-w-4xl mx-auto">
-          <div className="absolute -inset-x-8 -inset-y-6 bg-gradient-to-r from-blue-500/10 via-cyan-500/10 to-sky-/10 rounded-[2rem] blur-3xl" aria-hidden="true" />
+          <div className="absolute -inset-x-8 -inset-y-6 bg-gradient-to-r from-blue-500/10 via-cyan-500/10 to-sky-500/10 rounded-[2rem] blur-3xl" aria-hidden="true" />
 
           <div className="relative bg-white/90 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 rounded-2xl p-5 lg:p-6 shadow-2xl dark:shadow-[0_0_80px_rgba(59,130,246,0.08)] backdrop-blur-xl">
             {/* Window chrome */}
@@ -133,7 +133,7 @@ const HeroSection = () => {
                 <p className="text-2xl lg:text-[1.7rem] font-black text-slate-900 dark:text-white mb-4 tracking-tight">Level 12</p>
                 <div className="space-y-1.5">
                   <div className="w-full h-2 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-blue-500 via-cyan-500 to-sky- rounded-full" style={{ width: '78%' }} />
+                    <div className="h-full bg-gradient-to-r from-blue-500 via-cyan-500 to-sky-500 rounded-full" style={{ width: '78%' }} />
                   </div>
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">78% to Level 13</p>
                 </div>

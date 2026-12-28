@@ -7,6 +7,7 @@ import API from '../../services/api';
 import { formatCurrency } from '../../utils/helpers';
 import { useToast } from '../../context/ToastContext';
 import { isInvestmentTransaction, getTransactionScope } from '../../utils/transactionFilters';
+import { Badge, Button, EmptyState } from '../ui/ds';
 
 const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], monthLabel }) => {
   const toast = useToast();
@@ -16,7 +17,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
   const [editId, setEditId] = useState(null);
   const [category, setCategory] = useState(expenseCategories[0] || 'Food');
   const [monthlyLimit, setMonthlyLimit] = useState('');
-  const [scope, setScope] = useState('all'); // all | personal | business
+  const [scope, setScope] = useState('all');
   const [saving, setSaving] = useState(false);
 
   const fetchBudgets = useCallback(async () => {
@@ -35,7 +36,6 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
     fetchBudgets();
   }, [fetchBudgets]);
 
-  // All selectable categories (merge defaults + any category used in current month)
   const categoryOptions = useMemo(() => {
     const set = new Set(expenseCategories);
     currentMonthTransactions.forEach((t) => {
@@ -46,32 +46,33 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [expenseCategories, currentMonthTransactions]);
 
-  // Compute spent vs limit for every budget
   const budgetRows = useMemo(() => {
     const monthExpenses = currentMonthTransactions.filter(
       (t) => t.type === 'expense' && !isInvestmentTransaction(t)
     );
 
-    return budgets.map((b) => {
-      const spent = monthExpenses
-        .filter((t) => {
-          if (t.category !== b.category) return false;
-          if (b.scope === 'all') return true;
-          return getTransactionScope(t) === b.scope;
-        })
-        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    return budgets
+      .map((b) => {
+        const spent = monthExpenses
+          .filter((t) => {
+            if (t.category !== b.category) return false;
+            if (b.scope === 'all') return true;
+            return getTransactionScope(t) === b.scope;
+          })
+          .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
-      const percent = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
-      const status = percent >= 100 ? 'exceeded' : percent >= 80 ? 'warning' : 'healthy';
+        const percent = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
+        const status = percent >= 100 ? 'exceeded' : percent >= 80 ? 'warning' : 'healthy';
 
-      return {
-        ...b,
-        spent,
-        remaining: b.monthlyLimit - spent,
-        percent,
-        status
-      };
-    }).sort((a, b) => b.percent - a.percent);
+        return {
+          ...b,
+          spent,
+          remaining: b.monthlyLimit - spent,
+          percent,
+          status
+        };
+      })
+      .sort((a, b) => b.percent - a.percent);
   }, [budgets, currentMonthTransactions]);
 
   const overview = useMemo(() => {
@@ -146,41 +147,39 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-900/60 rounded-[2rem] border border-slate-200 dark:border-slate-800 p-16 flex flex-col items-center justify-center gap-3 text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-" />
-        <p className="text-sm font-medium">Loading budgets...</p>
+      <div className="bento-card p-16 flex flex-col items-center justify-center gap-3 text-ink-muted">
+        <Loader2 className="w-7 h-7 animate-spin text-accent" />
+        <p className="text-[13px] font-medium">Loading budgets...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-
+    <div className="space-y-5 animate-fade-in">
       {/* OVERALL BUDGET HEALTH */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-        <div className="lg:col-span-2 bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-card space-y-3.5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-5">
+        <div className="lg:col-span-2 bento-card p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-secondary flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary flex items-center gap-1.5">
               <Target className="w-4 h-4 text-accent" /> Monthly Budget Health ({monthLabel})
             </span>
-            <span className={`num text-[11.5px] font-semibold px-2.5 py-0.5 rounded-md ${
-              overview.pct >= 100
-                ? 'bg-negative-soft text-negative'
-                : overview.pct >= 80
-                ? 'bg-warning-soft text-warning'
-                : 'bg-positive-soft text-positive'
-            }`}>
-              {overview.pct}% Used
-            </span>
+            <Badge
+              tone={overview.pct >= 100 ? 'danger' : overview.pct >= 80 ? 'warning' : 'success'}
+              className="num"
+            >
+              {overview.pct}% used
+            </Badge>
           </div>
+
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <span className="num text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-ink leading-none">
+            <span className="num text-[30px] sm:text-[34px] font-bold tracking-[-0.03em] text-ink leading-none">
               {formatCurrency(overview.totalSpent)}
             </span>
             <span className="num text-[13px] font-medium text-ink-secondary">
               of {formatCurrency(overview.totalLimit)} budgeted
             </span>
           </div>
+
           <div className="w-full h-2 bg-subtle rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
@@ -189,36 +188,39 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
               style={{ width: `${Math.min(overview.pct, 100)}%` }}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-medium pt-0.5">
+
+          <div className="flex flex-wrap items-center gap-2">
             {overview.exceededCount > 0 && (
-              <span className="num inline-flex items-center gap-1 bg-negative-soft text-negative px-2.5 py-1 rounded-md">
+              <Badge tone="danger" className="num py-1 px-2.5">
                 <ShieldAlert className="w-3.5 h-3.5" /> {overview.exceededCount} Exceeded (100%+)
-              </span>
+              </Badge>
             )}
             {overview.warningCount > 0 && (
-              <span className="num inline-flex items-center gap-1 bg-warning-soft text-warning px-2.5 py-1 rounded-md">
+              <Badge tone="warning" className="num py-1 px-2.5">
                 <AlertTriangle className="w-3.5 h-3.5" /> {overview.warningCount} Near Limit (80%+)
-              </span>
+              </Badge>
             )}
             {overview.exceededCount === 0 && overview.warningCount === 0 && budgetRows.length > 0 && (
-              <span className="inline-flex items-center gap-1 bg-positive-soft text-positive px-2.5 py-1 rounded-md">
+              <Badge tone="success" className="py-1 px-2.5">
                 <CheckCircle2 className="w-3.5 h-3.5" /> All budgets on track
-              </span>
+              </Badge>
             )}
           </div>
         </div>
 
         {/* SET / EDIT BUDGET FORM */}
-        <form
-          onSubmit={handleSave}
-          className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-5 shadow-sm space-y-3"
-        >
+        <form onSubmit={handleSave} className="bento-card p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
+            <h3 className="text-[14px] font-bold text-ink">
               {editId ? 'Edit Budget Limit' : 'Set Category Budget'}
             </h3>
             {editId && (
-              <button type="button" onClick={resetForm} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                onClick={resetForm}
+                aria-label="Cancel edit"
+                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-subtle transition-colors"
+              >
                 <X className="w-4 h-4" />
               </button>
             )}
@@ -227,9 +229,12 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-800 dark:text-slate-100 outline-none"
+            aria-label="Budget category"
+            className="ds-input font-medium"
           >
-            {categoryOptions.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+            {categoryOptions.map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
           </select>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -241,12 +246,13 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
               placeholder="Limit ₹"
               value={monthlyLimit}
               onChange={(e) => setMonthlyLimit(e.target.value)}
-              className="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
+              className="ds-input num font-medium"
             />
             <select
               value={scope}
               onChange={(e) => setScope(e.target.value)}
-              className="px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
+              aria-label="Budget scope"
+              className="ds-input font-medium"
             >
               <option value="all">All Spend</option>
               <option value="personal">Personal</option>
@@ -254,14 +260,14 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
             </select>
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={saving}
-            className="w-full py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md hover:opacity-90 transition disabled:opacity-60"
+            loading={saving}
+            leftIcon={!saving ? (editId ? Save : Plus) : undefined}
+            className="w-full rounded-xl font-semibold"
           >
-            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : editId ? <Save className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-            <span>{editId ? 'Update Budget' : 'Save Budget'}</span>
-          </button>
+            {editId ? 'Update Budget' : 'Save Budget'}
+          </Button>
         </form>
       </div>
 
@@ -271,89 +277,95 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
           {budgetRows.map((row) => {
             const barColor =
               row.status === 'exceeded'
-                ? 'bg-rose-500'
+                ? 'bg-negative'
                 : row.status === 'warning'
-                  ? 'bg-amber-500'
-                  : 'bg-emerald-500';
+                ? 'bg-warning'
+                : 'bg-positive';
             const cardBorder =
               row.status === 'exceeded'
-                ? 'border-rose-300 dark:border-rose-800'
+                ? 'border-negative/35'
                 : row.status === 'warning'
-                  ? 'border-amber-300 dark:border-amber-800'
-                  : 'border-slate-200 dark:border-slate-800';
+                ? 'border-warning/35'
+                : 'border-line';
 
             return (
               <div
                 key={row._id}
-                className={`bg-white dark:bg-slate-900/60 border ${cardBorder} rounded-[1.75rem] p-5 shadow-sm space-y-3`}
+                className={`bg-surface border ${cardBorder} rounded-3xl p-5 shadow-[0_8px_30px_rgba(20,21,34,0.04)] space-y-3.5 transition-colors`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h4 className="font-black text-base text-slate-900 dark:text-white">{row.category}</h4>
+                      <h4 className="font-bold text-[15px] text-ink truncate">{row.category}</h4>
                       {row.scope !== 'all' && (
-                        <span className="text-[9px] uppercase font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        <Badge tone="neutral" className="uppercase text-[9.5px]">
                           {row.scope}
-                        </span>
+                        </Badge>
                       )}
                     </div>
-                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="num text-[12px] font-medium text-ink-secondary mt-0.5">
                       {formatCurrency(row.spent)} / {formatCurrency(row.monthlyLimit)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => startEdit(row)}
-                      className="p-1.5 text-slate-400 hover:text-blue- rounded-lg transition"
-                      aria-label="Edit budget"
+                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle transition-colors"
+                      aria-label={`Edit ${row.category} budget`}
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(row._id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition"
-                      aria-label="Delete budget"
+                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-subtle transition-colors"
+                      aria-label={`Delete ${row.category} budget`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Progress Bar with 80% marker */}
-                <div className="relative w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                {/* Progress Bar with subtle 80% warning tick */}
+                <div className="relative w-full h-2 bg-subtle rounded-full overflow-hidden">
                   <div
                     className={`h-full ${barColor} rounded-full transition-all duration-500`}
                     style={{ width: `${Math.min(row.percent, 100)}%` }}
                   />
                   <div
-                    className="absolute top-0 bottom-0 w-0.5 bg-slate-400/50 dark:bg-slate-500/50"
+                    className="absolute top-0 bottom-0 w-px bg-ink-muted/50"
                     style={{ left: '80%' }}
                     title="80% warning threshold"
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-bold">
+                <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
                   {row.status === 'exceeded' ? (
-                    <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1">
-                      <ShieldAlert className="w-3.5 h-3.5" />
+                    <span className="num text-negative inline-flex items-center gap-1">
+                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                       Over by {formatCurrency(Math.abs(row.remaining))}
                     </span>
                   ) : row.status === 'warning' ? (
-                    <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      {formatCurrency(row.remaining)} left (80% warning)
+                    <span className="num text-warning inline-flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      {formatCurrency(row.remaining)} left
                     </span>
                   ) : (
-                    <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span className="num text-positive inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       {formatCurrency(row.remaining)} left
                     </span>
                   )}
-                  <span className={`font-black ${
-                    row.status === 'exceeded' ? 'text-rose-600' : row.status === 'warning' ? 'text-amber-600' : 'text-slate-600 dark:text-slate-300'
-                  }`}>
+                  <span
+                    className={`num font-bold ${
+                      row.status === 'exceeded'
+                        ? 'text-negative'
+                        : row.status === 'warning'
+                        ? 'text-warning'
+                        : 'text-ink-secondary'
+                    }`}
+                  >
                     {row.percent}%
                   </span>
                 </div>
@@ -362,12 +374,12 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
           })}
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-12 text-center space-y-2">
-          <Target className="w-10 h-10 text-blue- mx-auto" />
-          <h4 className="font-black text-base text-slate-900 dark:text-white">No Category Budgets Yet</h4>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            Set monthly limits for Food, Shopping, Travel, or Business Bills to get automatic 80% warning and 100% exceeded alerts.
-          </p>
+        <div className="bento-card">
+          <EmptyState
+            icon={Target}
+            title="No category budgets yet"
+            description="Set monthly limits for Food, Shopping, Travel, or Business Bills to get automatic 80% warnings and 100% alerts."
+          />
         </div>
       )}
     </div>

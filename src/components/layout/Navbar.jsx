@@ -70,7 +70,7 @@ const Navbar = ({ onQuickAdd }) => {
 
   return (
     <>
-      {/* 1. DESKTOP: SOFT INDIGO BENTO SHELL (72px purple icon rail + clean 64px topbar) */}
+      {/* 1. DESKTOP: SOFT BLUE BENTO SHELL (72px blue icon rail + clean 64px topbar) */}
       <DesktopShell onQuickAdd={onQuickAdd} />
 
       {/* 2. SLIM STICKY MOBILE TOP HEADER (< lg) */}
@@ -94,7 +94,7 @@ const Navbar = ({ onQuickAdd }) => {
             type="button"
             onClick={() => { Haptics.light(); openCommandPalette(); }}
             aria-label="Search or AI Quick-Capture"
-            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle transition-colors"
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle transition-colors"
           >
             <Search className="w-[18px] h-[18px]" />
           </button>
@@ -103,7 +103,7 @@ const Navbar = ({ onQuickAdd }) => {
               type="button"
               onClick={() => { Haptics.medium(); onQuickAdd(); }}
               aria-label="Quick Add"
-              className="w-8 h-8 rounded-full bg-[#2563EB] text-white inline-flex items-center justify-center shadow-sm active:scale-95 transition-transform"
+              className="w-9 h-9 rounded-full bg-accent hover:bg-accent-hover text-white inline-flex items-center justify-center shadow-[0_4px_12px_rgba(37,99,235,0.28)] active:scale-95 transition-all"
             >
               <Plus className="w-4 h-4" strokeWidth={2.5} />
             </button>
@@ -127,25 +127,43 @@ const Navbar = ({ onQuickAdd }) => {
               <Link
                 key={item.path}
                 to={item.path}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => Haptics.light()}
-                className={`flex flex-col items-center justify-center flex-1 min-h-[44px] gap-0.5 rounded-xl transition-colors ${
-                  active ? 'text-[#2563EB]' : 'text-ink-muted'
+                className={`flex flex-col items-center justify-center flex-1 min-h-[46px] gap-0.5 rounded-xl transition-colors ${
+                  active ? 'text-accent' : 'text-ink-muted hover:text-ink-secondary'
                 }`}
               >
-                <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
-                <span className="text-[10.5px] font-medium">{item.label}</span>
+                <span
+                  className={`w-10 h-7 rounded-full inline-flex items-center justify-center transition-colors ${
+                    active ? 'bg-accent-soft' : ''
+                  }`}
+                >
+                  <Icon className="w-[19px] h-[19px]" strokeWidth={active ? 2.25 : 1.85} />
+                </span>
+                <span className={`text-[10.5px] leading-none ${active ? 'font-semibold' : 'font-medium'}`}>
+                  {item.label}
+                </span>
               </Link>
             );
           })}
           <button
             type="button"
+            aria-expanded={moreOpen}
             onClick={() => { Haptics.light(); setMoreOpen(true); }}
-            className={`flex flex-col items-center justify-center flex-1 min-h-[44px] gap-0.5 rounded-xl transition-colors ${
-              moreOpen || isMoreActive ? 'text-[#2563EB]' : 'text-ink-muted'
+            className={`flex flex-col items-center justify-center flex-1 min-h-[46px] gap-0.5 rounded-xl transition-colors ${
+              moreOpen || isMoreActive ? 'text-accent' : 'text-ink-muted hover:text-ink-secondary'
             }`}
           >
-            <Grid className="w-5 h-5" strokeWidth={moreOpen || isMoreActive ? 2.2 : 1.8} />
-            <span className="text-[10.5px] font-medium">More</span>
+            <span
+              className={`w-10 h-7 rounded-full inline-flex items-center justify-center transition-colors ${
+                moreOpen || isMoreActive ? 'bg-accent-soft' : ''
+              }`}
+            >
+              <Grid className="w-[19px] h-[19px]" strokeWidth={moreOpen || isMoreActive ? 2.25 : 1.85} />
+            </span>
+            <span className={`text-[10.5px] leading-none ${moreOpen || isMoreActive ? 'font-semibold' : 'font-medium'}`}>
+              More
+            </span>
           </button>
         </div>
       </nav>

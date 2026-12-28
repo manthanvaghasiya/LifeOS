@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  X, Check, Plus, Minus, Trash2, Loader2,
+  Check, Plus, Minus, Trash2, Loader2,
   TrendingUp, TrendingDown, FileText, CheckCircle2, Sparkles
 } from 'lucide-react';
 import { Haptics } from '../../utils/haptics';
+import { ResponsiveModal, Button, Badge, ProgressBar } from '../ui/ds';
 import {
   getHabitTrackingType,
   getHabitLog,
@@ -37,21 +38,10 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
     const hasVal = log && log.value !== null && log.value !== undefined;
     setValueInput(hasVal ? String(log.value) : '');
     setTextInput(log?.text || '');
-    setCompletedInput(
-      habit.completedDates?.includes(date) ?? log?.completed ?? true
-    );
+    setCompletedInput(habit.completedDates?.includes(date) ?? log?.completed ?? true);
   }, [isOpen, habit, date]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEsc = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [isOpen, onClose]);
-
-  if (!isOpen || !habit || !date) return null;
+  if (!habit || !date) return null;
 
   const isNumericMode = trackingType === 'target' || trackingType === 'limit';
   const hasExistingData = Boolean(
@@ -64,26 +54,20 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
 
   const parsedNum = valueInput !== '' && !Number.isNaN(Number(valueInput)) ? Number(valueInput) : null;
 
-  // Live evaluation feedback for numeric habits
   let statusBanner = null;
   if (trackingType === 'target' && habit.dailyTarget > 0) {
     const current = parsedNum ?? 0;
     const pct = Math.min(Math.round((current / habit.dailyTarget) * 100), 100);
     const met = current >= habit.dailyTarget;
     statusBanner = (
-      <div className="space-y-2 bg-gray-50 dark:bg-gray-800/60 p-3.5 rounded-2xl border border-gray-100 dark:border-gray-700/60">
-        <div className="flex items-center justify-between text-xs font-bold">
-          <span className="text-gray-500 dark:text-gray-400">Daily Progress</span>
-          <span className={met ? 'text-emerald-600 dark:text-emerald-400' : 'text-blue- dark:text-blue-'}>
+      <div className="space-y-2.5 bg-subtle p-3.5 rounded-2xl border border-line">
+        <div className="flex items-center justify-between text-[12px] font-semibold">
+          <span className="text-ink-secondary">Daily Progress</span>
+          <span className={`num ${met ? 'text-positive' : 'text-accent'}`}>
             {formatHabitValue(habit, current)} / {formatHabitValue(habit, habit.dailyTarget)} ({pct}%)
           </span>
         </div>
-        <div className="w-full h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${met ? 'bg-emerald-500' : 'bg-blue-'}`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
+        <ProgressBar value={pct} tone={met ? 'success' : 'accent'} label="Daily progress" />
       </div>
     );
   } else if (trackingType === 'limit') {
@@ -93,35 +77,30 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
     const deltaFromPrev = parsedNum !== null && prevVal !== null ? roundHabitNumber(parsedNum - prevVal) : null;
 
     statusBanner = (
-      <div className="space-y-2 bg-gray-50 dark:bg-gray-800/60 p-3.5 rounded-2xl border border-gray-100 dark:border-gray-700/60">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+      <div className="space-y-2 bg-subtle p-3.5 rounded-2xl border border-line">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium">
           {prevVal !== null ? (
-            <span className="text-gray-500 dark:text-gray-400">
-              Previous: <span className="text-gray-800 dark:text-gray-200">{formatHabitValue(habit, prevVal)}</span>
+            <span className="text-ink-secondary">
+              Previous:{' '}
+              <span className="num font-semibold text-ink">{formatHabitValue(habit, prevVal)}</span>
             </span>
           ) : (
-            <span className="text-gray-500 dark:text-gray-400">
+            <span className="text-ink-secondary">
               {hasLimit ? `Keep at or below ${formatHabitValue(habit, habit.dailyTarget)}` : 'Log today’s usage to track reduction'}
             </span>
           )}
 
           {deltaFromPrev !== null && (
-            <span className={`px-2 py-0.5 rounded-lg text-[11px] font-bold ${
-              deltaFromPrev <= 0
-                ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
-                : 'bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300'
-            }`}>
+            <Badge tone={deltaFromPrev <= 0 ? 'success' : 'danger'} className="num">
               {deltaFromPrev <= 0
                 ? `↓ ${formatHabitValue(habit, Math.abs(deltaFromPrev))} less`
                 : `↑ ${formatHabitValue(habit, deltaFromPrev)} more`}
-            </span>
+            </Badge>
           )}
         </div>
 
         {isUnderLimit !== null && (
-          <div className={`text-xs font-bold flex items-center gap-1.5 ${
-            isUnderLimit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-          }`}>
+          <div className={`num text-[12px] font-semibold ${isUnderLimit ? 'text-positive' : 'text-negative'}`}>
             {isUnderLimit
               ? `✓ Within your limit (≤ ${formatHabitValue(habit, habit.dailyTarget)})`
               : `Over daily limit by ${formatHabitValue(habit, roundHabitNumber(parsedNum - habit.dailyTarget))}`}
@@ -189,221 +168,186 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
     trackingType === 'target'
       ? TrendingUp
       : trackingType === 'limit'
-        ? TrendingDown
-        : trackingType === 'text'
-          ? FileText
-          : CheckCircle2;
+      ? TrendingDown
+      : trackingType === 'text'
+      ? FileText
+      : CheckCircle2;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center sm:p-4">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-gray-900/50 dark:bg-black/70 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Responsive Bottom Sheet (Mobile) / Centered Dialog (Desktop) */}
-      <div className="relative w-full max-w-md bg-white dark:bg-gray-900 rounded-t-[2rem] md:rounded-[2rem] shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200 z-10">
-        {/* Mobile Grab Handle */}
-        <div className="w-full flex justify-center pt-3 pb-1 md:hidden select-none">
-          <div className="w-10 h-1.5 rounded-full bg-gray-300 dark:bg-gray-700" />
-        </div>
-
-        {/* Header */}
-        <div className="px-6 pt-4 md:pt-6 pb-3 flex items-start justify-between gap-3 border-b border-gray-100 dark:border-gray-800">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue- dark:bg-blue-/40 text-blue- dark:text-blue-">
-                <ModeIcon className="w-3 h-3" />
-                {badgeLabel || 'Check-in'}
-              </span>
-              <span className="text-[11px] font-bold text-gray-400">{formattedDate}</span>
-            </div>
-            <h3 className="text-xl font-black text-gray-900 dark:text-white truncate">
-              {habit.title}
-            </h3>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors shrink-0"
-            aria-label="Close"
+    <ResponsiveModal
+      isOpen={isOpen}
+      onClose={onClose}
+      size="sm"
+      title={habit.title}
+      subtitle={`${badgeLabel || 'Check-in'} · ${formattedDate}`}
+      footer={
+        <div className="flex items-center gap-2.5 w-full">
+          {hasExistingData && (
+            <Button
+              variant="ghost"
+              onClick={handleClear}
+              disabled={saving}
+              leftIcon={Trash2}
+              className="text-negative hover:bg-negative-soft hover:text-negative"
+            >
+              Clear
+            </Button>
+          )}
+          <Button
+            type="submit"
+            form="habit-log-form"
+            loading={saving}
+            leftIcon={!saving ? Check : undefined}
+            className="flex-1 rounded-xl font-semibold"
           >
-            <X className="w-4 h-4" />
-          </button>
+            {saving ? 'Saving...' : 'Save Entry'}
+          </Button>
+        </div>
+      }
+    >
+      <form id="habit-log-form" onSubmit={handleSubmit} className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Badge tone="accent">
+            <ModeIcon className="w-3 h-3" />
+            {badgeLabel || 'Check-in'}
+          </Badge>
+          <span className="num text-[11.5px] font-medium text-ink-muted">{formattedDate}</span>
         </div>
 
-        {/* Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
-          {statusBanner}
+        {statusBanner}
 
-          {/* Numeric Controls for Target & Limit */}
-          {isNumericMode && (
-            <div className="space-y-3">
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider">
-                {trackingType === 'target' ? 'Amount Completed' : 'Actual Usage'}
-              </label>
+        {isNumericMode && (
+          <div className="space-y-2.5">
+            <label className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider">
+              {trackingType === 'target' ? 'Amount Completed' : 'Actual Usage'}
+            </label>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => adjustValue(-step)}
-                  className="w-12 h-12 rounded-2xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 flex items-center justify-center transition active:scale-90 shrink-0"
-                  aria-label="Decrease"
-                >
-                  <Minus className="w-5 h-5" />
-                </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => adjustValue(-step)}
+                className="w-11 h-11 rounded-xl bg-subtle hover:bg-accent-soft text-ink-secondary hover:text-accent border border-line flex items-center justify-center transition active:scale-95 shrink-0"
+                aria-label="Decrease"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
 
-                <div className="relative flex-1 flex items-center bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-2xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-blue-/30">
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    autoFocus
-                    value={valueInput}
-                    onChange={(e) => setValueInput(e.target.value)}
-                    placeholder="0"
-                    className="w-full bg-transparent text-2xl font-black text-center text-gray-900 dark:text-white outline-none placeholder-gray-300 dark:placeholder-gray-600"
-                  />
-                  {habit.unit && (
-                    <span className="text-xs font-bold text-gray-400 ml-1.5 whitespace-nowrap">
-                      {habit.unit}
-                    </span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => adjustValue(step)}
-                  className="w-12 h-12 rounded-2xl bg-blue- hover:bg-blue- text-white flex items-center justify-center transition shadow-md shadow-blue-/20 active:scale-90 shrink-0"
-                  aria-label="Increase"
-                >
-                  <Plus className="w-5 h-5" />
-                </button>
+              <div className="flex-1 flex items-center bg-surface border border-line rounded-xl px-3.5 h-11 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  autoFocus
+                  value={valueInput}
+                  onChange={(e) => setValueInput(e.target.value)}
+                  placeholder="0"
+                  className="num w-full bg-transparent text-[20px] font-bold text-center text-ink outline-none placeholder:text-ink-muted"
+                />
+                {habit.unit && (
+                  <span className="text-[12px] font-semibold text-ink-muted ml-1.5 whitespace-nowrap">
+                    {habit.unit}
+                  </span>
+                )}
               </div>
 
-              {/* Quick Add Chips */}
-              <div className="flex items-center justify-center gap-2">
-                {[step, roundHabitNumber(step * 2), roundHabitNumber(step * 4)].map((inc) => (
+              <button
+                type="button"
+                onClick={() => adjustValue(step)}
+                className="w-11 h-11 rounded-xl bg-accent hover:bg-accent-hover text-white flex items-center justify-center transition shadow-xs active:scale-95 shrink-0"
+                aria-label="Increase"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-center gap-2">
+              {[step, roundHabitNumber(step * 2), roundHabitNumber(step * 4)].map((inc) => (
+                <button
+                  key={inc}
+                  type="button"
+                  onClick={() => adjustValue(inc)}
+                  className="num px-3 py-1 rounded-full text-[11.5px] font-semibold bg-accent-soft text-accent hover:bg-accent hover:text-white transition active:scale-95"
+                >
+                  +{inc}{habit.unit ? ` ${habit.unit}` : ''}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {trackingType === 'boolean' && (
+          <button
+            type="button"
+            onClick={() => setCompletedInput((prev) => !prev)}
+            className={`w-full flex items-center justify-between p-3.5 rounded-2xl border transition-all ${
+              completedInput
+                ? 'bg-positive-soft border-positive/30 text-positive'
+                : 'bg-subtle border-line text-ink-secondary'
+            }`}
+          >
+            <span className="font-semibold text-[13.5px]">
+              {completedInput ? 'Marked as Completed' : 'Not Completed'}
+            </span>
+            <div
+              className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
+                completedInput ? 'bg-emerald-500 text-white' : 'bg-line text-transparent'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5" strokeWidth={3} />
+            </div>
+          </button>
+        )}
+
+        <div className="space-y-2">
+          <label
+            htmlFor="habit-log-note"
+            className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider"
+          >
+            {trackingType === 'text' ? 'Today’s Text Log' : 'Note (Optional)'}
+          </label>
+          <textarea
+            id="habit-log-note"
+            rows={trackingType === 'text' ? 3 : 2}
+            autoFocus={trackingType === 'text'}
+            value={textInput}
+            onChange={(e) => setTextInput(e.target.value)}
+            placeholder={
+              trackingType === 'text'
+                ? "Write your progress (e.g. '25 min Instagram, 3L water')..."
+                : trackingType === 'limit'
+                ? "Optional note (e.g. 'Only checked DMs')..."
+                : "Optional note (e.g. 'Finished 2L before noon')..."
+            }
+            className="w-full px-3.5 py-2.5 bg-surface border border-line rounded-xl text-[13.5px] font-medium text-ink placeholder:text-ink-muted outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 resize-none transition-all"
+          />
+
+          {recentSuggestions.length > 0 && (
+            <div className="space-y-1.5 pt-0.5">
+              <span className="text-[10.5px] font-semibold text-ink-muted uppercase tracking-wider flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-accent" /> Recent Entries
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {recentSuggestions.map((item) => (
                   <button
-                    key={inc}
+                    key={item}
                     type="button"
-                    onClick={() => adjustValue(inc)}
-                    className="px-3 py-1 rounded-xl text-xs font-bold bg-blue- dark:bg-blue-/30 text-blue- dark:text-blue- hover:bg-blue- dark:hover:bg-blue-/50 transition active:scale-95"
+                    onClick={() => setTextInput(item)}
+                    className="text-[11.5px] font-medium px-2.5 py-1 rounded-full bg-subtle border border-line text-ink-secondary hover:border-accent/40 hover:text-accent transition truncate max-w-[200px]"
                   >
-                    +{inc}{habit.unit ? ` ${habit.unit}` : ''}
+                    {item}
                   </button>
                 ))}
               </div>
             </div>
           )}
+        </div>
 
-          {/* Boolean status toggle when editing check-in with note */}
-          {trackingType === 'boolean' && (
-            <button
-              type="button"
-              onClick={() => setCompletedInput((prev) => !prev)}
-              className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all ${
-                completedInput
-                  ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'
-              }`}
-            >
-              <span className="font-bold text-sm">
-                {completedInput ? 'Marked as Completed' : 'Not Completed'}
-              </span>
-              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                completedInput ? 'bg-emerald-500 text-white' : 'bg-gray-300 dark:bg-gray-600 text-transparent'
-              }`}>
-                <Check className="w-4 h-4 stroke-[3px]" />
-              </div>
-            </button>
-          )}
-
-          {/* Text / Daily Note Input */}
-          <div className="space-y-2">
-            <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider">
-              {trackingType === 'text' ? 'Today’s Text Log' : 'Note (Optional)'}
-            </label>
-            <textarea
-              rows={trackingType === 'text' ? 3 : 2}
-              autoFocus={trackingType === 'text'}
-              value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
-              placeholder={
-                trackingType === 'text'
-                  ? "Write your progress in text (e.g. '25 min Instagram, 3L water')..."
-                  : trackingType === 'limit'
-                    ? "Optional note (e.g. 'Only checked DMs')..."
-                    : "Optional note (e.g. 'Finished 2L before noon')..."
-              }
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-2xl text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-blue-/30 resize-none"
-            />
-
-            {/* Quick Text Suggestions from recent days */}
-            {recentSuggestions.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-blue-" /> Recent Entries
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {recentSuggestions.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setTextInput(item)}
-                      className="text-xs font-medium px-2.5 py-1 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-blue- dark:hover:bg-blue-/30 hover:text-blue- dark:hover:text-blue- transition truncate max-w-[200px]"
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Footer Buttons */}
-          <div
-            className="flex items-center gap-3 pt-2"
-            style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.25rem)' }}
-          >
-            {hasExistingData && (
-              <button
-                type="button"
-                onClick={handleClear}
-                disabled={saving}
-                className="px-4 py-3.5 rounded-2xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/30 font-bold text-sm flex items-center gap-1.5 transition active:scale-95"
-                title="Clear entry for this day"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Clear</span>
-              </button>
-            )}
-
-            <button
-              type="submit"
-              disabled={saving}
-              className={`flex-1 py-3.5 rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-bold text-sm flex items-center justify-center gap-2 shadow-lg hover:scale-[1.01] active:scale-95 transition-all ${
-                saving ? 'opacity-60 pointer-events-none' : ''
-              }`}
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <>
-                  <Check className="w-4 h-4 stroke-[3px]" />
-                  <span>Save Entry</span>
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {/* Hidden submit fallback for Enter key when footer button is outside form */}
+        <button type="submit" className="hidden" aria-hidden="true" disabled={saving}>
+          {saving ? <Loader2 className="w-3 h-3" /> : null}
+        </button>
+      </form>
+    </ResponsiveModal>
   );
 };
 

@@ -95,7 +95,7 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [] }) => {
                 <div className="px-2 flex items-center gap-2">
                   <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-blue- rounded-full transition-all"
+                      className="h-full bg-blue-500 rounded-full transition-all"
                       style={{ width: `${Math.round((linked.done / linked.total) * 100)}%` }}
                     />
                   </div>
@@ -130,7 +130,7 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [] }) => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {renderColumn('Short Term', Clock, 'text-amber-500', shortTermGoals)}
-        {renderColumn('Long Term', Mountain, 'text-blue-', longTermGoals)}
+        {renderColumn('Long Term', Mountain, 'text-blue-500', longTermGoals)}
       </div>
 
       {showForm && (

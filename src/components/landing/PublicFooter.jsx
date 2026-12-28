@@ -89,7 +89,7 @@ const PublicFooter = () => {
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
             <Link to="/" className="inline-flex items-center gap-2.5 mb-5 group">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 via-cyan-500 to-sky- rounded-xl flex items-center justify-center font-black text-white text-base group-hover:shadow-lg group-hover:shadow-blue-500/30 transition-all duration-300">
+              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 via-cyan-500 to-sky-600 rounded-xl flex items-center justify-center font-black text-white text-base group-hover:shadow-lg group-hover:shadow-blue-500/30 transition-all duration-300">
                 L
               </div>
               <div className="flex flex-col">
@@ -141,7 +141,7 @@ const PublicFooter = () => {
 
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/5 flex items-center justify-center flex-shrink-0">
-              <MapPin className="w-4 h-4 text-sky-" />
+              <MapPin className="w-4 h-4 text-sky-400" />
             </div>
             <div>
               <p className="text-[10px] text-slate-500 uppercase font-semibold tracking-wider">Location</p>

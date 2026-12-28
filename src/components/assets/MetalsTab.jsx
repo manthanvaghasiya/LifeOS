@@ -178,7 +178,7 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); onEdit(asset); }}
-                      className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-blue-"
+                      className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-blue-600"
                       title="Edit"
                     >
                       <Pencil size={15} />

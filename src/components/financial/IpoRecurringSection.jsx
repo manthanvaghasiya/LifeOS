@@ -151,7 +151,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
   if (loading) {
     return (
       <div className="bg-white dark:bg-slate-900/60 rounded-[2rem] border border-slate-200 dark:border-slate-800 p-16 flex flex-col items-center justify-center gap-3 text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-" />
+        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
         <p className="text-sm font-medium">Loading Recurring Bills...</p>
       </div>
     );
@@ -160,7 +160,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Clean link banner to the single home for IPOs & SIPs */}
-      <div className="bg-gradient-to-r from-blue- to-sky- text-white rounded-[2rem] p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-blue-600 to-sky-600 text-white rounded-[2rem] p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <div className="p-2.5 rounded-xl bg-white/15 shrink-0">
             <Briefcase className="w-5 h-5" />
@@ -169,7 +169,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
             <h3 className="text-base sm:text-lg font-black leading-tight">
               IPOs &amp; SIP Schedules moved to Investor Cockpit
             </h3>
-            <p className="text-xs sm:text-sm text-blue- mt-0.5">
+            <p className="text-xs sm:text-sm text-blue-100 mt-0.5">
               Track Groww &amp; ICICI Direct holdings, Gold/Silver ETFs, Mainboard IPOs, and {sipCount} SIP {sipCount === 1 ? 'schedule' : 'schedules'} in one place.
             </p>
           </div>
@@ -177,7 +177,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
             to="/assets?tab=ipos"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-blue- text-xs font-black shadow-sm hover:bg-blue- transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-blue-700 text-xs font-black shadow-sm hover:bg-blue-50 transition"
           >
             <span>Mainboard IPOs</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -196,7 +196,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
         <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-blue- dark:bg-blue-/30 rounded-xl text-blue- dark:text-blue-">
+              <div className="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
                 <Repeat className="w-5 h-5" />
               </div>
               <div>
@@ -356,7 +356,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
                 <button
                   type="submit"
                   disabled={savingRec}
-                  className="flex items-center gap-1.5 px-5 py-2 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
+                  className="flex items-center gap-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
                 >
                   {savingRec ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   <span>{editRecId ? 'Update' : 'Save Bill'}</span>
@@ -424,13 +424,13 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
                       type="button"
                       onClick={() => handleConfirmRec(item)}
                       disabled={confirmingRecId === item._id}
-                      className="flex items-center gap-1.5 px-3.5 py-2 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 disabled:opacity-60"
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 disabled:opacity-60"
                     >
                       {confirmingRecId === item._id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                       <span>Confirm &amp; Log</span>
                     </button>
                   )}
-                  <button type="button" onClick={() => startEditRec(item)} className="p-2 text-slate-400 hover:text-blue- rounded-lg">
+                  <button type="button" onClick={() => startEditRec(item)} className="p-2 text-slate-400 hover:text-blue-600 rounded-lg">
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button type="button" onClick={() => handleDeleteRec(item._id)} className="p-2 text-slate-400 hover:text-rose-600 rounded-lg">

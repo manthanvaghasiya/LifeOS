@@ -95,12 +95,12 @@ const PortfolioBreakdown = ({ transactions }) => {
     <div className="bg-white dark:bg-slate-900/60 dark:border-slate-800 rounded-[2.5rem] p-6 sm:p-8 border border-slate-100 shadow-sm h-full flex flex-col relative overflow-hidden group">
 
       {/* Background Accent */}
-      <div className="absolute top-0 right-0 w-64 h-64 bg-blue-/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none group-hover:bg-blue-/10 transition-colors duration-500"></div>
+      <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none group-hover:bg-blue-500/10 transition-colors duration-500"></div>
 
       {/* Header */}
       <div className="flex items-center justify-between mb-6 relative z-10 shrink-0">
         <div className="flex items-center gap-4">
-          <div className="p-3 bg-blue- dark:bg-blue-/20 rounded-2xl text-blue- dark:text-blue- border border-blue- dark:border-blue-/30">
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-2xl text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/30">
             <Briefcase className="w-6 h-6" />
           </div>
           <div>

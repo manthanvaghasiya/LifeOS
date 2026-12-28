@@ -31,7 +31,7 @@ export const SHORTCUT_LABELS = {
 };
 
 export const CATEGORY_STYLES = {
-  Operations: 'bg-blue- dark:bg-blue-/30 text-blue- dark:text-blue- border-blue-/70 dark:border-blue-/60',
+  Operations: 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200/70 dark:border-blue-800/60',
   Finance: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800/60',
   'Sales & Leads': 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60',
   Freelance: 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-200/70 dark:border-sky-800/60',

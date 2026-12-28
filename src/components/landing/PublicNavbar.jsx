@@ -48,7 +48,7 @@ const PublicNavbar = () => {
         <div className="flex items-center justify-between h-[72px]">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2.5 group z-20" aria-label="LifeOS home">
-            <div className={`w-10 h-10 bg-gradient-to-br from-blue-600 via-cyan-500 to-sky- rounded-xl flex items-center justify-center font-black text-white text-base shadow-lg shadow-blue-500/20 group-hover:shadow-blue-500/40 group-hover:-translate-y-0.5 transition-all duration-300 ${ease}`}>
+            <div className={`w-10 h-10 bg-gradient-to-br from-blue-600 via-cyan-500 to-sky-600 rounded-xl flex items-center justify-center font-black text-white text-base shadow-lg shadow-blue-500/20 group-hover:shadow-blue-500/40 group-hover:-translate-y-0.5 transition-all duration-300 ${ease}`}>
               L
             </div>
             <div className="flex flex-col">

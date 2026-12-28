@@ -135,9 +135,9 @@ const FinancialAnalytics = ({ transactions }) => {
             </button>
             <button 
                 onClick={() => toggleSeries('investment')} 
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${activeSeries.investment ? 'bg-white dark:bg-gray-700 text-sky- shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${activeSeries.investment ? 'bg-white dark:bg-gray-700 text-sky-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
             >
-                <div className={`w-2 h-2 rounded-full ${activeSeries.investment ? 'bg-sky-' : 'bg-gray-300'}`}></div> Invest
+                <div className={`w-2 h-2 rounded-full ${activeSeries.investment ? 'bg-sky-500' : 'bg-gray-300'}`}></div> Invest
             </button>
         </div>
       </div>

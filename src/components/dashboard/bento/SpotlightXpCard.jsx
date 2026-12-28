@@ -48,7 +48,7 @@ const SpotlightXpCard = ({ user, bestStreak = 0 }) => {
 
         <Link
           to="/review"
-          className="w-full py-2.5 px-3 rounded-full bg-[#141522] hover:bg-[#1E2034] text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-95 shadow-sm"
+          className="w-full py-2.5 px-3 rounded-full bg-[#141522] hover:bg-[#1E2235] text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-[0.98] shadow-[0_6px_16px_rgba(15,23,42,0.22)]"
         >
           <span>Open Review</span>
           <ArrowUpRight size={13} />

@@ -144,7 +144,7 @@ const PlanCard = ({ plan }) => {
   if (plan.popular) {
     // Gradient ring + slight lift on desktop for the elevated plan.
     return (
-      <div className="relative rounded-3xl p-px bg-gradient-to-b from-blue-500 via-cyan-500/60 to-sky- shadow-xl shadow-blue-500/10 md:scale-[1.03]">
+      <div className="relative rounded-3xl p-px bg-gradient-to-b from-blue-500 via-cyan-500/60 to-sky-500 shadow-xl shadow-blue-500/10 md:scale-[1.03]">
         {inner}
       </div>
     );

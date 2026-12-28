@@ -34,7 +34,6 @@ const HabitForm = ({
 
   const handleSelectType = (typeId) => {
     setTrackingType(typeId);
-    // Provide helpful defaults if switching to target/limit on a fresh form
     if (!editId) {
       if (typeId === 'target' && !dailyTarget) {
         setDailyTarget('8');
@@ -48,10 +47,9 @@ const HabitForm = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-
       {/* Tracking Mode Selector */}
       <div>
-        <label className="block text-xs font-bold text-blue- uppercase tracking-wider mb-1.5 ml-1">
+        <label className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1.5">
           Tracking Style
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -63,18 +61,31 @@ const HabitForm = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectType(item.id)}
-                className={`flex items-start gap-2 p-2.5 rounded-xl border text-left transition-all active:scale-95 ${
+                aria-pressed={isActive}
+                className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-all duration-150 active:scale-[0.98] ${
                   isActive
-                    ? 'bg-white text-blue- border-white shadow-md'
-                    : 'bg-white/10 text-white border-white/10 hover:bg-white/15'
+                    ? 'bg-accent-soft border-accent/40 text-accent shadow-xs'
+                    : 'bg-subtle border-line text-ink-secondary hover:border-accent/30 hover:text-ink'
                 }`}
               >
-                <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${isActive ? 'text-blue-' : 'text-blue-'}`} />
+                <Icon
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${
+                    isActive ? 'text-accent' : 'text-ink-muted'
+                  }`}
+                />
                 <div className="min-w-0">
-                  <div className={`text-xs font-bold leading-tight ${isActive ? 'text-blue-' : 'text-white'}`}>
+                  <div
+                    className={`text-[12px] font-semibold leading-tight ${
+                      isActive ? 'text-accent' : 'text-ink'
+                    }`}
+                  >
                     {item.label}
                   </div>
-                  <div className={`text-[10px] leading-tight mt-0.5 truncate ${isActive ? 'text-blue- font-semibold' : 'text-blue-/70'}`}>
+                  <div
+                    className={`text-[10.5px] leading-tight mt-0.5 truncate ${
+                      isActive ? 'text-accent/80' : 'text-ink-muted'
+                    }`}
+                  >
                     {item.hint}
                   </div>
                 </div>
@@ -86,12 +97,16 @@ const HabitForm = ({
 
       {/* Habit Title Input */}
       <div>
-        <label className="block text-xs font-bold text-blue- uppercase tracking-wider mb-1.5 ml-1">
+        <label
+          htmlFor="habit-title-input"
+          className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1.5"
+        >
           Habit Title
         </label>
         <input
+          id="habit-title-input"
           type="text"
-          className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-blue-/50 outline-none focus:ring-2 focus:ring-white/20 transition-all font-semibold"
+          className="ds-input font-medium"
           placeholder={currentTypeConfig.placeholder}
           value={newHabit}
           onChange={(e) => setNewHabit(e.target.value)}
@@ -100,17 +115,21 @@ const HabitForm = ({
 
       {/* Daily Goal / Limit + Unit (for Target & Reduce modes) */}
       {needsDailyGoal && (
-        <div className="space-y-2 animate-fade-in">
+        <div className="space-y-2.5 animate-fade-in">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] font-bold text-blue- uppercase tracking-wider mb-1 ml-1">
+              <label
+                htmlFor="habit-daily-target"
+                className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1.5"
+              >
                 {trackingType === 'target' ? 'Daily Goal (Min)' : 'Daily Limit (Max)'}
               </label>
               <input
+                id="habit-daily-target"
                 type="number"
                 step="any"
                 min="0"
-                className="w-full bg-white/10 border border-white/10 rounded-xl px-3 py-2.5 text-sm font-bold text-white placeholder-blue-/40 outline-none focus:ring-2 focus:ring-white/20"
+                className="ds-input num font-medium"
                 placeholder={trackingType === 'target' ? 'e.g. 8' : 'e.g. 30'}
                 value={dailyTarget}
                 onChange={(e) => setDailyTarget(e.target.value)}
@@ -118,13 +137,17 @@ const HabitForm = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-blue- uppercase tracking-wider mb-1 ml-1">
+              <label
+                htmlFor="habit-unit-input"
+                className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1.5"
+              >
                 Unit
               </label>
               <input
+                id="habit-unit-input"
                 type="text"
                 maxLength={30}
-                className="w-full bg-white/10 border border-white/10 rounded-xl px-3 py-2.5 text-sm font-bold text-white placeholder-blue-/40 outline-none focus:ring-2 focus:ring-white/20"
+                className="ds-input font-medium"
                 placeholder={trackingType === 'target' ? 'glasses, L...' : 'mins, hrs...'}
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
@@ -133,70 +156,77 @@ const HabitForm = ({
           </div>
 
           {/* Quick Unit Chips */}
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {unitChips.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => setUnit(chip)}
-                className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-all ${
-                  unit === chip
-                    ? 'bg-white text-blue- border-white'
-                    : 'bg-white/5 text-blue- border-white/10 hover:bg-white/15'
-                }`}
-              >
-                {chip}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-1.5">
+            {unitChips.map((chip) => {
+              const selected = unit === chip;
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => setUnit(chip)}
+                  className={`text-[11px] font-medium px-2.5 py-1 rounded-full border transition-all duration-150 ${
+                    selected
+                      ? 'bg-accent text-white border-accent shadow-xs'
+                      : 'bg-subtle text-ink-secondary border-line hover:border-accent/40 hover:text-accent'
+                  }`}
+                >
+                  {chip}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
 
       {trackingType === 'text' && (
-        <p className="text-[11px] text-blue-/80 bg-white/5 border border-white/10 rounded-xl px-3 py-2 leading-relaxed">
-          Log daily notes or custom values in text (e.g. <span className="font-semibold text-white">&ldquo;25m IG&rdquo;</span> or <span className="font-semibold text-white">&ldquo;3L water&rdquo;</span>).
+        <p className="text-[11.5px] text-ink-secondary bg-subtle border border-line rounded-xl px-3.5 py-2.5 leading-relaxed">
+          Log daily notes or custom values in text (e.g.{' '}
+          <span className="font-semibold text-ink">&ldquo;25m IG&rdquo;</span> or{' '}
+          <span className="font-semibold text-ink">&ldquo;3L water&rdquo;</span>).
         </p>
       )}
 
       {/* Monthly Target Days */}
       <div>
-        <label className="block text-xs font-bold text-blue- uppercase tracking-wider mb-1.5 ml-1">
+        <label
+          htmlFor="habit-monthly-goal"
+          className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1.5"
+        >
           Monthly Goal
         </label>
-        <div className="flex gap-2">
-          <div className="flex items-center gap-2 bg-white/10 border border-white/10 rounded-xl px-3 py-2.5 flex-1">
-            <Target className="w-4 h-4 text-blue-" />
-            <input
-              type="number"
-              min="1"
-              max="31"
-              className="w-full bg-transparent text-sm font-bold text-white outline-none placeholder-blue-/50"
-              placeholder="21"
-              value={newTarget}
-              onChange={(e) => setNewTarget(e.target.value)}
-            />
-            <span className="text-xs text-blue- font-medium whitespace-nowrap">days / month</span>
-          </div>
+        <div className="flex items-center gap-2.5 bg-surface border border-line rounded-[10px] h-11 md:h-10 px-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
+          <Target className="w-4 h-4 text-accent shrink-0" />
+          <input
+            id="habit-monthly-goal"
+            type="number"
+            min="1"
+            max="31"
+            className="w-full bg-transparent text-[14px] num font-medium text-ink outline-none placeholder:text-ink-muted"
+            placeholder="21"
+            value={newTarget}
+            onChange={(e) => setNewTarget(e.target.value)}
+          />
+          <span className="text-[12px] text-ink-muted font-medium whitespace-nowrap">
+            days / month
+          </span>
         </div>
       </div>
 
       {/* Submit / Cancel Buttons */}
-      <div className="flex gap-2 pt-2">
+      <div className="flex gap-2 pt-1">
         <button
           type="submit"
           disabled={submitting}
-          className={`flex-1 bg-white text-blue- rounded-xl py-3.5 font-bold hover:bg-blue- transition-all shadow-lg hover:shadow-xl active:scale-95 flex items-center justify-center gap-2 ${
-            submitting ? 'opacity-60 pointer-events-none' : ''
-          }`}
+          className="ds-btn-primary flex-1 rounded-xl font-semibold shadow-[0_6px_16px_rgba(37,99,235,0.22)]"
         >
           {submitting ? (
             <>
-              <Loader2 className="w-4 h-4 text-blue- animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" />
               <span>Saving...</span>
             </>
           ) : (
             <>
-              {editId ? <Save className="w-4 h-4 text-blue-" /> : <Plus className="w-4 h-4 text-blue-" />}
+              {editId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
               <span>{editId ? 'Update Habit' : 'Start New Habit'}</span>
             </>
           )}
@@ -206,9 +236,10 @@ const HabitForm = ({
           <button
             type="button"
             onClick={cancelEdit}
-            className="px-4 bg-white/10 text-white rounded-xl hover:bg-white/20 transition flex items-center justify-center border border-white/10"
+            aria-label="Cancel editing habit"
+            className="ds-btn-secondary w-11 md:w-10 px-0 rounded-xl"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         )}
       </div>

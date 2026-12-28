@@ -83,7 +83,7 @@ const About = () => {
           <h2 className="text-3xl md:text-4xl font-black mb-10 tracking-tight">The team.</h2>
 
           <div className="flex flex-col sm:flex-row items-start gap-6 p-6 lg:p-8 rounded-3xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-600 via-cyan-500 to-sky- flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-600 via-cyan-500 to-sky-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20">
               <span className="text-2xl font-black text-white">MV</span>
             </div>
             <div>

@@ -61,7 +61,7 @@ const getPageContext = (pathname, search) => {
 };
 
 /**
- * DesktopShell — Soft Indigo Bento Desktop chrome (lg+):
+ * DesktopShell — Soft Blue Bento Desktop chrome (lg+):
  * - Left 72px curved #2563EB icon rail with white active tile & tooltips
  * - Clean 64px top utility bar (page title, Ctrl+K Search/AI pill, sync pill, Light|Dark, Bell, + Quick Add)
  */
@@ -128,10 +128,11 @@ const DesktopShell = ({ onQuickAdd }) => {
                   to={item.path}
                   title={item.label}
                   aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
                   className={`w-10 h-10 xl:w-11 xl:h-11 rounded-2xl flex items-center justify-center transition-all duration-150 ${
                     active
                       ? 'bg-white text-[#2563EB] shadow-md scale-[1.03]'
-                      : 'text-white/80 hover:text-white hover:bg-white/15'
+                      : 'text-white/80 hover:text-white hover:bg-white/15 active:scale-95'
                   }`}
                 >
                   <Icon size={19} strokeWidth={active ? 2.25 : 1.9} />
@@ -155,10 +156,11 @@ const DesktopShell = ({ onQuickAdd }) => {
                   to={settingsItem.path}
                   title={settingsItem.label}
                   aria-label={settingsItem.label}
+                  aria-current={active ? 'page' : undefined}
                   className={`w-10 h-10 xl:w-11 xl:h-11 rounded-2xl flex items-center justify-center transition-all duration-150 ${
                     active
                       ? 'bg-white text-[#2563EB] shadow-md'
-                      : 'text-white/80 hover:text-white hover:bg-white/15'
+                      : 'text-white/80 hover:text-white hover:bg-white/15 active:scale-95'
                   }`}
                 >
                   <Icon size={19} strokeWidth={active ? 2.25 : 1.9} />
@@ -173,7 +175,7 @@ const DesktopShell = ({ onQuickAdd }) => {
       </aside>
 
       {/* CLEAN 64PX TOP UTILITY BAR */}
-      <header className="hidden lg:flex items-center justify-between gap-4 fixed top-0 left-[96px] right-0 z-30 h-16 px-6 xl:px-8 bg-[#F4F7FB]/85 dark:bg-[#0E121B]/85 backdrop-blur-xl print:hidden">
+      <header className="hidden lg:flex items-center justify-between gap-4 fixed top-0 left-[96px] right-0 z-30 h-16 px-6 xl:px-8 bg-[#F4F7FB]/85 dark:bg-[#0E121B]/85 backdrop-blur-xl border-b border-transparent transition-colors print:hidden">
         {/* Left: Crisp Page Title & Subtle Context */}
         <div className="flex items-baseline gap-2.5 min-w-0 shrink-0 whitespace-nowrap">
           <span className="text-[16px] font-bold tracking-tight text-[#141522] dark:text-white">

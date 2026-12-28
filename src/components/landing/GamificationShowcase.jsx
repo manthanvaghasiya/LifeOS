@@ -30,7 +30,7 @@ const GamificationShowcase = () => {
     <section className="relative py-20 md:py-32 px-6 overflow-hidden">
       {/* Ambient amber→purple wash behind the card */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute top-1/2 right-0 lg:right-[8%] -translate-y-1/2 w-[600px] h-[500px] bg-gradient-to-br from-amber-500/10 via-orange-500/[0.06] to-sky-/10 rounded-full blur-[120px]" />
+        <div className="absolute top-1/2 right-0 lg:right-[8%] -translate-y-1/2 w-[600px] h-[500px] bg-gradient-to-br from-amber-500/10 via-orange-500/[0.06] to-sky-500/10 rounded-full blur-[120px]" />
       </div>
 
       <div className="max-w-7xl mx-auto relative z-10">
@@ -152,7 +152,7 @@ const GamificationShowcase = () => {
                   <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wider">Saved</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-sky- text-xl font-black">24</p>
+                  <p className="text-sky-400 text-xl font-black">24</p>
                   <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wider">Goals</p>
                 </div>
               </div>

@@ -9,14 +9,14 @@ const FinalCTA = () => {
     <section className="relative py-20 md:py-32 px-6 overflow-hidden">
       {/* Background wash */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[460px] bg-gradient-to-r from-blue-500/[0.12] via-cyan-500/[0.08] to-sky-/[0.12] rounded-full blur-[120px]" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[460px] bg-gradient-to-r from-blue-500/[0.12] via-cyan-500/[0.08] to-sky-500/[0.12] rounded-full blur-[120px]" />
       </div>
 
       <div className="max-w-3xl mx-auto relative z-10 text-center">
         <h2 className="text-4xl md:text-6xl lg:text-7xl font-black text-slate-900 dark:text-white mb-6 tracking-tight" style={{ lineHeight: '1.05' }}>
           Stop drifting.
           <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-cyan-500 to-sky- dark:from-blue-400 dark:via-cyan-400 dark:to-sky-">
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-cyan-500 to-sky-600 dark:from-blue-400 dark:via-cyan-400 dark:to-sky-400">
             Start designing.
           </span>
         </h2>

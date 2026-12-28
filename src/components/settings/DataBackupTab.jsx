@@ -78,7 +78,7 @@ const DataBackupTab = ({
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 p-6 lg:p-10 shadow-sm animate-fade-in space-y-10">
-      <div className="p-6 rounded-2xl bg-blue-/70 dark:bg-blue-/30 border border-blue-/70 dark:border-blue-/50 space-y-4 max-w-2xl">
+      <div className="p-6 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 space-y-4 max-w-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">Full JSON Backup &amp; Restore</h2>
@@ -88,7 +88,7 @@ const DataBackupTab = ({
           </div>
           <Link
             to="/review"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue- dark:text-blue- hover:underline shrink-0"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
           >
             <BarChart3 className="w-3.5 h-3.5" /> Monthly Reports
           </Link>
@@ -99,7 +99,7 @@ const DataBackupTab = ({
             type="button"
             onClick={handleDownloadBackup}
             disabled={backingUp}
-            className="px-5 py-2.5 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-2 transition active:scale-95 disabled:opacity-60"
+            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-2 transition active:scale-95 disabled:opacity-60"
           >
             {backingUp ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             <span>Download Backup (.json)</span>

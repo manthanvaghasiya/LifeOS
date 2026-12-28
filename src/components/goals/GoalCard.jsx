@@ -34,7 +34,7 @@ const GoalCard = ({ goal, handleEdit, handleDelete, handleToggle }) => {
       </span>
     );
   } else {
-    iconBg = isLongTerm ? "bg-blue- dark:bg-blue-/30 text-blue- dark:text-blue-" : "bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400";
+    iconBg = isLongTerm ? "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400" : "bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400";
     statusBadge = (
       <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${daysLeft <= 3 ? "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"}`}>
         <Clock className="w-3 h-3" /> {daysLeft === 0 ? 'Today' : `${daysLeft}d Left`}
@@ -63,7 +63,7 @@ const GoalCard = ({ goal, handleEdit, handleDelete, handleToggle }) => {
         {/* Actions (reveal on hover) */}
         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
             {!isCompleted && (
-              <button onClick={() => handleEdit(goal)} className="p-1.5 text-slate-400 hover:text-blue- hover:bg-blue- dark:hover:bg-blue-/20 rounded-lg transition">
+              <button onClick={() => handleEdit(goal)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition">
                 <Pencil className="w-3.5 h-3.5" />
               </button>
             )}

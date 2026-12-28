@@ -185,7 +185,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
               key={cat}
               className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-sm"
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-sky- dark:text-sky-">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                 {cat}
               </div>
               <div className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
@@ -201,7 +201,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
         <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-sky- dark:bg-sky-/30 text-sky- dark:text-sky-">
+              <div className="p-2 rounded-xl bg-sky-100 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400">
                 <Repeat size={18} />
               </div>
               <div>
@@ -313,7 +313,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-1.5 px-5 py-2 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
+                  className="flex items-center gap-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
                 >
                   {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                   <span>{editId ? 'Update SIP' : 'Save SIP'}</span>
@@ -332,7 +332,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                   onClick={() => setCategoryFilter(cat)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition ${
                     categoryFilter === cat
-                      ? 'bg-sky- text-white border-sky-'
+                      ? 'bg-sky-600 text-white border-sky-600'
                       : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -373,7 +373,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                     <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${brokerStyle}`}>
                       {sip.broker || 'Groww'}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-sky- dark:bg-sky-/30 text-sky- dark:text-sky- text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
                       {sip.fundCategory || 'Other'}
                     </span>
                     {isLogged ? (
@@ -401,7 +401,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                       <Landmark size={12} /> {sip.bankAccountName || 'Bank'}
                     </span>
                     {linked && (
-                      <span className="inline-flex items-center gap-1 text-blue- dark:text-blue- text-[11px] font-bold">
+                      <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 text-[11px] font-bold">
                         <Link2 size={12} /> Syncs → {linked.assetName}
                       </span>
                     )}
@@ -414,13 +414,13 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                       type="button"
                       onClick={() => handleClickConfirm(sip)}
                       disabled={quickConfirmId === sip._id}
-                      className="flex items-center gap-1.5 px-3.5 py-2 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold shadow-sm active:scale-95 disabled:opacity-60"
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm active:scale-95 disabled:opacity-60"
                     >
                       {quickConfirmId === sip._id ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
                       <span>Confirm &amp; Log</span>
                     </button>
                   )}
-                  <button type="button" onClick={() => startEdit(sip)} className="p-2 text-slate-400 hover:text-blue- rounded-lg">
+                  <button type="button" onClick={() => startEdit(sip)} className="p-2 text-slate-400 hover:text-blue-600 rounded-lg">
                     <Pencil size={14} />
                   </button>
                   <button type="button" onClick={() => handleDelete(sip._id)} className="p-2 text-slate-400 hover:text-rose-600 rounded-lg">

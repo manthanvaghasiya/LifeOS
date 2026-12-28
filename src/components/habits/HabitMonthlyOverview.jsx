@@ -2,192 +2,190 @@ import React, { useMemo } from 'react';
 import { BarChart2, Layers, Activity, Calendar } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, Cell, Tooltip } from 'recharts';
 
-const HabitMonthlyOverview = ({ leaderboardMonth, setLeaderboardMonth, monthlyStats = [], activeHabitsCount, avgDailyConsistency }) => {
-  
-  // 1. ✨ LOGIC IMPROVEMENT: Real-time Average Consistency
-  // Calculates average only for days that have occurred (up to today).
-  // This fixes the issue where future empty days drag down the monthly average.
+const HabitMonthlyOverview = ({ leaderboardMonth, setLeaderboardMonth, monthlyStats = [], activeHabitsCount }) => {
   const realTimeConsistency = useMemo(() => {
     if (!monthlyStats || monthlyStats.length === 0) return 0;
-
-    // Get strictly local date string (YYYY-MM-DD) to avoid timezone offsets
     const todayStr = new Date().toLocaleDateString('en-CA');
-
-    const validDays = monthlyStats.filter(stat => {
-        // Normalize stat date to YYYY-MM-DD
-        const statDateStr = new Date(stat.date).toLocaleDateString('en-CA');
-        // Only include dates strictly in the past or today
-        return statDateStr <= todayStr;
+    const validDays = monthlyStats.filter((stat) => {
+      const statDateStr = new Date(stat.date).toLocaleDateString('en-CA');
+      return statDateStr <= todayStr;
     });
-
     if (validDays.length === 0) return 0;
-
     const total = validDays.reduce((acc, curr) => acc + (curr.percent || 0), 0);
     return Math.round(total / validDays.length);
   }, [monthlyStats]);
 
-  // Alignment Constants
-  const COLUMN_WIDTH = 45;
-  const STICKY_WIDTH = 100;
-  const CHART_WIDTH = Math.max(monthlyStats.length * COLUMN_WIDTH, 600); 
+  const COLUMN_WIDTH = 44;
+  const STICKY_WIDTH = 96;
+  const CHART_WIDTH = Math.max(monthlyStats.length * COLUMN_WIDTH, 560);
+
+  const selectedDate = new Date(`${leaderboardMonth}-01T00:00:00`);
+  const monthLabel = Number.isNaN(selectedDate.getTime())
+    ? leaderboardMonth
+    : selectedDate.toLocaleString('default', { month: 'long' });
+  const yearLabel = Number.isNaN(selectedDate.getTime()) ? '' : selectedDate.getFullYear();
 
   return (
-    // RESPONSIVE: Fluid padding
-    <div className="bg-white dark:bg-gray-900/60 rounded-[2.5rem] shadow-xl shadow-blue-/20 dark:shadow-none border border-gray-100 dark:border-gray-800 p-[clamp(1.5rem,2vw,2rem)] transition-all duration-300">
-        
-        {/* HEADER SECTION */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-            <div>
-                <h3 className="font-bold text-xl text-gray-900 dark:text-white flex items-center gap-3">
-                    <div className="p-2.5 bg-blue- dark:bg-blue-/30 rounded-xl text-blue- dark:text-blue-">
-                        <BarChart2 className="w-5 h-5" />
-                    </div>
-                    Monthly Deep Dive
-                </h3>
-                <p className="text-gray-500 dark:text-gray-400 text-sm mt-1 ml-1">Analyze your consistency trend.</p>
-            </div>
-
-            <div className="relative group">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-hover:text-blue- transition-colors pointer-events-none" />
-                <input 
-                    type="month" 
-                    value={leaderboardMonth} 
-                    onChange={(e) => setLeaderboardMonth(e.target.value)}
-                    className="pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-bold text-gray-700 dark:text-gray-200 outline-none focus:ring-2 focus:ring-blue-/50 transition-all cursor-pointer hover:bg-white dark:hover:bg-gray-700/80 shadow-sm" 
-                />
-            </div>
+    <div className="bento-card p-5 sm:p-6 space-y-5">
+      {/* HEADER */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+            <BarChart2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="font-bold text-[16px] text-ink leading-tight">Monthly Deep Dive</h3>
+            <p className="text-ink-muted text-[12px] mt-0.5">Analyze your daily consistency trend.</p>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-[clamp(1.5rem,2vw,2rem)]">
-            
-            {/* LEFT: SUMMARY CARD */}
-            {/* RESPONSIVE: Fluid padding */}
-            <div className="lg:col-span-1 bg-gradient-to-br from-blue- via-sky- to-sky- dark:from-blue- dark:via-sky- dark:to-sky- p-[clamp(1.5rem,2vw,2rem)] rounded-[2rem] text-white shadow-2xl shadow-blue-/30 flex flex-col justify-between relative overflow-hidden min-h-[220px] lg:min-h-0">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
-                <div className="absolute bottom-0 left-0 w-24 h-24 bg-sky-/20 rounded-full blur-3xl -ml-10 -mb-10"></div>
+        <div className="relative w-full sm:w-auto">
+          <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
+          <input
+            type="month"
+            value={leaderboardMonth}
+            onChange={(e) => setLeaderboardMonth(e.target.value)}
+            aria-label="Select month"
+            className="ds-input num pl-9 pr-3 font-medium cursor-pointer w-full sm:w-auto"
+          />
+        </div>
+      </div>
 
-                <div className="relative z-10">
-                    <div className="text-blue- text-xs font-bold uppercase tracking-widest mb-2">Selected Month</div>
-                    {/* ✅ FIXED: Added 'text-white' to force white color */}
-                    <h4 className="text-2xl md:text-3xl font-black mb-1 text-white">{new Date(leaderboardMonth).toLocaleString('default', { month: 'long' })}</h4>
-                    <span className="text-blue- text-lg font-medium">{new Date(leaderboardMonth).getFullYear()}</span>
-                </div>
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+        {/* LEFT: SOLID BLUE SUMMARY CARD (matches SpotlightXpCard) */}
+        <div className="lg:col-span-1 rounded-3xl bg-[#2563EB] text-white p-6 flex flex-col justify-between shadow-[0_14px_34px_rgba(37,99,235,0.26)] relative overflow-hidden min-h-[210px]">
+          <div className="pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full bg-white/10" />
+          <div className="pointer-events-none absolute -bottom-10 -left-10 w-24 h-24 rounded-full bg-sky-300/15" />
 
-                <div className="relative z-10 mt-8 pt-8 border-t border-white/20">
-                    <div className="flex items-end gap-3 mb-1">
-                        {/* LOGIC: Display the calculated 'realTimeConsistency' instead of the prop */}
-                        {/* RESPONSIVE: Fluid typography for the big number */}
-                        <span className="text-[clamp(3rem,4vw,3.75rem)] font-black tracking-tighter leading-none">
-                            {realTimeConsistency}
-                        </span>
-                        <span className="text-2xl font-bold mb-1.5">%</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-blue- font-medium">
-                        <Activity className="w-4 h-4" /> Avg. Consistency
-                    </div>
-                    
-                    <div className="mt-4 flex items-center gap-2 text-sm bg-white/10 w-fit px-3 py-1.5 rounded-lg backdrop-blur-md border border-white/10">
-                        <Layers className="w-4 h-4 text-blue-" />
-                        <span className="font-bold">{activeHabitsCount}</span> Habits Active
-                    </div>
-                </div>
+          <div className="relative z-10">
+            <div className="text-white/75 text-[10.5px] font-bold uppercase tracking-widest mb-1.5">
+              Selected Month
+            </div>
+            <h4 className="text-[24px] font-bold leading-tight text-white">{monthLabel}</h4>
+            <span className="num text-white/75 text-[14px] font-medium">{yearLabel}</span>
+          </div>
+
+          <div className="relative z-10 mt-6 pt-5 border-t border-white/15">
+            <div className="flex items-baseline gap-1">
+              <span className="num text-[44px] font-bold tracking-tight leading-none">
+                {realTimeConsistency}
+              </span>
+              <span className="text-[20px] font-semibold text-white/80">%</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-white/80 text-[12px] font-medium mt-1.5">
+              <Activity className="w-3.5 h-3.5 text-[#2DD4BF]" /> Avg. Consistency
             </div>
 
-            {/* RIGHT: UNIFIED CHART & TABLE SCROLL VIEW */}
-            <div className="lg:col-span-3 relative border border-gray-200 dark:border-gray-800 rounded-[2rem] overflow-hidden bg-white dark:bg-gray-900/50 shadow-inner">
-                
-                <div className="overflow-x-auto custom-scrollbar">
-                    <div style={{ width: `${CHART_WIDTH + STICKY_WIDTH}px`, minWidth: '100%' }}>
-                        
-                        {/* A. The Graph (Aligned) */}
-                        <div className="w-full h-40 mt-6 min-h-[160px] min-w-0" style={{ width: `${CHART_WIDTH}px`, marginLeft: `${STICKY_WIDTH}px` }}>
-                            <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                                <BarChart data={monthlyStats} margin={{ top: 0, right: 0, left: 0, bottom: 0 }} barCategoryGap={10}>
-                                    <Tooltip 
-                                        cursor={{fill: 'rgba(99, 102, 241, 0.05)'}} 
-                                        content={({ active, payload }) => {
-                                            if (active && payload && payload.length) {
-                                                const data = payload[0].payload;
-                                                return (
-                                                    <div className="bg-slate-900 text-white text-[10px] font-bold px-3 py-2 rounded-lg shadow-xl border border-slate-700">
-                                                        <div className="mb-1 opacity-70 border-b border-white/20 pb-1">{new Date(data.date).toLocaleDateString(undefined, {weekday:'short', day:'numeric'})}</div>
-                                                        <div className="flex justify-between gap-3"><span>Done:</span> <span className="text-emerald-400">{data.completed}</span></div>
-                                                    </div>
-                                                );
-                                            }
-                                            return null;
-                                        }}
-                                    />
-                                    <Bar dataKey="completed" radius={[4, 4, 0, 0]}>
-                                        {monthlyStats.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.completed >= entry.goal ? '#10B981' : '#3B82F6'} />
-                                        ))}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
+            <div className="mt-4 inline-flex items-center gap-1.5 text-[11.5px] font-semibold bg-white/15 px-3 py-1.5 rounded-full">
+              <Layers className="w-3.5 h-3.5" />
+              <span className="num">{activeHabitsCount}</span> Habits Active
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT: ALIGNED CHART & TABLE */}
+        <div className="lg:col-span-3 rounded-2xl border border-line bg-surface overflow-hidden min-w-0">
+          <div className="overflow-x-auto">
+            <div style={{ width: `${CHART_WIDTH + STICKY_WIDTH}px`, minWidth: '100%' }}>
+              <div
+                className="pt-5 pb-2 min-w-0"
+                style={{ width: `${CHART_WIDTH}px`, marginLeft: `${STICKY_WIDTH}px`, height: 168 }}
+              >
+                <ResponsiveContainer width="100%" height={140}>
+                  <BarChart data={monthlyStats} margin={{ top: 0, right: 0, left: 0, bottom: 0 }} barCategoryGap={10}>
+                    <Tooltip
+                      cursor={{ fill: 'rgba(37, 99, 235, 0.06)' }}
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          const data = payload[0].payload;
+                          return (
+                            <div className="bg-[#141522] text-white text-[11px] font-semibold px-3 py-2 rounded-xl shadow-lg border border-white/10">
+                              <div className="mb-1 text-white/70 border-b border-white/15 pb-1">
+                                {new Date(data.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}
+                              </div>
+                              <div className="flex justify-between gap-3 num">
+                                <span>Done</span>
+                                <span className="text-[#2DD4BF]">{data.completed}</span>
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                    <Bar dataKey="completed" radius={[5, 5, 0, 0]}>
+                      {monthlyStats.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.completed >= entry.goal ? '#10B981' : '#2563EB'}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <table className="w-full text-center border-collapse">
+                <tbody className="text-[11.5px] text-ink-secondary font-medium">
+                  <tr className="border-y border-line bg-subtle/60">
+                    <td className="sticky left-0 z-20 w-[96px] p-2.5 font-semibold text-left bg-subtle text-ink-muted border-r border-line">
+                      Date
+                    </td>
+                    {monthlyStats.map((stat) => (
+                      <td key={`date-${stat.date}`} className="p-2 w-[44px] border-r border-line/40 last:border-r-0">
+                        <div className="flex flex-col items-center">
+                          <span className="text-[9.5px] uppercase text-ink-muted">
+                            {new Date(stat.date).toLocaleDateString(undefined, { weekday: 'short' })}
+                          </span>
+                          <span className="num font-semibold text-ink">{stat.day}</span>
                         </div>
+                      </td>
+                    ))}
+                  </tr>
 
-                        {/* B. The Data Table */}
-                        <table className="w-full text-center border-collapse">
-                            <tbody className="text-xs text-gray-600 dark:text-gray-400 font-medium">
-                                
-                                {/* NEW ROW: DATE (Day & Number) */}
-                                <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50/30 dark:bg-gray-800/30">
-                                    <td className="sticky left-0 z-20 w-[100px] p-3 font-bold text-left bg-gray-100 dark:bg-gray-800 text-gray-400 border-r border-gray-200 dark:border-gray-700 shadow-[4px_0_10px_-2px_rgba(0,0,0,0.05)]">
-                                        Date
-                                    </td>
-                                    {monthlyStats.map(stat => (
-                                        <td key={`date-${stat.date}`} className="p-2 w-[45px] border-r border-gray-50 dark:border-gray-800/50">
-                                            <div className="flex flex-col items-center">
-                                                <span className="text-[9px] uppercase opacity-60">{new Date(stat.date).toLocaleDateString(undefined, {weekday: 'short'})}</span>
-                                                <span className="font-bold text-gray-700 dark:text-gray-300">{stat.day}</span>
-                                            </div>
-                                        </td>
-                                    ))}
-                                </tr>
+                  <tr className="border-b border-line/60 hover:bg-subtle/40 transition-colors">
+                    <td className="sticky left-0 z-20 w-[96px] p-2.5 font-semibold text-left bg-surface text-ink border-r border-line">
+                      Done
+                    </td>
+                    {monthlyStats.map((stat) => (
+                      <td key={stat.date} className="num p-2.5 w-[44px] text-accent font-semibold">
+                        {stat.completed}
+                      </td>
+                    ))}
+                  </tr>
 
-                                {/* Row 1: Completed */}
-                                <tr className="group hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors border-b border-gray-100 dark:border-gray-800">
-                                    <td className="sticky left-0 z-20 w-[100px] p-3 font-bold text-left bg-gray-50/95 dark:bg-gray-800/95 backdrop-blur-md text-gray-900 dark:text-white border-r border-gray-200 dark:border-gray-700 shadow-[4px_0_10px_-2px_rgba(0,0,0,0.05)]">
-                                        Completed
-                                    </td>
-                                    {monthlyStats.map(stat => (
-                                        <td key={stat.date} className="p-3 w-[45px] text-blue- dark:text-blue- font-bold">
-                                            {stat.completed}
-                                        </td>
-                                    ))}
-                                </tr>
-                                
-                                {/* Row 2: Left */}
-                                <tr className="group hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors border-b border-gray-100 dark:border-gray-800">
-                                    <td className="sticky left-0 z-20 w-[100px] p-3 font-bold text-left bg-gray-50/95 dark:bg-gray-800/95 backdrop-blur-md text-red-500 dark:text-red-400 border-r border-gray-200 dark:border-gray-700 shadow-[4px_0_10px_-2px_rgba(0,0,0,0.05)]">
-                                        Left
-                                    </td>
-                                    {monthlyStats.map(stat => (
-                                        <td key={stat.date} className="p-3 w-[45px] text-red-400 group-hover:text-red-500 font-medium">
-                                            {stat.left}
-                                        </td>
-                                    ))}
-                                </tr>
-                                
-                                {/* Row 3: Score */}
-                                <tr className="bg-blue-/30 dark:bg-blue-/10 group">
-                                    <td className="sticky left-0 z-20 w-[100px] p-3 font-bold text-left bg-blue-/95 dark:bg-blue-/95 backdrop-blur-md text-blue- dark:text-blue- border-r border-blue- dark:border-blue- shadow-[4px_0_10px_-2px_rgba(0,0,0,0.05)]">
-                                        Score
-                                    </td>
-                                    {monthlyStats.map(stat => (
-                                        <td key={stat.date} className={`p-3 w-[45px] font-bold ${stat.percent === 100 ? 'text-emerald-500' : 'text-blue- dark:text-blue-'}`}>
-                                            {stat.percent}%
-                                        </td>
-                                    ))}
-                                </tr>
+                  <tr className="border-b border-line/60 hover:bg-subtle/40 transition-colors">
+                    <td className="sticky left-0 z-20 w-[96px] p-2.5 font-semibold text-left bg-surface text-negative border-r border-line">
+                      Left
+                    </td>
+                    {monthlyStats.map((stat) => (
+                      <td key={stat.date} className="num p-2.5 w-[44px] text-negative/80 font-medium">
+                        {stat.left}
+                      </td>
+                    ))}
+                  </tr>
 
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                  <tr className="bg-accent-soft/50">
+                    <td className="sticky left-0 z-20 w-[96px] p-2.5 font-semibold text-left bg-accent-soft text-accent border-r border-line">
+                      Score
+                    </td>
+                    {monthlyStats.map((stat) => (
+                      <td
+                        key={stat.date}
+                        className={`num p-2.5 w-[44px] font-semibold ${
+                          stat.percent === 100 ? 'text-positive' : 'text-accent'
+                        }`}
+                      >
+                        {stat.percent}%
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
             </div>
+          </div>
         </div>
+      </div>
     </div>
   );
 };
