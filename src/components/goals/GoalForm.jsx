@@ -1,112 +1,365 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Calendar, Target, Flag, Rocket, Loader2, Check } from 'lucide-react';
+import { ResponsiveModal, Button } from '../ui/ds';
+import { Haptics } from '../../utils/haptics';
+
+const HORIZON_OPTIONS = [
+  {
+    id: 'Short Term',
+    label: 'Short Term',
+    hint: 'Days to months',
+    icon: Flag,
+  },
+  {
+    id: 'Long Term',
+    label: 'Long Term',
+    hint: 'Quarters to years',
+    icon: Rocket,
+  },
+];
+
+const getLocalToday = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
+const addDaysLocal = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const QUICK_HORIZONS = [
+  { label: '+30d', days: 30, type: 'Short Term' },
+  { label: '+90d', days: 90, type: 'Short Term' },
+  { label: '+6m', days: 180, type: 'Long Term' },
+  { label: '+1y', days: 365, type: 'Long Term' },
+];
 
 const GoalForm = ({ onClose, onSubmit, initialData }) => {
-  const [formData, setFormData] = useState({ 
-      title: '', 
-      type: 'Long Term', 
-      deadline: '' 
+  const [formData, setFormData] = useState({
+    title: '',
+    type: 'Long Term',
+    deadline: '',
   });
+  const [touched, setTouched] = useState(false);
+  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
+  const titleInputRef = useRef(null);
+
+  const isEditing = Boolean(initialData);
+  const todayStr = useMemo(getLocalToday, []);
 
   useEffect(() => {
     if (initialData) {
-        setFormData({
-            title: initialData.title,
-            type: initialData.type || 'Long Term',
-            deadline: initialData.deadline ? initialData.deadline.split('T')[0] : ''
-        });
+      setFormData({
+        title: initialData.title || '',
+        type: initialData.type || 'Long Term',
+        deadline: initialData.deadline ? String(initialData.deadline).split('T')[0] : '',
+      });
+    } else {
+      setFormData({ title: '', type: 'Long Term', deadline: '' });
     }
+    setTouched(false);
+    setError('');
   }, [initialData]);
 
-  const handleSubmit = async (e) => {
-      e.preventDefault();
-      if (!formData.title.trim()) return;
-      if (isSubmittingRef.current) return;
-      isSubmittingRef.current = true;
-      setSubmitting(true);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => titleInputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, []);
 
-      try {
-        await onSubmit(formData);
-      } finally {
-        isSubmittingRef.current = false;
-        setSubmitting(false);
-      }
+  const daysRemaining = useMemo(() => {
+    if (!formData.deadline) return null;
+    const target = new Date(`${formData.deadline}T00:00:00`);
+    const base = new Date(`${todayStr}T00:00:00`);
+    if (Number.isNaN(target.getTime())) return null;
+    return Math.round((target.getTime() - base.getTime()) / (1000 * 60 * 60 * 24));
+  }, [formData.deadline, todayStr]);
+
+  const titleInvalid = touched && !formData.title.trim();
+  const deadlineInvalid = touched && !formData.deadline;
+
+  const handleApplyPreset = (preset) => {
+    Haptics.selection?.();
+    setFormData((prev) => ({
+      ...prev,
+      deadline: addDaysLocal(preset.days),
+      type: preset.type,
+    }));
+    setError('');
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setTouched(true);
+    setError('');
+
+    const cleanTitle = formData.title.trim();
+    if (!cleanTitle || !formData.deadline) {
+      setError(!cleanTitle ? 'Enter a clear goal title.' : 'Choose a target deadline.');
+      Haptics.error?.();
+      return;
+    }
+
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    setSubmitting(true);
+
+    try {
+      await onSubmit({
+        ...formData,
+        title: cleanTitle,
+      });
+      Haptics.success?.();
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not save goal. Please try again.');
+      Haptics.error?.();
+    } finally {
+      isSubmittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in">
-        <div className="bg-white dark:bg-slate-900 p-8 rounded-[2.5rem] w-full max-w-md shadow-2xl relative border border-slate-200 dark:border-slate-800 scale-100 animate-in zoom-in-95 duration-200">
-            <button 
-                onClick={onClose} 
-                className="absolute top-6 right-6 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-400 hover:text-slate-600"
-            >
-                <X className="w-5 h-5" />
-            </button>
-            
-            <h2 className="text-2xl font-black mb-1 text-slate-900 dark:text-white">
-                {initialData ? 'Refine Vision' : 'New Ambition'}
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 font-medium">Define what success looks like.</p>
-            
-            <form onSubmit={handleSubmit} className="space-y-5">
-                <div>
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block ml-1">Goal Title</label>
-                    <input 
-                        type="text" 
-                        required 
-                        className="w-full p-4 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl outline-none focus:ring-2 focus:ring-blue-500/20 font-bold text-slate-900 dark:text-white placeholder:text-slate-400"
-                        value={formData.title} 
-                        onChange={(e) => setFormData({ ...formData, title: e.target.value })} 
-                        placeholder="e.g. Save ₹10 Lakhs" 
-                        autoFocus
-                    />
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block ml-1">Horizon</label>
-                        <select 
-                            className="w-full p-4 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl outline-none font-bold text-slate-700 dark:text-gray-200 cursor-pointer appearance-none" 
-                            value={formData.type} 
-                            onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                        >
-                            <option value="Short Term">Short Term</option>
-                            <option value="Long Term">Long Term</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block ml-1">Deadline</label>
-                        <input 
-                            type="date" 
-                            required 
-                            className="w-full p-4 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl outline-none font-bold text-slate-700 dark:text-gray-200 cursor-pointer" 
-                            value={formData.deadline} 
-                            onChange={(e) => setFormData({ ...formData, deadline: e.target.value })} 
-                        />
-                    </div>
-                </div>
-                
-                <button 
-                    type="submit" 
-                    disabled={submitting}
-                    className={`w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 p-4 rounded-2xl font-black hover:scale-[1.02] transition-all shadow-xl shadow-slate-900/10 mt-2 uppercase tracking-widest text-xs flex items-center justify-center gap-2 ${
-                        submitting ? 'opacity-60 pointer-events-none' : ''
-                    }`}
-                >
-                    {submitting ? (
-                        <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Saving...</span>
-                        </>
-                    ) : (
-                        <span>{initialData ? 'Update Goal' : 'Launch Goal'}</span>
-                    )}
-                </button>
-            </form>
+    <ResponsiveModal
+      isOpen
+      onClose={onClose}
+      size="sm"
+      title={isEditing ? 'Refine Goal' : 'New Goal'}
+      subtitle="Define what success looks like and set a realistic target date."
+      footer={
+        <div className="flex items-center justify-end gap-2.5 w-full">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={submitting}
+            className="rounded-xl"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="lifeos-goal-form"
+            loading={submitting}
+            disabled={submitting}
+            leftIcon={!submitting ? Check : undefined}
+            className="rounded-xl font-semibold min-w-[140px] shadow-[0_6px_16px_rgba(37,99,235,0.22)]"
+          >
+            {submitting ? 'Saving...' : isEditing ? 'Update Goal' : 'Launch Goal'}
+          </Button>
         </div>
-    </div>
+      }
+    >
+      <form
+        id="lifeos-goal-form"
+        onSubmit={handleSubmit}
+        noValidate
+        className="space-y-5"
+      >
+        {/* Goal Title */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="goal-title-input"
+              className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary"
+            >
+              Goal Title
+            </label>
+            <span className="num text-[11px] font-medium text-ink-muted">
+              {formData.title.length}/80
+            </span>
+          </div>
+          <div
+            className={`flex items-center gap-2.5 bg-surface border rounded-xl h-11 px-3.5 transition-all duration-150 ${
+              titleInvalid
+                ? 'border-negative ring-2 ring-negative/15'
+                : 'border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15'
+            }`}
+          >
+            <Target
+              className={`w-4 h-4 shrink-0 transition-colors ${
+                titleInvalid ? 'text-negative' : 'text-accent'
+              }`}
+              aria-hidden="true"
+            />
+            <input
+              ref={titleInputRef}
+              id="goal-title-input"
+              type="text"
+              maxLength={80}
+              required
+              autoComplete="off"
+              aria-invalid={titleInvalid || undefined}
+              aria-describedby={titleInvalid ? 'goal-form-error' : undefined}
+              value={formData.title}
+              onChange={(e) => {
+                setFormData((prev) => ({ ...prev, title: e.target.value }));
+                if (error) setError('');
+              }}
+              placeholder="e.g. Save ₹10 Lakhs or ship v2.0"
+              className="w-full bg-transparent text-[14px] font-medium text-ink outline-none placeholder:text-ink-muted"
+            />
+          </div>
+        </div>
+
+        {/* Horizon Selector */}
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+            Horizon
+          </span>
+          <div
+            role="radiogroup"
+            aria-label="Goal horizon"
+            className="grid grid-cols-2 gap-2.5"
+          >
+            {HORIZON_OPTIONS.map((option) => {
+              const Icon = option.icon;
+              const selected = formData.type === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    Haptics.selection?.();
+                    setFormData((prev) => ({ ...prev, type: option.id }));
+                  }}
+                  className={`flex items-start gap-2.5 p-3 rounded-2xl border text-left transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
+                    selected
+                      ? 'bg-accent-soft border-accent/45 text-accent shadow-xs'
+                      : 'bg-subtle border-line text-ink-secondary hover:border-accent/30 hover:text-ink'
+                  }`}
+                >
+                  <span
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      selected
+                        ? 'bg-accent text-white shadow-[0_4px_10px_rgba(37,99,235,0.28)]'
+                        : 'bg-surface border border-line text-ink-muted'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span
+                      className={`block text-[13px] font-semibold leading-tight ${
+                        selected ? 'text-accent' : 'text-ink'
+                      }`}
+                    >
+                      {option.label}
+                    </span>
+                    <span
+                      className={`block text-[11px] leading-tight mt-0.5 truncate ${
+                        selected ? 'text-accent/80' : 'text-ink-muted'
+                      }`}
+                    >
+                      {option.hint}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Deadline + Quick Presets */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="goal-deadline-input"
+              className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary"
+            >
+              Target Deadline
+            </label>
+            {daysRemaining !== null && (
+              <span
+                className={`num text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                  daysRemaining < 0
+                    ? 'bg-negative-soft text-negative'
+                    : daysRemaining <= 14
+                    ? 'bg-warning-soft text-warning'
+                    : 'bg-positive-soft text-positive'
+                }`}
+              >
+                {daysRemaining < 0
+                  ? `${Math.abs(daysRemaining)}d past`
+                  : daysRemaining === 0
+                  ? 'Due today'
+                  : `${daysRemaining}d left`}
+              </span>
+            )}
+          </div>
+
+          <div
+            className={`flex items-center gap-2.5 bg-surface border rounded-xl h-11 px-3.5 transition-all duration-150 ${
+              deadlineInvalid
+                ? 'border-negative ring-2 ring-negative/15'
+                : 'border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15'
+            }`}
+          >
+            <Calendar
+              className={`w-4 h-4 shrink-0 ${
+                deadlineInvalid ? 'text-negative' : 'text-ink-muted'
+              }`}
+              aria-hidden="true"
+            />
+            <input
+              id="goal-deadline-input"
+              type="date"
+              required
+              aria-invalid={deadlineInvalid || undefined}
+              aria-describedby={deadlineInvalid ? 'goal-form-error' : undefined}
+              value={formData.deadline}
+              onChange={(e) => {
+                setFormData((prev) => ({ ...prev, deadline: e.target.value }));
+                if (error) setError('');
+              }}
+              className="num w-full bg-transparent text-[14px] font-medium text-ink outline-none cursor-pointer"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {QUICK_HORIZONS.map((preset) => {
+              const targetDate = addDaysLocal(preset.days);
+              const active = formData.deadline === targetDate;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => handleApplyPreset(preset)}
+                  className={`num px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all duration-150 active:scale-95 ${
+                    active
+                      ? 'bg-accent text-white border-accent shadow-xs'
+                      : 'bg-subtle text-ink-secondary border-line hover:border-accent/40 hover:text-accent'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Inline Validation / Server Error */}
+        {error && (
+          <p
+            id="goal-form-error"
+            role="alert"
+            className="text-[12px] font-medium text-negative bg-negative-soft border border-negative/20 rounded-xl px-3.5 py-2.5 animate-fade-in"
+          >
+            {error}
+          </p>
+        )}
+
+        {/* Hidden submit fallback for keyboard Enter */}
+        <button type="submit" className="hidden" aria-hidden="true" disabled={submitting}>
+          {submitting ? <Loader2 className="w-3 h-3" /> : null}
+        </button>
+      </form>
+    </ResponsiveModal>
   );
 };
 
