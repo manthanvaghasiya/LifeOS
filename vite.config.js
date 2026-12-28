@@ -5,6 +5,9 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
+    watch: {
+      ignored: ['**/android/**', '**/ios/**'],
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:5000',
@@ -13,10 +16,7 @@ export default defineConfig({
     },
   },
   build: {
-    // 1. Increase the warning limit to 1000kb (1MB) to silence the warning
-    chunkSizeWarningLimit: 1000, 
-    
-    // 2. Tell Vite to split vendor libraries (node_modules) into a separate file
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks(id) {

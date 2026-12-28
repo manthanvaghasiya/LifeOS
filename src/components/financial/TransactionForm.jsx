@@ -14,10 +14,13 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
 
   // Form State
   const [formData, setFormData] = useState({ 
-    title: '', amount: '', paymentMode: bankAccounts.length > 0 ? 'Bank' : 'Cash', transferTo: 'Cash', 
+    title: '', amount: '', scope: 'personal', paymentMode: bankAccounts.length > 0 ? 'Bank' : 'Cash', transferTo: 'Cash', 
     category: '', investmentType: 'SIP', profitAmount: '', 
     bankAccountName: bankAccounts.length > 0 ? bankAccounts[0] : '', transferToAccountName: bankAccounts.length > 0 ? bankAccounts[0] : '',
-    date: new Date().toISOString().split('T')[0] 
+    date: (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })()
   });
   
   const [isAddingCat, setIsAddingCat] = useState(false);
@@ -83,11 +86,16 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
   useEffect(() => {
     if (initialData) {
       setTxType(initialData.type);
-      const formattedDate = initialData.date ? new Date(initialData.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+      const toLocalDateKey = (dt) => {
+        const d = dt ? new Date(dt) : new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+      const formattedDate = toLocalDateKey(initialData.date);
 
       setFormData({
         title: initialData.title || '',
         amount: initialData.amount || '',
+        scope: initialData.scope === 'business' ? 'business' : 'personal',
         paymentMode: initialData.paymentMode || (bankAccounts.length > 0 ? 'Bank' : 'Cash'),
         bankAccountName: initialData.bankAccountName || (bankAccounts.length > 0 ? bankAccounts[0] : ''),
         transferTo: initialData.type === 'transfer' ? (initialData.transferTo || 'Cash') : 'Cash',
@@ -151,11 +159,11 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
          const principal = total - profit;
          
          const transferRes = await API.post('/transactions', {
-           title: `Withdrawal: ${formData.title} (Principal)`, amount: principal, type: 'transfer', category: 'Investment', 
+           title: `Withdrawal: ${formData.title} (Principal)`, amount: principal, type: 'transfer', scope: formData.scope, category: 'Investment', 
            transferTo: formData.transferTo, paymentMode: 'Investment', investmentType: formData.investmentType, date: formData.date
          });
          const profitRes = await API.post('/transactions', {
-           title: `Profit: ${formData.title}`, amount: profit, type: 'income', category: 'Investment Return', paymentMode: formData.transferTo, date: formData.date
+           title: `Profit: ${formData.title}`, amount: profit, type: 'income', scope: formData.scope, category: 'Investment Return', paymentMode: formData.transferTo, date: formData.date
          });
          onSuccess([profitRes.data, transferRes.data]);
          onClose();
@@ -172,6 +180,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
         title: formData.title,
         amount: Number(formData.amount),
         type: txType,
+        scope: formData.scope === 'business' ? 'business' : 'personal',
         category: finalCategory,
         paymentMode: formData.paymentMode,
         bankAccountName: formData.paymentMode === 'Bank' ? formData.bankAccountName : null,
@@ -261,7 +270,26 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
             </div>
 
             {/* 2. TITLE & DATE */}
-            <div className="grid grid-cols-[1fr,auto] gap-3">
+            <div className="space-y-3">
+              <div className="flex items-center justify-center gap-2">
+                {['personal', 'business'].map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    onClick={() => setFormData({ ...formData, scope: sc })}
+                    className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-all ${
+                      formData.scope === sc
+                        ? sc === 'business'
+                          ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                          : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-sm'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-transparent hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {sc === 'business' ? 'Business' : 'Personal'}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-[1fr,auto] gap-3">
                <div className="relative">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
                      <Tag className="w-4 h-4" />
@@ -282,6 +310,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                   />
                </div>
+            </div>
             </div>
 
             {/* 3. CATEGORY SELECTION (Only for Income/Expense) */}

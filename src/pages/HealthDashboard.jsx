@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { Activity, Flame, Footprints, Timer, Scale, HeartPulse, TrendingUp } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import useHealthData from '../hooks/useHealthData';
@@ -67,7 +67,7 @@ const HealthDashboard = () => {
 
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950/20 p-6 pb-24">
-      <motion.div 
+      <Motion.div 
         className="max-w-7xl mx-auto space-y-8"
         variants={containerVariants}
         initial="hidden"
@@ -75,7 +75,7 @@ const HealthDashboard = () => {
       >
         
         {/* HEADER */}
-        <motion.div variants={itemVariants} className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <Motion.div variants={itemVariants} className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <div className="flex items-center gap-2 text-rose-500 mb-1">
               <HeartPulse size={20} className="animate-pulse" />
@@ -96,13 +96,13 @@ const HealthDashboard = () => {
           >
             {isEditing ? 'Save Progress' : 'Update Metrics'}
           </button>
-        </motion.div>
+        </Motion.div>
 
         {/* TOP METRICS GRID */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           
           {/* 1. CALORIE RING */}
-          <motion.div 
+          <Motion.div 
             variants={itemVariants}
             whileHover={{ scale: 1.02 }}
             className="glass-panel p-6 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden group border border-slate-200 dark:border-slate-800"
@@ -151,13 +151,13 @@ const HealthDashboard = () => {
                 )}
               </div>
             </div>
-          </motion.div>
+          </Motion.div>
 
           {/* 2. RIGHT COLUMN: STEPS & WORKOUT */}
           <div className="md:col-span-2 flex flex-col gap-6">
             
             {/* Steps Card */}
-            <motion.div 
+            <Motion.div 
               variants={itemVariants}
               whileHover={{ scale: 1.02 }}
               className="glass-panel p-6 flex-1 flex flex-col justify-center border border-slate-200 dark:border-slate-800 relative overflow-hidden"
@@ -187,21 +187,21 @@ const HealthDashboard = () => {
 
               {/* Progress Bar */}
               <div className="w-full h-4 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden relative z-10 shadow-inner">
-                <motion.div 
+                <Motion.div 
                   initial={{ width: 0 }}
                   animate={{ width: `${stepPercent}%` }}
                   transition={{ duration: 1.5, ease: "easeOut" }}
                   className="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full relative"
                 >
                   <div className="absolute top-0 right-0 bottom-0 w-[2px] bg-white/50 shadow-[0_0_8px_rgba(255,255,255,0.8)]"></div>
-                </motion.div>
+                </Motion.div>
               </div>
-            </motion.div>
+            </Motion.div>
 
             {/* Bottom Row: Workout & Weight */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 flex-1">
               
-              <motion.div variants={itemVariants} whileHover={{ scale: 1.02 }} className="glass-panel p-5 border border-slate-200 dark:border-slate-800 flex items-center justify-between group">
+              <Motion.div variants={itemVariants} whileHover={{ scale: 1.02 }} className="glass-panel p-5 border border-slate-200 dark:border-slate-800 flex items-center justify-between group">
                 <div>
                   <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Workout Time</h3>
                   <div className="flex items-baseline gap-1">
@@ -216,9 +216,9 @@ const HealthDashboard = () => {
                 <div className="p-4 bg-indigo-100 dark:bg-indigo-900/30 rounded-full group-hover:rotate-12 transition-transform">
                   <Timer className="w-8 h-8 text-indigo-500" />
                 </div>
-              </motion.div>
+              </Motion.div>
 
-              <motion.div variants={itemVariants} whileHover={{ scale: 1.02 }} className="glass-panel p-5 border border-slate-200 dark:border-slate-800 flex items-center justify-between group">
+              <Motion.div variants={itemVariants} whileHover={{ scale: 1.02 }} className="glass-panel p-5 border border-slate-200 dark:border-slate-800 flex items-center justify-between group">
                 <div>
                   <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Current Weight</h3>
                   <div className="flex items-baseline gap-1">
@@ -233,14 +233,14 @@ const HealthDashboard = () => {
                 <div className="p-4 bg-sky-100 dark:bg-sky-900/30 rounded-full group-hover:-translate-y-1 transition-transform">
                   <Scale className="w-8 h-8 text-sky-500" />
                 </div>
-              </motion.div>
+              </Motion.div>
 
             </div>
           </div>
         </div>
 
         {/* 3. WEIGHT JOURNEY CHART */}
-        <motion.div variants={itemVariants} className="glass-panel p-6 border border-slate-200 dark:border-slate-800 min-h-[400px]">
+        <Motion.div variants={itemVariants} className="glass-panel p-6 border border-slate-200 dark:border-slate-800 min-h-[400px]">
           <div className="flex items-center gap-3 mb-8">
             <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-xl">
               <TrendingUp className="w-5 h-5 text-blue-500" />
@@ -294,9 +294,9 @@ const HealthDashboard = () => {
               <p className="font-bold">No weight data logged yet.</p>
             </div>
           )}
-        </motion.div>
+        </Motion.div>
 
-      </motion.div>
+      </Motion.div>
     </div>
   );
 };

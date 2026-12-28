@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Goal = require('../models/Goal');
+const Task = require('../models/Task');
 const { protect } = require('../middleware/authMiddleware');
 
 // 1. GET ALL
@@ -46,7 +47,13 @@ router.put('/:id', protect, async (req, res) => {
     if (!goal) return res.status(404).json({ msg: 'Goal not found' });
     if (goal.user.toString() !== req.user.id) return res.status(401).json({ msg: 'Not authorized' });
 
-    const updatedGoal = await Goal.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const allowed = ['title', 'type', 'deadline', 'isCompleted'];
+    const updates = {};
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) updates[key] = req.body[key];
+    }
+
+    const updatedGoal = await Goal.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
     res.json(updatedGoal);
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
@@ -58,7 +65,8 @@ router.delete('/:id', protect, async (req, res) => {
     if (!goal) return res.status(404).json({ msg: 'Goal not found' });
     if (goal.user.toString() !== req.user.id) return res.status(401).json({ msg: 'Not authorized' });
 
-    await goal.deleteOne(); 
+    await Task.updateMany({ user: req.user.id, linkedGoal: goal._id }, { $set: { linkedGoal: null } });
+    await goal.deleteOne();
     res.json({ msg: 'Goal removed' });
   } catch (err) { res.status(500).json({ message: err.message }); }
 });

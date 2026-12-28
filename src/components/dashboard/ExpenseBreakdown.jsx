@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Sector } from 'recharts';
 import { formatCurrency, formatDate } from '../../utils/helpers';
 import { CreditCard, PieChart as PieIcon, ArrowLeft, Calendar, Receipt } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 // Vibrant, distinct colors for categories
 const COLORS = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#8b5cf6', '#f43f5e', '#3b82f6'];
@@ -10,7 +10,7 @@ const INVESTMENT_TYPES = ['SIP', 'IPO', 'Stocks', 'Mutual Fund', 'Gold', 'FD', '
 
 // Custom Active Shape for the Pie Chart (Explodes the slice slightly)
 const renderActiveShape = (props) => {
-  const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload, value, percent } = props;
+  const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill } = props;
   return (
     <g>
       <Sector
@@ -124,7 +124,7 @@ const ExpenseBreakdown = ({ transactions }) => {
             <div className="flex-1 min-h-[300px] flex flex-col relative">
                 <AnimatePresence mode='wait'>
                     {!selectedCategory ? (
-                        <motion.div 
+                        <Motion.div 
                             key="chart-view"
                             initial={{ opacity: 0, x: -20 }}
                             animate={{ opacity: 1, x: 0 }}
@@ -224,10 +224,10 @@ const ExpenseBreakdown = ({ transactions }) => {
                                     );
                                 })}
                             </div>
-                        </motion.div>
+                        </Motion.div>
                     ) : (
                         /* --- DRILL DOWN LIST VIEW --- */
-                        <motion.div 
+                        <Motion.div 
                             key="list-view"
                             initial={{ opacity: 0, x: 20 }}
                             animate={{ opacity: 1, x: 0 }}
@@ -236,7 +236,7 @@ const ExpenseBreakdown = ({ transactions }) => {
                         >
                             <div className="space-y-3">
                                 {detailedTransactions[selectedCategory]?.sort((a,b) => new Date(b.date) - new Date(a.date)).map((t, i) => (
-                                    <motion.div 
+                                    <Motion.div 
                                         initial={{ opacity: 0, y: 10 }}
                                         animate={{ opacity: 1, y: 0 }}
                                         transition={{ delay: i * 0.05 }}
@@ -259,10 +259,10 @@ const ExpenseBreakdown = ({ transactions }) => {
                                         <span className="font-black text-rose-600 dark:text-rose-400 text-sm whitespace-nowrap">
                                             - {formatCurrency(t.amount)}
                                         </span>
-                                    </motion.div>
+                                    </Motion.div>
                                 ))}
                             </div>
-                        </motion.div>
+                        </Motion.div>
                     )}
                 </AnimatePresence>
             </div>

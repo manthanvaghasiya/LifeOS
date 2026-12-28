@@ -4,7 +4,9 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
+const dns = require('dns');
 const dotenv = require('dotenv');
+const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 
 // Load environment variables from backend/.env first, then fallback to root .env if present
 dotenv.config({ path: path.resolve(__dirname, '.env') });
@@ -27,11 +29,18 @@ const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .map((o) => o.trim())
   .filter(Boolean);
 
+const capacitorOrigins = ['https://localhost', 'capacitor://localhost', 'http://localhost'];
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow non-browser clients, allowedOrigins, or any Vercel preview/production domain
-      if (!origin || allowedOrigins.includes(origin) || origin.endsWith('vercel.app')) {
+      // Allow non-browser clients, allowedOrigins, Capacitor native WebViews, or any Vercel domain
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        capacitorOrigins.includes(origin) ||
+        origin.endsWith('vercel.app')
+      ) {
         return callback(null, true);
       }
       // If not allowed, just pass false so it fails standard CORS, instead of throwing a 500 error
@@ -88,10 +97,26 @@ const connectDB = async () => {
     const opts = {
       bufferCommands: false,
       serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 30000,
+      maxPoolSize: 5,
+      minPoolSize: 0,
     };
 
-    cached.promise = mongoose
-      .connect(process.env.MONGO_URI, opts)
+    const attemptConnect = () => mongoose.connect(process.env.MONGO_URI, opts);
+
+    cached.promise = attemptConnect()
+      .catch((error) => {
+        // Fallback to public DNS if local router/ISP DNS refuses mongodb+srv SRV lookups
+        if (
+          process.env.MONGO_URI.startsWith('mongodb+srv://') &&
+          /querySrv\s+E(CONNREFUSED|REFUSED|TIMEOUT)/i.test(error.message || '')
+        ) {
+          console.warn('Local DNS refused SRV lookup, retrying MongoDB connection via 8.8.8.8 / 1.1.1.1...');
+          dns.setServers(['8.8.8.8', '1.1.1.1']);
+          return attemptConnect();
+        }
+        throw error;
+      })
       .then((conn) => {
         console.log(`MongoDB Connected: ${conn.connection.host}`);
         return conn;
@@ -147,9 +172,19 @@ app.use('/api/goals', require('./routes/goals'));
 app.use('/api/notes', require('./routes/notes'));
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/routines', require('./routes/routines'));
+app.use('/api/khata', require('./routes/khata'));
+app.use('/api/budgets', require('./routes/budgets'));
+app.use('/api/ipos', require('./routes/ipos'));
+app.use('/api/recurring', require('./routes/recurring'));
+app.use('/api/leads', require('./routes/leads'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/health', require('./routes/health'));
 app.use('/api/assets', require('./routes/assets'));
+app.use('/api/ai', require('./routes/ai'));
+
+// Standardized 404 & error responses for /api/*
+app.use('/api', notFoundHandler);
+app.use(errorHandler);
 
 if (process.env.NODE_ENV !== 'production') {
   const PORT = process.env.PORT || 5000;

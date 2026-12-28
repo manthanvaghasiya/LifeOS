@@ -1,14 +1,14 @@
 const mongoose = require('mongoose');
 
 const UserSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
+  name: { type: String, required: true, trim: true, maxlength: 100 },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 160 },
   password: { type: String, required: true },
 
   // --- GAMIFICATION STATS ---
-  level: { type: Number, default: 1 },
-  currentXP: { type: Number, default: 0 },
-  requiredXP: { type: Number, default: 100 }, // XP needed for Level 2
+  level: { type: Number, default: 1, min: 1 },
+  currentXP: { type: Number, default: 0, min: 0 },
+  requiredXP: { type: Number, default: 100, min: 1 }, // XP needed for next level
 
   // --- CUSTOM CATEGORIES (User-specific, persisted to DB) ---
   customCategories: {
@@ -22,6 +22,6 @@ const UserSchema = new mongoose.Schema({
   routineInitialized: { type: Boolean, default: false },
 
   createdAt: { type: Date, default: Date.now }
-});
+}, { timestamps: true });
 
 module.exports = mongoose.model('User', UserSchema);

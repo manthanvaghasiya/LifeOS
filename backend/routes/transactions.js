@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const Transaction = require('../models/Transaction');
+const Ipo = require('../models/Ipo');
+const KhataParty = require('../models/KhataParty');
 const { protect } = require('../middleware/authMiddleware');
 
 // 1. GET ALL
@@ -18,10 +20,11 @@ router.get('/', protect, async (req, res) => {
 // ADD TRANSACTION (With multi-click duplicate protection)
 router.post('/', protect, async (req, res) => {
   try {
-    const { title, amount, type, category, paymentMode, bankAccountName, date, investmentType, transferTo, transferToAccountName } = req.body;
+    const { title, amount, type, scope, category, paymentMode, bankAccountName, date, investmentType, transferTo, transferToAccountName } = req.body;
 
     const trimmedTitle = typeof title === 'string' ? title.trim() : '';
     const numericAmount = Number(amount);
+    const safeScope = scope === 'business' ? 'business' : 'personal';
 
     // Anti-duplicate protection: check if an identical transaction was created in the last 3 seconds
     const threeSecondsAgo = new Date(Date.now() - 3000);
@@ -30,6 +33,7 @@ router.post('/', protect, async (req, res) => {
       title: trimmedTitle,
       amount: numericAmount,
       type,
+      scope: safeScope,
       category,
       createdAt: { $gte: threeSecondsAgo }
     });
@@ -44,6 +48,7 @@ router.post('/', protect, async (req, res) => {
       title: trimmedTitle,
       amount: numericAmount,
       type,
+      scope: safeScope,
       category,
       paymentMode,
       bankAccountName: bankAccountName || null,
@@ -73,10 +78,13 @@ router.put('/:id', protect, async (req, res) => {
     if (transaction.user.toString() !== req.user.id) return res.status(401).json({ message: 'User not authorized' });
 
     // Whitelist updatable fields so the request body can't overwrite `user`, `_id`, etc.
-    const allowed = ['title', 'amount', 'type', 'category', 'paymentMode', 'bankAccountName', 'date', 'investmentType', 'transferTo', 'transferToAccountName'];
+    const allowed = ['title', 'amount', 'type', 'scope', 'category', 'paymentMode', 'bankAccountName', 'date', 'investmentType', 'transferTo', 'transferToAccountName'];
     const updates = {};
     for (const key of allowed) {
       if (req.body[key] !== undefined) updates[key] = req.body[key];
+    }
+    if (updates.scope !== undefined) {
+      updates.scope = updates.scope === 'business' ? 'business' : 'personal';
     }
 
     transaction = await Transaction.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
@@ -94,6 +102,17 @@ router.delete('/:id', protect, async (req, res) => {
     if (!transaction) return res.status(404).json({ message: 'Not found' });
     if (transaction.user.toString() !== req.user.id) return res.status(401).json({ message: 'Not authorized' });
 
+    await Promise.all([
+      Ipo.updateMany(
+        { user: req.user.id, linkedTransactionId: transaction._id },
+        { $set: { linkedTransactionId: null } }
+      ),
+      KhataParty.updateMany(
+        { user: req.user.id, 'entries.linkedTransactionId': transaction._id },
+        { $set: { 'entries.$[e].linkedTransactionId': null } },
+        { arrayFilters: [{ 'e.linkedTransactionId': transaction._id }] }
+      )
+    ]);
     await transaction.deleteOne();
     res.json({ success: true });
   } catch (err) {

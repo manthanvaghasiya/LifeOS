@@ -4,46 +4,63 @@ const TransactionSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
     required: true,
-    ref: 'User'
+    ref: 'User',
+    index: true
   },
   title: {
     type: String,
     required: [true, 'Please add a text'],
-    trim: true
+    trim: true,
+    maxlength: 200
   },
   amount: {
     type: Number,
-    required: [true, 'Please add a positive or negative number']
+    required: [true, 'Please add a positive number'],
+    min: [0.01, 'Amount must be greater than 0']
   },
   type: {
-    type: String, // 'income', 'expense', 'transfer'
+    type: String,
+    enum: ['income', 'expense', 'transfer'],
     required: true
+  },
+  scope: {
+    type: String,
+    enum: ['personal', 'business'],
+    default: 'personal'
   },
   category: {
     type: String,
-    required: true
+    required: true,
+    trim: true,
+    maxlength: 60
   },
-  // --- NEW FIELD: INVESTMENT DETAILS ---
   investmentType: {
     type: String, // e.g., 'SIP', 'IPO', 'Gold', 'Stocks', 'FD', 'Liquid Fund'
-    default: null
+    default: null,
+    trim: true,
+    maxlength: 60
   },
   paymentMode: {
-    type: String, // 'Cash', 'Bank', 'Investment'
+    type: String,
+    enum: ['Cash', 'Bank', 'Investment'],
     default: 'Bank'
   },
   bankAccountName: {
-    type: String, // e.g., 'HDFC', 'SBI'
-    default: null
+    type: String, // e.g., 'HDFC', 'SBI', 'Kotak'
+    default: null,
+    trim: true,
+    maxlength: 60
   },
-  // --- FIX: Add transferTo so we know the destination ---
   transferTo: {
-    type: String, // 'Cash', 'Bank', 'Investment'
+    type: String,
+    enum: ['Cash', 'Bank', 'Investment', null],
     default: null
   },
   transferToAccountName: {
-    type: String, // e.g., 'HDFC', 'SBI'
-    default: null
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 60
   },
   date: {
     type: Date,
@@ -53,6 +70,11 @@ const TransactionSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   }
-});
+}, { timestamps: true });
+
+TransactionSchema.index({ user: 1, date: -1 });
+TransactionSchema.index({ user: 1, scope: 1, date: -1 });
+TransactionSchema.index({ user: 1, type: 1, date: -1 });
+TransactionSchema.index({ user: 1, title: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Transaction', TransactionSchema);

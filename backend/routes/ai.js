@@ -1,0 +1,293 @@
+const express = require('express');
+const router = express.Router();
+const rateLimit = require('express-rate-limit');
+const { z } = require('zod');
+const User = require('../models/User');
+const Habit = require('../models/Habit');
+const Goal = require('../models/Goal');
+const { protect } = require('../middleware/authMiddleware');
+
+const MODEL_ID = 'gemini-3.1-flash-lite';
+
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: { message: 'Too many AI capture requests. Please try again shortly.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const getLocalToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// Strict Zod schema validating Gemini's JSON output before returning to the frontend
+const QuickCaptureSchema = z.object({
+  entityType: z.enum(['transaction', 'task', 'habit', 'note']),
+  detectedLanguage: z.enum(['en', 'hi', 'hinglish', 'gu', 'mixed']).default('en'),
+  confidence: z.number().min(0).max(1).default(0.8),
+  summary: z.string().min(1).max(160),
+
+  // Transaction payload fields
+  transaction: z.object({
+    type: z.enum(['expense', 'income', 'transfer']),
+    scope: z.enum(['personal', 'business']),
+    amount: z.number().positive(),
+    title: z.string().min(1).max(160),
+    category: z.string().min(1).max(60),
+    paymentMode: z.enum(['Bank', 'Cash', 'Investment']),
+    bankAccountName: z.string().nullable(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }).nullable().optional(),
+
+  // Task payload fields
+  task: z.object({
+    title: z.string().min(1).max(200),
+    priority: z.enum(['High', 'Medium', 'Low']),
+    isUrgent: z.boolean(),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    dueTime: z.string().nullable().optional(),
+    linkedGoalId: z.string().nullable().optional(),
+  }).nullable().optional(),
+
+  // Habit payload fields
+  habit: z.object({
+    habitId: z.string().nullable().optional(),
+    habitTitle: z.string().min(1).max(160),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    value: z.number().nullable().optional(),
+    text: z.string().max(300).optional(),
+    completed: z.boolean(),
+  }).nullable().optional(),
+
+  // Note payload fields
+  note: z.object({
+    title: z.string().min(1).max(160),
+    content: z.string().min(1).max(2000),
+    tags: z.array(z.string().max(30)).max(5).optional(),
+  }).nullable().optional(),
+});
+
+// Subset of JSON Schema accepted by Gemini Interactions response_format
+const CAPTURE_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    entityType: {
+      type: 'string',
+      enum: ['transaction', 'task', 'habit', 'note'],
+      description: 'Best matching LifeOS record type for the user input.',
+    },
+    detectedLanguage: {
+      type: 'string',
+      enum: ['en', 'hi', 'hinglish', 'gu', 'mixed'],
+    },
+    confidence: {
+      type: 'number',
+      description: 'Confidence score between 0 and 1.',
+    },
+    summary: {
+      type: 'string',
+      description: 'Short 1-line English confirmation preview.',
+    },
+    transaction: {
+      type: ['object', 'null'],
+      properties: {
+        type: { type: 'string', enum: ['expense', 'income', 'transfer'] },
+        scope: { type: 'string', enum: ['personal', 'business'] },
+        amount: { type: 'number' },
+        title: { type: 'string' },
+        category: { type: 'string' },
+        paymentMode: { type: 'string', enum: ['Bank', 'Cash', 'Investment'] },
+        bankAccountName: { type: ['string', 'null'] },
+        date: { type: 'string', description: 'YYYY-MM-DD local date.' },
+      },
+      required: ['type', 'scope', 'amount', 'title', 'category', 'paymentMode', 'bankAccountName', 'date'],
+    },
+    task: {
+      type: ['object', 'null'],
+      properties: {
+        title: { type: 'string' },
+        priority: { type: 'string', enum: ['High', 'Medium', 'Low'] },
+        isUrgent: { type: 'boolean' },
+        dueDate: { type: 'string', description: 'YYYY-MM-DD local date.' },
+        dueTime: { type: ['string', 'null'], description: 'Optional HH:mm or short time label.' },
+        linkedGoalId: { type: ['string', 'null'] },
+      },
+      required: ['title', 'priority', 'isUrgent', 'dueDate'],
+    },
+    habit: {
+      type: ['object', 'null'],
+      properties: {
+        habitId: { type: ['string', 'null'] },
+        habitTitle: { type: 'string' },
+        date: { type: 'string', description: 'YYYY-MM-DD local date.' },
+        value: { type: ['number', 'null'] },
+        text: { type: 'string' },
+        completed: { type: 'boolean' },
+      },
+      required: ['habitTitle', 'date', 'completed'],
+    },
+    note: {
+      type: ['object', 'null'],
+      properties: {
+        title: { type: 'string' },
+        content: { type: 'string' },
+        tags: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['title', 'content'],
+    },
+  },
+  required: ['entityType', 'detectedLanguage', 'confidence', 'summary'],
+};
+
+// Cached dynamic import for ESM @google/genai inside CommonJS
+let genAiModulePromise = null;
+const getGoogleGenAI = async () => {
+  if (!genAiModulePromise) {
+    genAiModulePromise = import('@google/genai');
+  }
+  const mod = await genAiModulePromise;
+  return mod.GoogleGenAI;
+};
+
+// 1. CHECK AI CONFIGURATION STATUS (never exposes secret)
+router.get('/status', protect, (req, res) => {
+  res.json({
+    configured: Boolean(process.env.GEMINI_API_KEY),
+    model: MODEL_ID,
+  });
+});
+
+// 2. PARSE MULTILINGUAL NATURAL INPUT INTO STRICT LIFEOS PAYLOAD
+router.post('/quick-capture', protect, aiLimiter, async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({
+        configured: false,
+        message: 'Gemini API is not configured yet. Add GEMINI_API_KEY to backend/.env (and Vercel env vars) to enable AI Quick-Capture.',
+      });
+    }
+
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!rawText) {
+      return res.status(400).json({ message: 'Please enter or speak something to parse.' });
+    }
+    if (rawText.length > 600) {
+      return res.status(400).json({ message: 'Input is too long (max 600 characters).' });
+    }
+
+    const todayStr = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.contextDate) ? req.body.contextDate : getLocalToday();
+    const preferredMode = ['transaction', 'task', 'any'].includes(req.body?.preferredMode)
+      ? req.body.preferredMode
+      : 'any';
+
+    // Pull user context so Gemini maps real bank accounts, categories, habits, and goals
+    const [user, habits, goals] = await Promise.all([
+      User.findById(req.user.id).select('customCategories').lean(),
+      Habit.find({ user: req.user.id }).select('_id title trackingType dailyTarget unit').lean(),
+      Goal.find({ user: req.user.id, isCompleted: false }).select('_id title type').lean(),
+    ]);
+
+    const bankAccounts = user?.customCategories?.bankAccounts || [];
+    const expenseCategories = [
+      'Food', 'Shopping', 'Transport', 'Travel', 'Bills', 'Health',
+      'Education', 'Grocery', 'Entertainment', 'Fuel', 'Other',
+      ...(user?.customCategories?.expense || []),
+    ];
+    const incomeCategories = [
+      'Salary', 'Business', 'Freelance', 'Investment', 'Gift', 'Rental', 'Other',
+      ...(user?.customCategories?.income || []),
+    ];
+
+    const systemInstruction = [
+      'You are the multilingual Quick-Capture parser for LifeOS (an Indian personal & business OS).',
+      'Understand English, Hindi (Devanagari), Hinglish (Romanized Hindi), Gujarati (Gujarati script), and Romanized Gujarati, plus mixed sentences.',
+      `Today's local date (IST) is ${todayStr}. Resolve relative dates ("today", "tomorrow", "kal", "aaj", "aavti kale", "parson") accurately to YYYY-MM-DD.`,
+      'Classify the input into exactly ONE entityType: "transaction", "task", "habit", or "note", and populate ONLY that matching sub-object (set the other 3 sub-objects to null).',
+      preferredMode !== 'any'
+        ? `Context hint: the user opened Quick-Capture from the ${preferredMode} modal. Prefer "${preferredMode}" when ambiguous, otherwise pick the clearest entityType.`
+        : '',
+      'Rules for transaction:',
+      '- UPI, GPay, PhonePe, Paytm, Kotak, HDFC, SBI, ICICI, bank transfer, card => paymentMode: "Bank". Cash, rokda, nagad => paymentMode: "Cash".',
+      '- Match bankAccountName to one of the user banks when mentioned (or default to the first bank if paymentMode is "Bank" and none specified).',
+      '- Default scope to "personal" unless business/client/vendor/office/khata/freelance/invoice words appear, then "business".',
+      '- Output clean concise English titles (keep proper nouns/names intact). Amount must be a positive number.',
+      `User bank accounts: ${bankAccounts.length ? bankAccounts.join(', ') : '(none configured)'}.`,
+      `Expense categories: ${[...new Set(expenseCategories)].join(', ')}.`,
+      `Income categories: ${[...new Set(incomeCategories)].join(', ')}.`,
+      'Rules for habit:',
+      '- Only match an existing habitId from the list below when the input clearly refers to logging a habit (water/paani/pani, instagram/screen time, workout, reading, etc.).',
+      `User habits: ${habits.length ? habits.map((h) => `[id=${h._id}, title="${h.title}", type=${h.trackingType}, target=${h.dailyTarget ?? 'none'}, unit="${h.unit || ''}"]`).join('; ') : '(none)'}.`,
+      'Rules for task:',
+      '- Set isUrgent true only for urgent/asap/jaldi/turant/important today items. Set priority appropriately.',
+      '- Include dueTime (e.g., "11:00 AM") inside both dueTime and the task title if a specific time is mentioned so the time is never lost.',
+      `Active goals: ${goals.length ? goals.map((g) => `[id=${g._id}, title="${g.title}"]`).join('; ') : '(none)'}.`,
+      'Rules for note:',
+      '- Use for reminders without concrete task intent, ideas, lead chat summaries, memos, or "note:/yaad rakhna" phrases.',
+    ].filter(Boolean).join('\n');
+
+    const GoogleGenAI = await getGoogleGenAI();
+    const ai = new GoogleGenAI({ apiKey });
+
+    const interaction = await ai.interactions.create({
+      model: MODEL_ID,
+      store: false,
+      system_instruction: systemInstruction,
+      input: rawText,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: CAPTURE_JSON_SCHEMA,
+      },
+    });
+
+    const outputText = interaction?.output_text;
+    if (!outputText) {
+      return res.status(502).json({ message: 'Gemini returned an empty response. Please try again.' });
+    }
+
+    let rawJson;
+    try {
+      rawJson = JSON.parse(outputText);
+    } catch {
+      return res.status(502).json({ message: 'Failed to decode structured JSON from Gemini.' });
+    }
+
+    const validated = QuickCaptureSchema.safeParse(rawJson);
+    if (!validated.success) {
+      return res.status(502).json({
+        message: 'AI output did not match the expected schema.',
+        issues: validated.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+      });
+    }
+
+    const parsed = validated.data;
+
+    // Ground IDs against real user-owned records so hallucinations can never leak through
+    const validHabitIds = new Set(habits.map((h) => String(h._id)));
+    const validGoalIds = new Set(goals.map((g) => String(g._id)));
+
+    if (parsed.habit?.habitId && !validHabitIds.has(parsed.habit.habitId)) {
+      parsed.habit.habitId = null;
+    }
+    if (parsed.task?.linkedGoalId && !validGoalIds.has(parsed.task.linkedGoalId)) {
+      parsed.task.linkedGoalId = null;
+    }
+    if (parsed.transaction?.paymentMode === 'Bank' && !parsed.transaction.bankAccountName && bankAccounts.length > 0) {
+      parsed.transaction.bankAccountName = bankAccounts[0];
+    }
+
+    res.json({
+      configured: true,
+      model: MODEL_ID,
+      parsed,
+    });
+  } catch (err) {
+    console.error('AI quick-capture error:', err.message);
+    res.status(500).json({ message: err.message || 'AI parsing failed.' });
+  }
+});
+
+module.exports = router;

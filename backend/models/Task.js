@@ -4,18 +4,19 @@ const TaskSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
     required: true,
-    ref: 'User'
+    ref: 'User',
+    index: true
   },
   title: {
     type: String,
     required: [true, 'Please add a task'],
-    trim: true
+    trim: true,
+    maxlength: 200
   },
   isCompleted: {
     type: Boolean,
     default: false
   },
-  // ✨ NEW FIELD: URGENCY FLAG
   isUrgent: {
     type: Boolean,
     default: false
@@ -27,7 +28,7 @@ const TaskSchema = new mongoose.Schema({
   },
   dueDate: {
     type: Date,
-    default: Date.now 
+    default: Date.now
   },
   linkedGoal: {
     type: mongoose.Schema.Types.ObjectId,
@@ -38,6 +39,9 @@ const TaskSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   }
-});
+}, { timestamps: true });
+
+TaskSchema.index({ user: 1, isCompleted: 1, dueDate: 1 });
+TaskSchema.index({ user: 1, linkedGoal: 1 });
 
 module.exports = mongoose.model('Task', TaskSchema);

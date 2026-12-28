@@ -10,6 +10,7 @@ import useCategories from '../../hooks/useCategories';
 import { useToast } from '../../context/ToastContext';
 import confetti from 'canvas-confetti';
 import { Haptics } from '../../utils/haptics';
+import QuickCaptureBar from '../ui/QuickCaptureBar';
 
 // Map string names to Icon Components
 const ICON_MAP = {
@@ -50,19 +51,24 @@ const CUSTOM_COLORS = [
 
 const QuickSpendModal = ({ onClose, onSuccess }) => {
   const [type, setType] = useState('expense');
+  const [scope, setScope] = useState('personal');
   const [amount, setAmount] = useState('');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [paymentMode, setPaymentMode] = useState('Bank');
   const [bankAccountName, setBankAccountName] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const [loading, setLoading] = useState(false);
   const [animating, setAnimating] = useState(false);
   const [customCatName, setCustomCatName] = useState('');
   const isSubmittingRef = useRef(false);
+  const pendingCategoryRef = useRef(null);
 
   const toast = useToast();
-  const { expenseCategories, incomeCategories, bankAccounts, addCategory, loading: categoriesLoading } = useCategories();
+  const { expenseCategories, incomeCategories, bankAccounts, addCategory } = useCategories();
 
   useEffect(() => {
     if (bankAccounts?.length > 0 && !bankAccountName) {
@@ -74,10 +80,47 @@ const QuickSpendModal = ({ onClose, onSuccess }) => {
 
   useEffect(() => {
     setAnimating(true);
+    if (pendingCategoryRef.current) {
+      const nextCat = pendingCategoryRef.current;
+      pendingCategoryRef.current = null;
+      setCategory(nextCat);
+      return;
+    }
     if (currentCategories.length > 0) {
       setCategory(currentCategories[0]);
     }
   }, [type, currentCategories]);
+
+  const handleApplyAiTransaction = (parsed) => {
+    const tx = parsed?.transaction;
+    if (!tx) return;
+    const nextType = tx.type === 'income' ? 'income' : 'expense';
+    pendingCategoryRef.current = tx.category || null;
+    setType(nextType);
+    setScope(tx.scope === 'business' ? 'business' : 'personal');
+    setAmount(String(tx.amount || ''));
+    setTitle(tx.title || '');
+    if (tx.category) setCategory(tx.category);
+    setPaymentMode(tx.paymentMode === 'Cash' ? 'Cash' : 'Bank');
+    if (tx.paymentMode === 'Bank' && tx.bankAccountName) {
+      setBankAccountName(tx.bankAccountName);
+    }
+    if (tx.date) setDate(tx.date);
+    toast.info('Fields filled from AI! Review and save.');
+  };
+
+  const handleAiSaved = ({ entityType, data }) => {
+    if (entityType === 'transaction' && onSuccess && data) {
+      onSuccess(data);
+      confetti({
+        particleCount: 80,
+        spread: 65,
+        origin: { y: 0.6 },
+        colors: data.type === 'income' ? ['#10b981', '#34d399'] : ['#ef4444', '#f97316']
+      });
+    }
+    handleClose();
+  };
 
   const handleAddCustomCategory = async () => {
     if (!customCatName.trim()) return;
@@ -112,6 +155,7 @@ const QuickSpendModal = ({ onClose, onSuccess }) => {
         title: title.trim(), 
         category,
         type: type, // Ensure correct type (income/expense)
+        scope,
         date: date, // Use the selected date
         paymentMode, // ✨ FIXED: Included paymentMode in API call
         bankAccountName: paymentMode === 'Bank' ? (bankAccountName || null) : null
@@ -186,24 +230,55 @@ const QuickSpendModal = ({ onClose, onSuccess }) => {
         {/* SCROLLABLE FORM */}
         <div className="overflow-y-auto p-6 space-y-6 custom-scrollbar no-scrollbar [-webkit-overflow-scrolling:touch]">
 
+          {/* MULTILINGUAL AI QUICK-CAPTURE BAR */}
+          <QuickCaptureBar
+            preferredMode="transaction"
+            onApplyToForm={handleApplyAiTransaction}
+            onSaved={handleAiSaved}
+            placeholder='Try: "450 petrol UPI personal" or "15k client HDFC"'
+          />
+
           {/* TYPE TOGGLE */}
-          <div className="flex p-1.5 bg-gray-100 dark:bg-gray-800/50 rounded-2xl">
-            {['expense', 'income'].map((t) => (
-              <button
-                key={t}
-                onClick={() => {
-                  Haptics.medium();
-                  setType(t);
-                }}
-                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 active:scale-95 ${type === t
-                  ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm ring-1 ring-gray-200 dark:ring-gray-700'
-                  : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+          <div className="space-y-3">
+            <div className="flex p-1.5 bg-gray-100 dark:bg-gray-800/50 rounded-2xl">
+              {['expense', 'income'].map((t) => (
+                <button
+                  key={t}
+                  onClick={() => {
+                    Haptics.medium();
+                    setType(t);
+                  }}
+                  className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 active:scale-95 ${type === t
+                    ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm ring-1 ring-gray-200 dark:ring-gray-700'
+                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                    }`}
+                >
+                  {t === 'expense' ? <TrendingDown className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
+                  <span>{t}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              {['personal', 'business'].map((sc) => (
+                <button
+                  key={sc}
+                  type="button"
+                  onClick={() => {
+                    Haptics.selection();
+                    setScope(sc);
+                  }}
+                  className={`px-3.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border transition-all ${
+                    scope === sc
+                      ? sc === 'business'
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                        : 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 border-gray-900 dark:border-white shadow-sm'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border-transparent'
                   }`}
-              >
-                {t === 'expense' ? <TrendingDown className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
-                <span>{t}</span>
-              </button>
-            ))}
+                >
+                  {sc}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* MAIN INPUTS (Amount & Title) */}

@@ -12,6 +12,7 @@ import {
   filterAndSortTransactions,
   computeFilteredSummary,
   getTransactionFlowForSource,
+  getTransactionScope,
   getSourceDisplayLabel,
   getTxDateKey,
   INVESTMENT_TYPES
@@ -48,6 +49,7 @@ const TransactionTable = ({
   // Filter & Sort State
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
+  const [filterScope, setFilterScope] = useState('all'); // 'all' | 'personal' | 'business'
   const [flowDirection, setFlowDirection] = useState('all');
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [selectedInvestmentType, setSelectedInvestmentType] = useState('all');
@@ -104,6 +106,7 @@ const TransactionTable = ({
     () => ({
       searchTerm,
       filterType,
+      filterScope,
       selectedSource,
       flowDirection: effectiveFlowDirection,
       selectedCategories,
@@ -117,6 +120,7 @@ const TransactionTable = ({
     [
       searchTerm,
       filterType,
+      filterScope,
       selectedSource,
       effectiveFlowDirection,
       selectedCategories,
@@ -154,6 +158,7 @@ const TransactionTable = ({
         selectedSource,
         searchTerm,
         filterType,
+        filterScope,
         effectiveFlowDirection,
         selectedCategories,
         selectedInvestmentType,
@@ -168,6 +173,7 @@ const TransactionTable = ({
       selectedSource,
       searchTerm,
       filterType,
+      filterScope,
       effectiveFlowDirection,
       selectedCategories,
       selectedInvestmentType,
@@ -197,12 +203,14 @@ const TransactionTable = ({
   const hasAnyFilter =
     Boolean(searchTerm.trim()) ||
     filterType !== 'all' ||
+    filterScope !== 'all' ||
     selectedSource !== 'all' ||
     activeAdvancedCount > 0;
 
   const resetAllFilters = () => {
     setSearchTerm('');
     setFilterType('all');
+    setFilterScope('all');
     setSelectedSource('all');
     setFlowDirection('all');
     setSelectedCategories([]);
@@ -267,6 +275,7 @@ const TransactionTable = ({
         Title: t.title,
         Category: t.category,
         Type: t.type.toUpperCase(),
+        Scope: getTransactionScope(t).toUpperCase(),
         Source: source,
         TransferTo: destination,
         InvestmentType: t.investmentType || '',
@@ -310,15 +319,24 @@ const TransactionTable = ({
       ? (t.transferToAccountName || 'Bank')
       : (t.transferTo || (t.category === 'Investment' ? 'Investment' : t.category));
 
+    const scopeTag = getTransactionScope(t) === 'business' ? (
+      <span className="text-[10px] uppercase font-black px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+        Business
+      </span>
+    ) : null;
+
     if (t.type === 'transfer') {
       return (
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px] uppercase text-indigo-600 bg-indigo-50/80 dark:bg-indigo-900/30 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 w-fit">
-          <span className="font-bold">{source}</span>
-          <ArrowRight className="w-2.5 h-2.5 text-indigo-400" />
-          <span className="font-bold">{destination}</span>
-          {destination === 'Investment' && t.investmentType && (
-            <span className="ml-1 text-indigo-700 dark:text-indigo-200 font-bold">[{t.investmentType}]</span>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] uppercase text-indigo-600 bg-indigo-50/80 dark:bg-indigo-900/30 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 w-fit">
+            <span className="font-bold">{source}</span>
+            <ArrowRight className="w-2.5 h-2.5 text-indigo-400" />
+            <span className="font-bold">{destination}</span>
+            {destination === 'Investment' && t.investmentType && (
+              <span className="ml-1 text-indigo-700 dark:text-indigo-200 font-bold">[{t.investmentType}]</span>
+            )}
+          </div>
+          {scopeTag}
         </div>
       );
     }
@@ -332,6 +350,7 @@ const TransactionTable = ({
           {source === 'Cash' ? <Banknote className="w-3 h-3 text-emerald-500" /> : <Landmark className="w-3 h-3 text-indigo-500" />}
           {source}
         </span>
+        {scopeTag}
         {t.investmentType && (
           <span className="text-[10px] text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-900/30 px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-800 font-bold">
             {t.investmentType}
@@ -405,6 +424,30 @@ const TransactionTable = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Scope Toggle: All / Personal / Business */}
+            <div className="flex items-center bg-gray-100 dark:bg-gray-800 p-1 rounded-xl border border-gray-200 dark:border-gray-700">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'personal', label: 'Personal' },
+                { id: 'business', label: 'Business' },
+              ].map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => setFilterScope(sc.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    filterScope === sc.id
+                      ? sc.id === 'business'
+                        ? 'bg-amber-500 text-white shadow-sm'
+                        : 'bg-white dark:bg-gray-700 text-slate-900 dark:text-white shadow-sm'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-700'
+                  }`}
+                >
+                  {sc.label}
+                </button>
+              ))}
+            </div>
+
             {/* Scope Toggle: Current Month vs All Time */}
             <div className="flex items-center bg-gray-100 dark:bg-gray-800 p-1 rounded-xl border border-gray-200 dark:border-gray-700">
               <button

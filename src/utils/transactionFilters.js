@@ -268,10 +268,13 @@ export const getSourceDisplayLabel = (sourceKey) => {
   return sourceKey;
 };
 
+export const getTransactionScope = (tx) => (tx?.scope === 'business' ? 'business' : 'personal');
+
 export const filterAndSortTransactions = (transactions = [], filters = {}) => {
   const {
     searchTerm = '',
     filterType = 'all',
+    filterScope = 'all',
     selectedSource = 'all',
     flowDirection = 'all',
     selectedCategories = [],
@@ -309,6 +312,11 @@ export const filterAndSortTransactions = (transactions = [], filters = {}) => {
 
     // 2. Transaction type
     if (filterType !== 'all' && t.type !== filterType) {
+      return false;
+    }
+
+    // 2b. Scope (Personal vs Business)
+    if (filterScope !== 'all' && getTransactionScope(t) !== filterScope) {
       return false;
     }
 

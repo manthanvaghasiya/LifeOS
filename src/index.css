@@ -135,3 +135,24 @@
 .pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
 }
+
+/* Native Flutter-like touch press feedback utility */
+.flutter-tap {
+  @apply transition-transform duration-150 active:scale-[0.97] select-none cursor-pointer;
+}
+
+/* Clean PDF / Print styling for Monthly Review Reports */
+@media print {
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  footer, nav, header {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}

@@ -4,11 +4,14 @@ const GoalSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
     required: true,
-    ref: 'User'
+    ref: 'User',
+    index: true
   },
   title: {
     type: String,
-    required: [true, 'Please add a goal title']
+    required: [true, 'Please add a goal title'],
+    trim: true,
+    maxlength: 200
   },
   type: {
     type: String,
@@ -19,7 +22,7 @@ const GoalSchema = new mongoose.Schema({
     type: Date,
     required: [true, 'Please add a deadline']
   },
-  // NEW FIELD: Tracks completion without deleting
+  // Tracks completion without deleting
   isCompleted: {
     type: Boolean,
     default: false
@@ -27,5 +30,7 @@ const GoalSchema = new mongoose.Schema({
 }, {
   timestamps: true
 });
+
+GoalSchema.index({ user: 1, isCompleted: 1, deadline: 1 });
 
 module.exports = mongoose.model('Goal', GoalSchema);

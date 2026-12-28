@@ -14,7 +14,7 @@ import HabitAnalysis from '../components/habits/HabitAnalysis';
 import HabitsSkeleton from '../components/skeletons/HabitsSkeleton';
 import HabitLogModal from '../components/habits/HabitLogModal';
 import { addXP } from '../utils/gamification';
-import { isHabitCompletedOnDate, getTodayStr } from '../utils/habitUtils';
+import { isHabitCompletedOnDate, getTodayStr, formatLocalDate } from '../utils/habitUtils';
 
 const Habits = () => {
   const [habits, setHabits] = useState([]);
@@ -31,19 +31,18 @@ const Habits = () => {
 
   const [activeLog, setActiveLog] = useState(null); // { habit, date }
   const [viewDate, setViewDate] = useState(new Date());
-  const [leaderboardMonth, setLeaderboardMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [leaderboardMonth, setLeaderboardMonth] = useState(() => getTodayStr().slice(0, 7));
 
   const getCurrentWeekDays = (referenceDate) => {
     const d = new Date(referenceDate);
     const day = d.getDay();
     const diff = day === 0 ? 6 : day - 1;
-    const monday = new Date(d);
-    monday.setDate(d.getDate() - diff);
+    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff);
     const week = [];
     for (let i = 0; i < 7; i++) {
       const temp = new Date(monday);
       temp.setDate(monday.getDate() + i);
-      week.push(temp.toISOString().split('T')[0]);
+      week.push(formatLocalDate(temp));
     }
     return week;
   };
@@ -200,7 +199,7 @@ const Habits = () => {
     const [year, month] = leaderboardMonth.split('-').map(Number);
     const date = new Date(year, month - 1, 1);
     const days = [];
-    while (date.getMonth() === month - 1) { days.push(date.toISOString().slice(0, 10)); date.setDate(date.getDate() + 1); }
+    while (date.getMonth() === month - 1) { days.push(formatLocalDate(date)); date.setDate(date.getDate() + 1); }
     return days;
   };
   const selectedMonthDays = getDaysInSelectedMonth();
@@ -216,9 +215,9 @@ const Habits = () => {
     ...habit, monthlyCount: habit.completedDates.filter((d) => d.startsWith(leaderboardMonth)).length
   })).sort((a, b) => b.monthlyCount - a.monthlyCount).slice(0, 7);
 
-  const currentMonthStr = new Date().toISOString().slice(0, 7);
-  const prevDateObj = new Date(); prevDateObj.setMonth(prevDateObj.getMonth() - 1);
-  const prevMonthStr = prevDateObj.toISOString().slice(0, 7);
+  const currentMonthStr = getTodayStr().slice(0, 7);
+  const prevDateObj = new Date(); prevDateObj.setDate(1); prevDateObj.setMonth(prevDateObj.getMonth() - 1);
+  const prevMonthStr = formatLocalDate(prevDateObj).slice(0, 7);
   const daysPassedInCurrentMonth = new Date().getDate();
   const totalDaysInPrevMonth = new Date(prevDateObj.getFullYear(), prevDateObj.getMonth() + 1, 0).getDate();
 

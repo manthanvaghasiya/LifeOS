@@ -32,7 +32,17 @@ export const UNIT_SUGGESTIONS = {
   limit: ['mins', 'hrs', 'times', 'kcal'],
 };
 
-export const getTodayStr = () => new Date().toISOString().split('T')[0];
+// Formats a Date object as local "YYYY-MM-DD" to avoid UTC midnight shift (e.g. IST 00:00–05:30)
+export const formatLocalDate = (dateObj = new Date()) => {
+  const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+  if (Number.isNaN(d.getTime())) return '';
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+export const getTodayStr = () => formatLocalDate(new Date());
 
 export const getHabitTrackingType = (habit) => habit?.trackingType || 'boolean';
 

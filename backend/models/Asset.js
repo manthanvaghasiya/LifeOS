@@ -5,6 +5,7 @@ const AssetSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true,
+    index: true
   },
   assetName: {
     type: String,
@@ -15,6 +16,47 @@ const AssetSchema = new mongoose.Schema({
     type: String,
     required: true,
     default: 'Other'
+  },
+  assetClass: {
+    type: String,
+    enum: ['Equity', 'Mutual Fund', 'Gold ETF', 'Silver ETF', 'Index Fund', 'Liquid Fund', 'Physical Gold', 'Other'],
+    default: 'Other'
+  },
+  subCategory: {
+    type: String,
+    enum: ['Index', 'Mid-Cap', 'Flexi-Cap', 'Small-Cap', 'Sectoral', 'Liquid', 'Large-Cap', 'Other'],
+    default: 'Other'
+  },
+  broker: {
+    type: String,
+    enum: ['Groww', 'ICICI Direct', 'Physical / Bank', 'Other'],
+    default: 'Other'
+  },
+  tickerOrIsin: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 40
+  },
+  unitType: {
+    type: String,
+    enum: ['shares', 'units', 'grams'],
+    default: 'units'
+  },
+  avgBuyPrice: {
+    type: Number,
+    default: null,
+    min: 0
+  },
+  unitPrice: {
+    type: Number,
+    default: null,
+    min: 0
+  },
+  investedAmount: {
+    type: Number,
+    default: 0,
+    min: 0
   },
   currentValue: {
     type: Number,
@@ -27,7 +69,14 @@ const AssetSchema = new mongoose.Schema({
   },
   quantity: {
     type: Number,
-    default: 1
+    default: 1,
+    min: 0
+  },
+  notes: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 300
   },
   priceHistory: [
     {
@@ -39,9 +88,16 @@ const AssetSchema = new mongoose.Schema({
       recordedPrice: {
         type: Number,
         required: true
+      },
+      unitPrice: {
+        type: Number,
+        default: null
       }
     }
   ]
 }, { timestamps: true });
+
+AssetSchema.index({ user: 1, broker: 1, assetClass: 1 });
+AssetSchema.index({ user: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Asset', AssetSchema);

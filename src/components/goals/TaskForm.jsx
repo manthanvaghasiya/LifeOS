@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { Plus, Link as LinkIcon, Zap, Loader2 } from 'lucide-react';
+import QuickCaptureBar from '../ui/QuickCaptureBar';
 
-const TaskForm = ({ onAddTask, shortTermGoals }) => {
+const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals }) => {
   const [newTask, setNewTask] = useState('');
   const [priority, setPriority] = useState('Medium');
   const [isUrgent, setIsUrgent] = useState(false);
@@ -38,8 +39,31 @@ const TaskForm = ({ onAddTask, shortTermGoals }) => {
     }
   };
 
+  const handleApplyAiTask = (parsed) => {
+    const tk = parsed?.task;
+    if (!tk) return;
+    setNewTask(tk.title || '');
+    setPriority(tk.priority || 'Medium');
+    setIsUrgent(Boolean(tk.isUrgent));
+    setDueDate(tk.dueDate || '');
+    setLinkedGoalId(tk.linkedGoalId || '');
+  };
+
+  const handleAiSaved = ({ entityType, data }) => {
+    if (entityType === 'task' && data && onTaskCreated) {
+      onTaskCreated(data);
+    }
+  };
+
   return (
-    <div className="p-5 bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800">
+    <div className="p-5 bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 space-y-3">
+        <QuickCaptureBar
+            compact
+            preferredMode="task"
+            onApplyToForm={handleApplyAiTask}
+            onSaved={handleAiSaved}
+            placeholder='Type or speak: "client follow-up tomorrow 11am"'
+        />
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             {/* Input Row */}
             <div className="flex items-center gap-2">

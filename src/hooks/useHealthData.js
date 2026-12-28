@@ -36,10 +36,14 @@ const useHealthData = () => {
     // Also update history if weight was changed so charts reflect immediately
     if (payload.weight) {
       setHistoryData(prev => {
-        const todayStr = new Date().toISOString().split('T')[0];
+        const toLocalKey = (dt) => {
+          const d = new Date(dt);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+        const todayStr = toLocalKey(new Date());
         const lastEntry = prev.length > 0 ? prev[prev.length - 1] : null;
         
-        if (lastEntry && new Date(lastEntry.date).toISOString().split('T')[0] === todayStr) {
+        if (lastEntry && toLocalKey(lastEntry.date) === todayStr) {
           // Update today's existing history entry
           return [...prev.slice(0, -1), { ...lastEntry, weight: payload.weight }];
         } else {

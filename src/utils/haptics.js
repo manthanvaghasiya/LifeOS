@@ -1,53 +1,64 @@
-// File: src/utils/haptics.js
+// Native-aware Haptic Engine (Capacitor Haptics on Android/iOS, Vibration API on Web)
+import { Capacitor } from '@capacitor/core';
+import { Haptics as CapHaptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
-/**
- * Mobile Haptic Engine
- * Provides subtle tactile feedback matching Flutter's HapticFeedback APIs
- */
+const isNative = () => {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+};
+
+const webVibrate = (pattern) => {
+  try {
+    if (typeof window !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore unsupported devices
+  }
+};
+
 export const Haptics = {
-  // Light impact (for buttons, tab switches, list item taps)
   light: () => {
-    try {
-      if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate(10);
-      }
-    } catch {}
+    if (isNative()) {
+      CapHaptics.impact({ style: ImpactStyle.Light }).catch(() => webVibrate(10));
+    } else {
+      webVibrate(10);
+    }
   },
 
-  // Medium impact (for toggle switches, state changes)
   medium: () => {
-    try {
-      if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate(18);
-      }
-    } catch {}
+    if (isNative()) {
+      CapHaptics.impact({ style: ImpactStyle.Medium }).catch(() => webVibrate(18));
+    } else {
+      webVibrate(18);
+    }
   },
 
-  // Selection click (for dropdowns, wheels, picker items)
   selection: () => {
-    try {
-      if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate(6);
-      }
-    } catch {}
+    if (isNative()) {
+      CapHaptics.selectionChanged().catch(() => webVibrate(6));
+    } else {
+      webVibrate(6);
+    }
   },
 
-  // Success pattern (for task completion, level ups, goal reached)
   success: () => {
-    try {
-      if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate([12, 40, 25]);
-      }
-    } catch {}
+    if (isNative()) {
+      CapHaptics.notification({ type: NotificationType.Success }).catch(() => webVibrate([12, 40, 25]));
+    } else {
+      webVibrate([12, 40, 25]);
+    }
   },
 
-  // Error/Warning pattern
   error: () => {
-    try {
-      if (typeof window !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate([35, 50, 35]);
-      }
-    } catch {}
+    if (isNative()) {
+      CapHaptics.notification({ type: NotificationType.Error }).catch(() => webVibrate([35, 50, 35]));
+    } else {
+      webVibrate([35, 50, 35]);
+    }
   },
 };
 

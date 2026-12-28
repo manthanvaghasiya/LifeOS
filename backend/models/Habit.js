@@ -23,16 +23,21 @@ const HabitSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
     required: true,
-    ref: 'User'
+    ref: 'User',
+    index: true
   },
   title: {
     type: String,
-    required: [true, 'Please add a habit title']
+    required: [true, 'Please add a habit title'],
+    trim: true,
+    maxlength: 160
   },
   // Monthly goal in days (e.g., 21 days/month)
   target: {
     type: Number,
-    default: 21
+    default: 21,
+    min: 1,
+    max: 31
   },
   // Tracking mode:
   // - 'boolean': classic Done / Not Done check-in

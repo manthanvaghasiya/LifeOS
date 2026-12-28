@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import Toast from '../components/ui/Toast';
 
@@ -15,6 +15,10 @@ export const TOAST_EVENT = 'lifeos-toast-event';
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
 
+  const removeToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((toast) => toast.id !== id));
+  }, []);
+
   const addToast = useCallback((message, type = 'info', duration = 4000) => {
     const id = Math.random().toString(36).substr(2, 9);
     
@@ -29,11 +33,7 @@ export const ToastProvider = ({ children }) => {
     if (duration) {
       setTimeout(() => removeToast(id), duration);
     }
-  }, []);
-
-  const removeToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id));
-  }, []);
+  }, [removeToast]);
 
   useEffect(() => {
     const handleGlobalToast = (e) => {
@@ -44,12 +44,12 @@ export const ToastProvider = ({ children }) => {
     return () => window.removeEventListener(TOAST_EVENT, handleGlobalToast);
   }, [addToast]);
 
-  const toast = {
+  const toast = useMemo(() => ({
     success: (msg, duration) => addToast(msg, 'success', duration),
     error: (msg, duration) => addToast(msg, 'error', duration),
     info: (msg, duration) => addToast(msg, 'info', duration),
     warning: (msg, duration) => addToast(msg, 'warning', duration),
-  };
+  }), [addToast]);
 
   return (
     <ToastContext.Provider value={toast}>

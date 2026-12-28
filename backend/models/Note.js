@@ -4,11 +4,14 @@ const NoteSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
     required: true,
-    ref: 'User'
+    ref: 'User',
+    index: true
   },
   title: {
     type: String,
-    required: [true, 'Please add a title']
+    required: [true, 'Please add a title'],
+    trim: true,
+    maxlength: 200
   },
   content: {
     type: String,
@@ -29,5 +32,7 @@ const NoteSchema = new mongoose.Schema({
 }, {
   timestamps: true
 });
+
+NoteSchema.index({ user: 1, isPinned: -1, updatedAt: -1 });
 
 module.exports = mongoose.model('Note', NoteSchema);
