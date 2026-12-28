@@ -51,7 +51,7 @@ const HabitForm = ({
 
       {/* Tracking Mode Selector */}
       <div>
-        <label className="block text-xs font-bold text-indigo-200 uppercase tracking-wider mb-1.5 ml-1">
+        <label className="block text-xs font-bold text-blue- uppercase tracking-wider mb-1.5 ml-1">
           Tracking Style
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -65,16 +65,16 @@ const HabitForm = ({
                 onClick={() => handleSelectType(item.id)}
                 className={`flex items-start gap-2 p-2.5 rounded-xl border text-left transition-all active:scale-95 ${
                   isActive
-                    ? 'bg-white text-indigo-950 border-white shadow-md'
+                    ? 'bg-white text-blue- border-white shadow-md'
                     : 'bg-white/10 text-white border-white/10 hover:bg-white/15'
                 }`}
               >
-                <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${isActive ? 'text-indigo-600' : 'text-indigo-300'}`} />
+                <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${isActive ? 'text-blue-' : 'text-blue-'}`} />
                 <div className="min-w-0">
-                  <div className={`text-xs font-bold leading-tight ${isActive ? 'text-indigo-950' : 'text-white'}`}>
+                  <div className={`text-xs font-bold leading-tight ${isActive ? 'text-blue-' : 'text-white'}`}>
                     {item.label}
                   </div>
-                  <div className={`text-[10px] leading-tight mt-0.5 truncate ${isActive ? 'text-indigo-600 font-semibold' : 'text-indigo-200/70'}`}>
+                  <div className={`text-[10px] leading-tight mt-0.5 truncate ${isActive ? 'text-blue- font-semibold' : 'text-blue-/70'}`}>
                     {item.hint}
                   </div>
                 </div>
@@ -86,12 +86,12 @@ const HabitForm = ({
 
       {/* Habit Title Input */}
       <div>
-        <label className="block text-xs font-bold text-indigo-200 uppercase tracking-wider mb-1.5 ml-1">
+        <label className="block text-xs font-bold text-blue- uppercase tracking-wider mb-1.5 ml-1">
           Habit Title
         </label>
         <input
           type="text"
-          className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-indigo-200/50 outline-none focus:ring-2 focus:ring-white/20 transition-all font-semibold"
+          className="w-full bg-white/10 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-blue-/50 outline-none focus:ring-2 focus:ring-white/20 transition-all font-semibold"
           placeholder={currentTypeConfig.placeholder}
           value={newHabit}
           onChange={(e) => setNewHabit(e.target.value)}
@@ -103,14 +103,14 @@ const HabitForm = ({
         <div className="space-y-2 animate-fade-in">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] font-bold text-indigo-200 uppercase tracking-wider mb-1 ml-1">
+              <label className="block text-[11px] font-bold text-blue- uppercase tracking-wider mb-1 ml-1">
                 {trackingType === 'target' ? 'Daily Goal (Min)' : 'Daily Limit (Max)'}
               </label>
               <input
                 type="number"
                 step="any"
                 min="0"
-                className="w-full bg-white/10 border border-white/10 rounded-xl px-3 py-2.5 text-sm font-bold text-white placeholder-indigo-200/40 outline-none focus:ring-2 focus:ring-white/20"
+                className="w-full bg-white/10 border border-white/10 rounded-xl px-3 py-2.5 text-sm font-bold text-white placeholder-blue-/40 outline-none focus:ring-2 focus:ring-white/20"
                 placeholder={trackingType === 'target' ? 'e.g. 8' : 'e.g. 30'}
                 value={dailyTarget}
                 onChange={(e) => setDailyTarget(e.target.value)}
@@ -118,13 +118,13 @@ const HabitForm = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-indigo-200 uppercase tracking-wider mb-1 ml-1">
+              <label className="block text-[11px] font-bold text-blue- uppercase tracking-wider mb-1 ml-1">
                 Unit
               </label>
               <input
                 type="text"
                 maxLength={30}
-                className="w-full bg-white/10 border border-white/10 rounded-xl px-3 py-2.5 text-sm font-bold text-white placeholder-indigo-200/40 outline-none focus:ring-2 focus:ring-white/20"
+                className="w-full bg-white/10 border border-white/10 rounded-xl px-3 py-2.5 text-sm font-bold text-white placeholder-blue-/40 outline-none focus:ring-2 focus:ring-white/20"
                 placeholder={trackingType === 'target' ? 'glasses, L...' : 'mins, hrs...'}
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
@@ -141,8 +141,8 @@ const HabitForm = ({
                 onClick={() => setUnit(chip)}
                 className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-all ${
                   unit === chip
-                    ? 'bg-white text-indigo-950 border-white'
-                    : 'bg-white/5 text-indigo-200 border-white/10 hover:bg-white/15'
+                    ? 'bg-white text-blue- border-white'
+                    : 'bg-white/5 text-blue- border-white/10 hover:bg-white/15'
                 }`}
               >
                 {chip}
@@ -153,29 +153,29 @@ const HabitForm = ({
       )}
 
       {trackingType === 'text' && (
-        <p className="text-[11px] text-indigo-200/80 bg-white/5 border border-white/10 rounded-xl px-3 py-2 leading-relaxed">
+        <p className="text-[11px] text-blue-/80 bg-white/5 border border-white/10 rounded-xl px-3 py-2 leading-relaxed">
           Log daily notes or custom values in text (e.g. <span className="font-semibold text-white">&ldquo;25m IG&rdquo;</span> or <span className="font-semibold text-white">&ldquo;3L water&rdquo;</span>).
         </p>
       )}
 
       {/* Monthly Target Days */}
       <div>
-        <label className="block text-xs font-bold text-indigo-200 uppercase tracking-wider mb-1.5 ml-1">
+        <label className="block text-xs font-bold text-blue- uppercase tracking-wider mb-1.5 ml-1">
           Monthly Goal
         </label>
         <div className="flex gap-2">
           <div className="flex items-center gap-2 bg-white/10 border border-white/10 rounded-xl px-3 py-2.5 flex-1">
-            <Target className="w-4 h-4 text-indigo-300" />
+            <Target className="w-4 h-4 text-blue-" />
             <input
               type="number"
               min="1"
               max="31"
-              className="w-full bg-transparent text-sm font-bold text-white outline-none placeholder-indigo-300/50"
+              className="w-full bg-transparent text-sm font-bold text-white outline-none placeholder-blue-/50"
               placeholder="21"
               value={newTarget}
               onChange={(e) => setNewTarget(e.target.value)}
             />
-            <span className="text-xs text-indigo-200 font-medium whitespace-nowrap">days / month</span>
+            <span className="text-xs text-blue- font-medium whitespace-nowrap">days / month</span>
           </div>
         </div>
       </div>
@@ -185,18 +185,18 @@ const HabitForm = ({
         <button
           type="submit"
           disabled={submitting}
-          className={`flex-1 bg-white text-indigo-950 rounded-xl py-3.5 font-bold hover:bg-indigo-50 transition-all shadow-lg hover:shadow-xl active:scale-95 flex items-center justify-center gap-2 ${
+          className={`flex-1 bg-white text-blue- rounded-xl py-3.5 font-bold hover:bg-blue- transition-all shadow-lg hover:shadow-xl active:scale-95 flex items-center justify-center gap-2 ${
             submitting ? 'opacity-60 pointer-events-none' : ''
           }`}
         >
           {submitting ? (
             <>
-              <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
+              <Loader2 className="w-4 h-4 text-blue- animate-spin" />
               <span>Saving...</span>
             </>
           ) : (
             <>
-              {editId ? <Save className="w-4 h-4 text-indigo-600" /> : <Plus className="w-4 h-4 text-indigo-600" />}
+              {editId ? <Save className="w-4 h-4 text-blue-" /> : <Plus className="w-4 h-4 text-blue-" />}
               <span>{editId ? 'Update Habit' : 'Start New Habit'}</span>
             </>
           )}

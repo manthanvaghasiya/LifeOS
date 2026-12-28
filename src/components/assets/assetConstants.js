@@ -43,37 +43,37 @@ export const APPLICANT_PRESETS = ['Self', 'Father', 'Mother', 'Spouse', 'Brother
 export const METAL_CLASSES = ['Gold ETF', 'Silver ETF', 'Physical Gold'];
 
 export const BROKER_BADGE_STYLES = {
-  Groww: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60',
-  'ICICI Direct': 'bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800/60',
-  'ASBA / Bank': 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60',
-  'Physical / Bank': 'bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
-  Other: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+  Groww: 'bg-positive-soft text-positive border-transparent',
+  'ICICI Direct': 'bg-warning-soft text-warning border-transparent',
+  'ASBA / Bank': 'bg-accent-soft text-accent border-transparent',
+  'Physical / Bank': 'bg-subtle text-ink-secondary border-line',
+  Other: 'bg-subtle text-ink-secondary border-line',
 };
 
 export const IPO_STATUS_STYLES = {
-  Watchlist: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-  Applied: 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60',
-  Allotted: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60',
-  'Not Allotted': 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60',
-  Listed: 'bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
+  Watchlist: 'bg-subtle text-ink-secondary border-transparent',
+  Applied: 'bg-accent-soft text-accent border-transparent',
+  Allotted: 'bg-positive-soft text-positive border-transparent',
+  'Not Allotted': 'bg-negative-soft text-negative border-transparent',
+  Listed: 'bg-warning-soft text-warning border-transparent',
 };
 
 export const MANDATE_STATUS_STYLES = {
-  Pending: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-  'Approved / Locked': 'bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
-  'Revoked / Unblocked': 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60',
-  Debited: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60',
+  Pending: 'bg-subtle text-ink-secondary border-transparent',
+  'Approved / Locked': 'bg-warning-soft text-warning border-transparent',
+  'Revoked / Unblocked': 'bg-accent-soft text-accent border-transparent',
+  Debited: 'bg-positive-soft text-positive border-transparent',
 };
 
 export const ALLOCATION_COLORS = [
-  '#6366f1', // indigo
-  '#10b981', // emerald
-  '#f59e0b', // amber
-  '#0ea5e9', // sky
-  '#ec4899', // pink
-  '#8b5cf6', // violet
-  '#14b8a6', // teal
-  '#f97316', // orange
+  '#2563EB', // V3 accent indigo
+  '#059669', // V3 positive emerald
+  '#D97706', // V3 warning amber
+  '#0EA5E9', // sky
+  '#E11D48', // V3 negative rose
+  '#64748B', // slate
+  '#14B8A6', // teal
+  '#0EA5E9', // violet
 ];
 
 export const getLocalMonthStr = () => {

@@ -162,7 +162,7 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
                     }}
                   />
                   <Bar dataKey="Invested" fill="#94a3b8" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                  <Bar dataKey="Current" fill="#6366f1" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                  <Bar dataKey="Current" fill="#3B82F6" radius={[6, 6, 0, 0]} maxBarSize={32} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -192,7 +192,7 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
           <button
             type="button"
             onClick={() => onAdd(null)}
-            className="flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition shrink-0"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold shadow-sm transition shrink-0"
           >
             <Plus size={14} /> Add Holding
           </button>
@@ -206,7 +206,7 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
               placeholder="Search holdings, ticker (e.g. GOLDBEES), sub-category..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-"
             />
           </div>
           <select
@@ -231,7 +231,7 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
           <button
             type="button"
             onClick={() => onAdd(null)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold"
           >
             <Plus size={14} /> Add First Holding
           </button>
@@ -247,7 +247,7 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
               <div
                 key={asset._id}
                 onClick={() => onViewHistory(asset)}
-                className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-2xl p-5 shadow-sm transition cursor-pointer flex flex-col justify-between gap-4"
+                className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 hover:border-blue- dark:hover:border-blue- rounded-2xl p-5 shadow-sm transition cursor-pointer flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -288,7 +288,7 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); onEdit(asset); }}
-                      className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-indigo-600 transition"
+                      className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-blue- transition"
                       title="Edit Holding"
                     >
                       <Pencil size={15} />

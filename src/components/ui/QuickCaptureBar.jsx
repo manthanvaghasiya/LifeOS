@@ -23,7 +23,7 @@ const VOICE_LANGS = [
 const ENTITY_META = {
   transaction: { label: 'Transaction', icon: Wallet, badge: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' },
   task: { label: 'Task', icon: CheckSquare, badge: 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300' },
-  habit: { label: 'Habit Log', icon: CalendarCheck, badge: 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300' },
+  habit: { label: 'Habit Log', icon: CalendarCheck, badge: 'bg-sky- dark:bg-sky-/40 text-sky- dark:text-sky-' },
   note: { label: 'Note', icon: StickyNote, badge: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300' },
 };
 
@@ -226,10 +226,10 @@ const QuickCaptureBar = ({
   const hints = EXAMPLES[preferredMode] || [...EXAMPLES.transaction.slice(0, 1), ...EXAMPLES.task.slice(0, 1)];
 
   return (
-    <div className={`rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60 bg-gradient-to-br from-indigo-50/80 via-white to-violet-50/60 dark:from-indigo-950/30 dark:via-slate-900 dark:to-violet-950/20 ${compact ? 'p-3' : 'p-3.5'} space-y-2.5`}>
+    <div className={`rounded-2xl border border-blue-/80 dark:border-blue-/60 bg-gradient-to-br from-blue-/80 via-white to-sky-/60 dark:from-blue-/30 dark:via-slate-900 dark:to-sky-/20 ${compact ? 'p-3' : 'p-3.5'} space-y-2.5`}>
       {/* Top label + voice language selector */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-blue- dark:text-blue-">
           <Sparkles size={13} />
           <span>AI Quick-Capture</span>
           <span className="hidden sm:inline text-[9px] font-bold text-slate-400 normal-case tracking-normal">
@@ -245,7 +245,7 @@ const QuickCaptureBar = ({
               onClick={() => setVoiceLang(l.code)}
               className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold transition ${
                 voiceLang === l.code
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-blue- text-white'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
               title={`Voice language: ${l.code}`}
@@ -264,7 +264,7 @@ const QuickCaptureBar = ({
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500/30"
+          className="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-/30"
         />
         <button
           type="button"
@@ -272,7 +272,7 @@ const QuickCaptureBar = ({
           className={`p-2 rounded-xl border transition shrink-0 ${
             listening
               ? 'bg-rose-500 text-white border-rose-500 animate-pulse'
-              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-'
           }`}
           title={listening ? 'Stop listening' : `Speak (${voiceLang})`}
           aria-label={listening ? 'Stop voice input' : 'Start voice input'}
@@ -283,7 +283,7 @@ const QuickCaptureBar = ({
           type="button"
           onClick={() => parseInput()}
           disabled={!text.trim() || parsing}
-          className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1 shrink-0 transition active:scale-95"
+          className="px-3 py-2 bg-blue- hover:bg-blue- disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1 shrink-0 transition active:scale-95"
         >
           {parsing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
           <span>Parse</span>
@@ -301,7 +301,7 @@ const QuickCaptureBar = ({
                 setText(sample);
                 parseInput(sample);
               }}
-              className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 transition"
+              className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:border-blue- hover:text-blue- transition"
             >
               “{sample}”
             </button>
@@ -319,7 +319,7 @@ const QuickCaptureBar = ({
 
       {/* Strict Structured Preview Card + 1-Tap Confirm */}
       {parsed && meta && (
-        <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/70 shadow-sm space-y-2.5">
+        <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue- dark:border-blue-/70 shadow-sm space-y-2.5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${meta.badge}`}>

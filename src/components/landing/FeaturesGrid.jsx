@@ -31,9 +31,9 @@ const features = [
     title: 'Goal Pipeline',
     description: 'Break big goals into executable steps.',
     span: 'md:col-span-1',
-    tint: 'from-purple-50 dark:from-purple-500/[0.05]',
-    border: 'border-slate-200 hover:border-purple-300 dark:border-white/5 dark:hover:border-purple-500/25',
-    iconColor: 'text-purple-600 dark:text-purple-400',
+    tint: 'from-sky- dark:from-sky-/[0.05]',
+    border: 'border-slate-200 hover:border-sky- dark:border-white/5 dark:hover:border-sky-/25',
+    iconColor: 'text-sky- dark:text-sky-',
     visual: 'goals',
   },
   {
@@ -98,7 +98,7 @@ const MiniVisual = ({ type }) => {
         <div className="space-y-2.5 mt-auto">
           {[80, 55, 35].map((w, i) => (
             <div key={i} className="w-full h-1.5 bg-slate-200 dark:bg-white/5 rounded-full overflow-hidden">
-              <div className="h-full bg-purple-500/60 dark:bg-purple-400/50 rounded-full" style={{ width: `${w}%` }} />
+              <div className="h-full bg-sky-/60 dark:bg-sky-/50 rounded-full" style={{ width: `${w}%` }} />
             </div>
           ))}
         </div>

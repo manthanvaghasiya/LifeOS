@@ -84,7 +84,7 @@ const TodayProgressCard = ({
   };
 
   return (
-    <div className="col-span-6 bento-card p-6 flex flex-col justify-between gap-4">
+    <div className="col-span-12 lg:col-span-6 bento-card p-5 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-[16px] font-bold text-[#141522] dark:text-white">Today&apos;s Progress</h2>
@@ -105,7 +105,7 @@ const TodayProgressCard = ({
               onClick={() => setFilter(tab.id)}
               className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${
                 filter === tab.id
-                  ? 'bg-white dark:bg-[#171A26] text-[#141522] dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-[#161C29] text-[#141522] dark:text-white shadow-xs'
                   : 'text-slate-500 dark:text-slate-400 hover:text-[#141522] dark:hover:text-white'
               }`}
             >
@@ -122,12 +122,12 @@ const TodayProgressCard = ({
               ? 'bg-[#2DD4BF]'
               : item.status === 'over' || item.status === 'urgent'
               ? 'bg-[#FB7185]'
-              : 'bg-[#6C6CE5]';
+              : 'bg-[#2563EB]';
 
             return (
               <div
                 key={item.id}
-                className="flex items-center gap-3.5 p-2.5 -mx-2 rounded-2xl hover:bg-[#F1F2FA]/60 dark:hover:bg-[#202436]/60 transition-colors"
+                className="flex items-center gap-3.5 p-2.5 -mx-2 rounded-2xl hover:bg-[#EEF3FB]/60 dark:hover:bg-[#1D2638]/60 transition-colors"
               >
                 <button
                   type="button"
@@ -135,7 +135,7 @@ const TodayProgressCard = ({
                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all active:scale-95 ${
                     item.isDone
                       ? 'bg-[#2DD4BF]/20 text-[#0D9488] dark:text-[#2DD4BF]'
-                      : 'bento-tint text-slate-400 hover:bg-[#6C6CE5] hover:text-white'
+                      : 'bento-tint text-slate-400 hover:bg-[#2563EB] hover:text-white'
                   }`}
                   aria-label={item.kind === 'habit' && item.trackingType !== 'boolean' ? `Log ${item.title}` : `Toggle ${item.title}`}
                 >
@@ -158,7 +158,7 @@ const TodayProgressCard = ({
                       </span>
                       <span className={`hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase shrink-0 ${
                         item.kind === 'habit'
-                          ? 'bg-[#F1F2FA] dark:bg-[#202436] text-[#6C6CE5]'
+                          ? 'bg-[#EEF3FB] dark:bg-[#1D2638] text-[#2563EB]'
                           : 'bg-[#FB7185]/15 text-[#E11D48] dark:text-[#FB7185]'
                       }`}>
                         {item.kind}
@@ -195,7 +195,7 @@ const TodayProgressCard = ({
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
-          <div className="w-10 h-10 rounded-2xl bento-tint text-[#6C6CE5] flex items-center justify-center mb-2">
+          <div className="w-10 h-10 rounded-2xl bento-tint text-[#2563EB] flex items-center justify-center mb-2">
             {filter === 'tasks' ? <Clock size={18} /> : <CheckCircle2 size={18} />}
           </div>
           <p className="text-[13px] font-semibold text-[#141522] dark:text-white">Nothing queued here</p>
@@ -204,10 +204,10 @@ const TodayProgressCard = ({
       )}
 
       <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/70 text-[11.5px] font-semibold">
-        <Link to="/habits" className="text-slate-400 hover:text-[#6C6CE5] transition-colors">
+        <Link to="/habits" className="text-slate-400 hover:text-[#2563EB] transition-colors">
           Manage habits →
         </Link>
-        <Link to="/routine?tab=tasks" className="text-[#6C6CE5] hover:underline">
+        <Link to="/routine?tab=tasks" className="text-[#2563EB] hover:underline">
           View all tasks →
         </Link>
       </div>

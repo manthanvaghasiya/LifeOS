@@ -25,11 +25,11 @@ const PriorityFocusCard = ({ pendingTasks = [], goals = [], onToggleTask, onQuic
   };
 
   return (
-    <div className="col-span-4 bento-card p-6 flex flex-col justify-between gap-4">
+    <div className="col-span-12 md:col-span-6 lg:col-span-4 bento-card p-5 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-[16px] font-bold text-[#141522] dark:text-white">Priority Focus</h2>
-          <Link to="/routine?tab=tasks" className="text-[12px] font-semibold text-[#6C6CE5] hover:underline">
+          <Link to="/routine?tab=tasks" className="text-[12px] font-semibold text-[#2563EB] hover:underline">
             View all
           </Link>
         </div>
@@ -40,7 +40,7 @@ const PriorityFocusCard = ({ pendingTasks = [], goals = [], onToggleTask, onQuic
               <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ${
                 topTask.priority === 'High' || topTask.isUrgent
                   ? 'bg-[#FB7185]/15 text-[#E11D48] dark:text-[#FB7185]'
-                  : 'bg-[#F1F2FA] dark:bg-[#202436] text-[#6C6CE5]'
+                  : 'bg-[#EEF3FB] dark:bg-[#1D2638] text-[#2563EB]'
               }`}>
                 {topTask.isUrgent ? 'Urgent' : (topTask.priority || 'Medium')}
               </span>
@@ -53,10 +53,10 @@ const PriorityFocusCard = ({ pendingTasks = [], goals = [], onToggleTask, onQuic
               <button
                 type="button"
                 onClick={() => onToggleTask(topTask._id)}
-                className="mt-0.5 w-6 h-6 rounded-lg border-2 border-slate-300 dark:border-slate-600 hover:border-[#6C6CE5] flex items-center justify-center shrink-0 transition-colors"
+                className="mt-0.5 w-6 h-6 rounded-lg border-2 border-slate-300 dark:border-slate-600 hover:border-[#2563EB] flex items-center justify-center shrink-0 transition-colors"
                 aria-label="Complete task"
               >
-                <Check size={12} className="text-transparent hover:text-[#6C6CE5]" />
+                <Check size={12} className="text-transparent hover:text-[#2563EB]" />
               </button>
               <div className="min-w-0">
                 <h3 className="text-[16px] font-bold text-[#141522] dark:text-white leading-snug">
@@ -95,12 +95,12 @@ const PriorityFocusCard = ({ pendingTasks = [], goals = [], onToggleTask, onQuic
             placeholder="New priority task..."
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bento-tint border border-slate-200 dark:border-slate-700 text-[12.5px] font-medium text-[#141522] dark:text-white outline-none focus:border-[#6C6CE5]"
+            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bento-tint border border-slate-200 dark:border-slate-700 text-[12.5px] font-medium text-[#141522] dark:text-white outline-none focus:border-[#2563EB]"
           />
           <button
             type="submit"
             disabled={saving || !draft.trim()}
-            className="px-4 py-2.5 rounded-2xl bg-[#6C6CE5] text-white text-[12px] font-semibold disabled:opacity-50"
+            className="px-4 py-2.5 rounded-2xl bg-[#2563EB] text-white text-[12px] font-semibold disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} className="animate-spin" /> : 'Add'}
           </button>
@@ -109,7 +109,7 @@ const PriorityFocusCard = ({ pendingTasks = [], goals = [], onToggleTask, onQuic
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="w-full py-3 rounded-2xl bento-tint hover:bg-[#E7E9F7] dark:hover:bg-[#262B41] text-[#6C6CE5] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+          className="w-full py-3 rounded-2xl bento-tint hover:bg-[#E2EAF8] dark:hover:bg-[#25324A] text-[#2563EB] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
         >
           <Plus size={15} strokeWidth={2.4} />
           <span>Add new task</span>

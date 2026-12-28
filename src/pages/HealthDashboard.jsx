@@ -1,302 +1,276 @@
 import React, { useState } from 'react';
-import { motion as Motion } from 'framer-motion';
-import { Activity, Flame, Footprints, Timer, Scale, HeartPulse, TrendingUp } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { Flame, Footprints, Timer, Scale, TrendingUp, Plus, Check } from 'lucide-react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import useHealthData from '../hooks/useHealthData';
 import HealthSkeleton from '../components/health/HealthSkeleton';
-
-// --- ANIMATION VARIANTS ---
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: { 
-    opacity: 1,
-    transition: { staggerChildren: 0.1 }
-  }
-};
-
-const itemVariants = {
-  hidden: { y: 20, opacity: 0 },
-  visible: { y: 0, opacity: 1, transition: { type: "spring", stiffness: 300, damping: 24 } }
-};
+import { PageContainer, PageHeader, Card, Button, ProgressBar, SectionHeader, EmptyState } from '../components/ui/ds';
 
 const HealthDashboard = () => {
   const { todayData, historyData, updateHealthData, loading } = useHealthData();
   const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({});
 
   if (loading || !todayData) return <HealthSkeleton />;
 
-  // --- DERIVED METRICS ---
-  const remainingCalories = todayData.dailyCalorieGoal - todayData.caloriesConsumed + todayData.caloriesBurned;
-  const caloriePercent = Math.min((todayData.caloriesConsumed / (todayData.dailyCalorieGoal + todayData.caloriesBurned || 1)) * 100, 100);
-  
-  const stepPercent = Math.min((todayData.totalSteps / (todayData.dailyStepGoal || 1)) * 100, 100);
+  const remainingCalories =
+    (todayData.dailyCalorieGoal || 0) - (todayData.caloriesConsumed || 0) + (todayData.caloriesBurned || 0);
+  const caloriePercent = Math.min(
+    ((todayData.caloriesConsumed || 0) / ((todayData.dailyCalorieGoal || 2000) + (todayData.caloriesBurned || 0))) * 100,
+    100
+  );
+  const stepPercent = Math.min(
+    ((todayData.totalSteps || 0) / (todayData.dailyStepGoal || 10000)) * 100,
+    100
+  );
 
-  // --- HANDLERS ---
   const handleEditClick = () => {
     setFormData(todayData);
     setIsEditing(true);
   };
 
+  const persist = async (patch) => {
+    setSaving(true);
+    try {
+      await updateHealthData({
+        caloriesConsumed: Number(patch.caloriesConsumed ?? todayData.caloriesConsumed) || 0,
+        caloriesBurned: Number(patch.caloriesBurned ?? todayData.caloriesBurned) || 0,
+        totalSteps: Number(patch.totalSteps ?? todayData.totalSteps) || 0,
+        workoutDuration: Number(patch.workoutDuration ?? todayData.workoutDuration) || 0,
+        weight: Number(patch.weight ?? todayData.weight) || todayData.weight,
+        dailyCalorieGoal: Number(patch.dailyCalorieGoal ?? todayData.dailyCalorieGoal) || todayData.dailyCalorieGoal,
+        dailyStepGoal: Number(patch.dailyStepGoal ?? todayData.dailyStepGoal) || todayData.dailyStepGoal,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSave = async () => {
-    // Only send the fields that we want to update
-    await updateHealthData({
-      caloriesConsumed: Number(formData.caloriesConsumed) || 0,
-      caloriesBurned: Number(formData.caloriesBurned) || 0,
-      totalSteps: Number(formData.totalSteps) || 0,
-      workoutDuration: Number(formData.workoutDuration) || 0,
-      weight: Number(formData.weight) || todayData.weight,
-      dailyCalorieGoal: Number(formData.dailyCalorieGoal) || todayData.dailyCalorieGoal,
-      dailyStepGoal: Number(formData.dailyStepGoal) || todayData.dailyStepGoal,
-    });
+    await persist(formData);
     setIsEditing(false);
   };
 
-  const handleChange = (e) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const quickBump = (field, delta) => {
+    persist({ [field]: Math.max(0, (Number(todayData[field]) || 0) + delta) });
   };
 
-  // --- CHART FORMATTING ---
-  const formattedHistory = historyData.map(d => {
-    const dateObj = new Date(d.date);
+  const formattedHistory = historyData.map((d) => {
+    const dt = new Date(d.date);
     return {
       ...d,
-      displayDate: `${dateObj.getDate()} ${dateObj.toLocaleString('default', { month: 'short' })}`
+      displayDate: dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
     };
   });
 
+  const metricCards = [
+    {
+      key: 'calories',
+      label: 'Calories Remaining',
+      value: remainingCalories.toLocaleString(),
+      unit: 'kcal',
+      sub: `${todayData.caloriesConsumed || 0} eaten · ${todayData.caloriesBurned || 0} burned`,
+      pct: caloriePercent,
+      tone: 'negative',
+      icon: Flame,
+      iconBg: 'bg-negative-soft text-negative',
+      editField: 'caloriesConsumed',
+      quickLabel: '+200 kcal',
+      onQuick: () => quickBump('caloriesConsumed', 200),
+    },
+    {
+      key: 'steps',
+      label: 'Daily Steps',
+      value: (todayData.totalSteps || 0).toLocaleString(),
+      unit: `/ ${(todayData.dailyStepGoal || 10000).toLocaleString()}`,
+      sub: `${Math.round(stepPercent)}% of daily goal`,
+      pct: stepPercent,
+      tone: 'positive',
+      icon: Footprints,
+      iconBg: 'bg-positive-soft text-positive',
+      editField: 'totalSteps',
+      quickLabel: '+500 steps',
+      onQuick: () => quickBump('totalSteps', 500),
+    },
+    {
+      key: 'workout',
+      label: 'Workout Time',
+      value: String(todayData.workoutDuration || 0),
+      unit: 'min',
+      sub: 'Active movement logged today',
+      pct: Math.min(((todayData.workoutDuration || 0) / 45) * 100, 100),
+      tone: 'accent',
+      icon: Timer,
+      iconBg: 'bg-accent-soft text-accent',
+      editField: 'workoutDuration',
+      quickLabel: '+15 min',
+      onQuick: () => quickBump('workoutDuration', 15),
+    },
+    {
+      key: 'weight',
+      label: 'Current Weight',
+      value: todayData.weight ? String(todayData.weight) : '—',
+      unit: 'kg',
+      sub: 'Update daily for trend accuracy',
+      pct: null,
+      tone: 'warning',
+      icon: Scale,
+      iconBg: 'bg-warning-soft text-warning',
+      editField: 'weight',
+      quickLabel: null,
+      onQuick: null,
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-canvas px-4 sm:px-6 lg:px-8 py-6 pb-28">
-      <Motion.div 
-        className="max-w-[1380px] mx-auto space-y-6"
-        variants={containerVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        
-        {/* HEADER */}
-        <Motion.div variants={itemVariants} className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-          <div>
-            <div className="flex items-center gap-1.5 text-accent mb-1">
-              <HeartPulse size={14} />
-              <span className="font-medium uppercase tracking-wider text-[11px]">Health &amp; Wellness</span>
-            </div>
-            <h1 className="ds-page-title">
-              Today&apos;s Overview
-            </h1>
-            <p className="text-[13.5px] text-muted mt-1">
-              Calories, daily steps, workout minutes, and weight history.
-            </p>
-          </div>
-          
-          <button 
+    <PageContainer className="space-y-5 animate-fade-in">
+      <PageHeader
+        eyebrow="Personal · Wellness"
+        title="Health"
+        subtitle="Calories, daily steps, workout time, and weight history."
+        secondaryActions={
+          isEditing && (
+            <Button variant="secondary" onClick={() => setIsEditing(false)}>Cancel</Button>
+          )
+        }
+        primaryAction={
+          <Button
+            loading={saving}
+            leftIcon={isEditing ? Check : undefined}
             onClick={isEditing ? handleSave : handleEditClick}
-            className={isEditing ? 'ds-btn-primary bg-success hover:opacity-90' : 'ds-btn-primary'}
           >
-            {isEditing ? 'Save Progress' : 'Update Metrics'}
-          </button>
-        </Motion.div>
+            {isEditing ? 'Save Metrics' : 'Update Metrics'}
+          </Button>
+        }
+      />
 
-        {/* TOP METRICS GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* 1. CALORIE RING */}
-          <Motion.div 
-            variants={itemVariants}
-            whileHover={{ scale: 1.02 }}
-            className="glass-panel p-6 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden group border border-slate-200 dark:border-slate-800"
-          >
-            <div className="absolute top-4 left-4 p-2 bg-rose-100 dark:bg-rose-900/30 rounded-xl">
-              <Activity className="w-5 h-5 text-rose-500" />
-            </div>
-            <h3 className="absolute top-5 right-6 text-sm font-bold text-slate-500 uppercase">Energy Balance</h3>
-
-            {/* Circular Progress (CSS based) */}
-            <div className="relative w-48 h-48 mt-6">
-              <svg className="w-full h-full transform -rotate-90">
-                <circle cx="96" cy="96" r="80" fill="transparent" stroke="currentColor" strokeWidth="16" className="text-slate-100 dark:text-slate-800" />
-                <circle 
-                  cx="96" cy="96" r="80" 
-                  fill="transparent" 
-                  stroke="currentColor" 
-                  strokeWidth="16" 
-                  strokeDasharray={`${2 * Math.PI * 80}`}
-                  strokeDashoffset={`${2 * Math.PI * 80 * (1 - caloriePercent / 100)}`}
-                  strokeLinecap="round"
-                  className="text-rose-500 transition-all duration-1000 ease-out" 
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-black text-slate-900 dark:text-white">{remainingCalories}</span>
-                <span className="text-xs font-bold text-slate-500">kcal left</span>
+      {/* Minimal Metric Cards with Fast +1 / Quick-Log Buttons */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {metricCards.map((m) => {
+          const Icon = m.icon;
+          return (
+            <Card key={m.key} padding="md" className="flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[12px] font-medium text-ink-secondary">{m.label}</span>
+                <div className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${m.iconBg}`}>
+                  <Icon className="w-4 h-4" />
+                </div>
               </div>
-            </div>
 
-            <div className="flex w-full mt-8 gap-4">
-              <div className="flex-1 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl flex flex-col items-center border border-slate-100 dark:border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-400 mb-1">Eaten</span>
+              <div>
                 {isEditing ? (
-                  <input type="number" name="caloriesConsumed" value={formData.caloriesConsumed} onChange={handleChange} className="w-16 text-center font-bold bg-transparent border-b border-rose-500 outline-none" />
+                  <div className="flex items-baseline gap-1.5">
+                    <input
+                      type="number"
+                      step={m.editField === 'weight' ? '0.1' : '1'}
+                      value={formData[m.editField] ?? ''}
+                      onChange={(e) =>
+                        setFormData((prev) => ({ ...prev, [m.editField]: e.target.value }))
+                      }
+                      className="num w-28 h-10 px-2.5 rounded-[9px] bg-subtle border border-line text-[18px] font-semibold text-ink outline-none focus:border-accent"
+                    />
+                    <span className="text-[12px] text-ink-muted">{m.unit}</span>
+                  </div>
                 ) : (
-                  <span className="font-black text-slate-700 dark:text-slate-300">{todayData.caloriesConsumed}</span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="num text-[26px] font-semibold tracking-[-0.025em] text-ink leading-none">
+                      {m.value}
+                    </span>
+                    <span className="num text-[12px] font-medium text-ink-muted">{m.unit}</span>
+                  </div>
+                )}
+                <p className="text-[11.5px] text-ink-muted mt-1.5 truncate">{m.sub}</p>
+              </div>
+
+              <div className="space-y-2.5">
+                {m.pct !== null && (
+                  <ProgressBar value={m.pct} tone={m.tone} label={m.label} />
+                )}
+                {!isEditing && m.quickLabel && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={m.onQuick}
+                    className="num w-full h-8 rounded-[9px] bg-subtle hover:bg-accent-soft hover:text-accent border border-line/70 text-[11.5px] font-medium text-ink-secondary inline-flex items-center justify-center gap-1 transition-colors"
+                  >
+                    <Plus className="w-3 h-3" /> {m.quickLabel}
+                  </button>
                 )}
               </div>
-              <div className="flex-1 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl flex flex-col items-center border border-slate-100 dark:border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-400 mb-1">Burned</span>
-                {isEditing ? (
-                  <input type="number" name="caloriesBurned" value={formData.caloriesBurned} onChange={handleChange} className="w-16 text-center font-bold bg-transparent border-b border-amber-500 outline-none" />
-                ) : (
-                  <span className="font-black text-amber-500">{todayData.caloriesBurned}</span>
-                )}
-              </div>
-            </div>
-          </Motion.div>
+            </Card>
+          );
+        })}
+      </div>
 
-          {/* 2. RIGHT COLUMN: STEPS & WORKOUT */}
-          <div className="md:col-span-2 flex flex-col gap-6">
-            
-            {/* Steps Card */}
-            <Motion.div 
-              variants={itemVariants}
-              whileHover={{ scale: 1.02 }}
-              className="glass-panel p-6 flex-1 flex flex-col justify-center border border-slate-200 dark:border-slate-800 relative overflow-hidden"
-            >
-              <div className="absolute -right-10 -bottom-10 opacity-5">
-                <Footprints size={120} />
-              </div>
-              
-              <div className="flex justify-between items-end mb-4 relative z-10">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-emerald-100 dark:bg-emerald-900/30 rounded-2xl">
-                    <Footprints className="w-6 h-6 text-emerald-500" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-500 uppercase">Daily Steps</h3>
-                    <div className="flex items-baseline gap-1 mt-1">
-                      {isEditing ? (
-                         <input type="number" name="totalSteps" value={formData.totalSteps} onChange={handleChange} className="text-4xl font-black w-32 bg-transparent border-b border-emerald-500 outline-none" />
-                      ) : (
-                         <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">{todayData.totalSteps.toLocaleString()}</h2>
-                      )}
-                      <span className="text-sm font-bold text-slate-400">/ {todayData.dailyStepGoal.toLocaleString()}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Progress Bar */}
-              <div className="w-full h-4 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden relative z-10 shadow-inner">
-                <Motion.div 
-                  initial={{ width: 0 }}
-                  animate={{ width: `${stepPercent}%` }}
-                  transition={{ duration: 1.5, ease: "easeOut" }}
-                  className="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full relative"
-                >
-                  <div className="absolute top-0 right-0 bottom-0 w-[2px] bg-white/50 shadow-[0_0_8px_rgba(255,255,255,0.8)]"></div>
-                </Motion.div>
-              </div>
-            </Motion.div>
-
-            {/* Bottom Row: Workout & Weight */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 flex-1">
-              
-              <Motion.div variants={itemVariants} whileHover={{ scale: 1.02 }} className="glass-panel p-5 border border-slate-200 dark:border-slate-800 flex items-center justify-between group">
-                <div>
-                  <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Workout Time</h3>
-                  <div className="flex items-baseline gap-1">
-                    {isEditing ? (
-                      <input type="number" name="workoutDuration" value={formData.workoutDuration} onChange={handleChange} className="text-3xl font-black w-16 bg-transparent border-b border-indigo-500 outline-none" />
-                    ) : (
-                      <span className="text-3xl font-black text-slate-900 dark:text-white">{todayData.workoutDuration}</span>
-                    )}
-                    <span className="text-sm font-bold text-slate-500">min</span>
-                  </div>
-                </div>
-                <div className="p-4 bg-indigo-100 dark:bg-indigo-900/30 rounded-full group-hover:rotate-12 transition-transform">
-                  <Timer className="w-8 h-8 text-indigo-500" />
-                </div>
-              </Motion.div>
-
-              <Motion.div variants={itemVariants} whileHover={{ scale: 1.02 }} className="glass-panel p-5 border border-slate-200 dark:border-slate-800 flex items-center justify-between group">
-                <div>
-                  <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Current Weight</h3>
-                  <div className="flex items-baseline gap-1">
-                    {isEditing ? (
-                      <input type="number" step="0.1" name="weight" value={formData.weight || ''} onChange={handleChange} className="text-3xl font-black w-24 bg-transparent border-b border-sky-500 outline-none" />
-                    ) : (
-                      <span className="text-3xl font-black text-slate-900 dark:text-white">{todayData.weight || '--'}</span>
-                    )}
-                    <span className="text-sm font-bold text-slate-500">kg</span>
-                  </div>
-                </div>
-                <div className="p-4 bg-sky-100 dark:bg-sky-900/30 rounded-full group-hover:-translate-y-1 transition-transform">
-                  <Scale className="w-8 h-8 text-sky-500" />
-                </div>
-              </Motion.div>
-
-            </div>
-          </div>
-        </div>
-
-        {/* 3. WEIGHT JOURNEY CHART */}
-        <Motion.div variants={itemVariants} className="glass-panel p-6 border border-slate-200 dark:border-slate-800 min-h-[400px]">
-          <div className="flex items-center gap-3 mb-8">
-            <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-xl">
-              <TrendingUp className="w-5 h-5 text-blue-500" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black text-slate-900 dark:text-white">Weight Journey</h2>
-              <p className="text-xs font-bold text-slate-500">Last 30 Days</p>
-            </div>
-          </div>
-          
-          {historyData.length > 0 ? (
-            <div className="w-full h-72">
-              <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                <BarChart data={formattedHistory} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis 
-                    dataKey="displayDate" 
-                    axisLine={false} 
-                    tickLine={false} 
-                    tick={{ fill: '#94a3b8', fontSize: 12, fontWeight: 600 }}
-                    dy={10}
-                  />
-                  <YAxis 
-                    domain={['dataMin - 2', 'dataMax + 2']} 
-                    axisLine={false} 
-                    tickLine={false} 
-                    tick={{ fill: '#94a3b8', fontSize: 12, fontWeight: 600 }}
-                  />
-                  <Tooltip 
-                    cursor={{ fill: 'rgba(148, 163, 184, 0.1)' }}
-                    contentStyle={{ 
-                      backgroundColor: 'rgba(15, 23, 42, 0.9)', 
-                      border: 'none', 
-                      borderRadius: '12px', 
-                      color: '#fff',
-                      fontWeight: 'bold',
-                      boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.5)'
+      {/* Smooth Area Chart: Weight & Activity Trend */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <Card className="lg:col-span-7 p-5 space-y-4">
+          <SectionHeader title="Weight Trend" subtitle="Last 30 logged entries" />
+          {formattedHistory.length > 0 ? (
+            <div className="w-full h-64 min-w-0">
+              <ResponsiveContainer width="100%" height={256} minWidth={0}>
+                <AreaChart data={formattedHistory} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="weightFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#2563EB" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#2563EB" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-subtle)" />
+                  <XAxis dataKey="displayDate" axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                  <YAxis domain={['dataMin - 1', 'dataMax + 1']} axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '12px',
+                      border: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      fontSize: '12px',
                     }}
-                    itemStyle={{ color: '#38bdf8' }}
                   />
-                  <Bar dataKey="weight" radius={[6, 6, 0, 0]} maxBarSize={40}>
-                    {formattedHistory.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={index === formattedHistory.length - 1 ? '#38bdf8' : '#e2e8f0'} className="dark:fill-slate-800 dark:last:fill-sky-500" />
-                    ))}
-                  </Bar>
-                </BarChart>
+                  <Area type="monotone" dataKey="weight" stroke="#2563EB" strokeWidth={2} fill="url(#weightFill)" />
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="w-full h-72 flex flex-col items-center justify-center text-slate-400">
-              <Scale className="w-12 h-12 mb-2 opacity-20" />
-              <p className="font-bold">No weight data logged yet.</p>
-            </div>
+            <EmptyState compact icon={TrendingUp} title="No weight history yet" description="Log your weight to visualize progress." />
           )}
-        </Motion.div>
+        </Card>
 
-      </Motion.div>
-    </div>
+        <Card className="lg:col-span-5 p-5 space-y-4">
+          <SectionHeader title="Steps Trend" subtitle="Recent daily activity" />
+          {formattedHistory.length > 0 ? (
+            <div className="w-full h-64 min-w-0">
+              <ResponsiveContainer width="100%" height={256} minWidth={0}>
+                <AreaChart data={formattedHistory} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="stepsFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#059669" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-subtle)" />
+                  <XAxis dataKey="displayDate" axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '12px',
+                      border: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Area type="monotone" dataKey="totalSteps" stroke="#059669" strokeWidth={2} fill="url(#stepsFill)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <EmptyState compact icon={Footprints} title="No steps logged yet" description="Use +500 steps to start tracking today." />
+          )}
+        </Card>
+      </div>
+    </PageContainer>
   );
 };
 

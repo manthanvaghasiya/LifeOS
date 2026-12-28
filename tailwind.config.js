@@ -2,68 +2,82 @@
 export default {
   darkMode: 'class',
   content: [
-    "./src/**/*.{js,jsx,ts,tsx}",
-    "./index.html"
+    './src/**/*.{js,jsx,ts,tsx}',
+    './index.html',
   ],
   theme: {
     extend: {
       colors: {
-        // Semantic design-system tokens backed by CSS custom properties
-        canvas: "var(--bg-primary)",
-        subtle: "var(--bg-secondary)",
-        surface: "var(--bg-surface)",
-        ink: "var(--text-primary)",
-        muted: "var(--text-secondary)",
-        line: "var(--border-color)",
-        accent: {
-          DEFAULT: "var(--accent)",
-          hover: "var(--accent-hover)",
-          soft: "var(--accent-soft)",
+        // V3 "Precision Calm" semantic tokens
+        canvas: 'var(--bg-canvas)',
+        surface: 'var(--bg-surface)',
+        subtle: 'var(--bg-subtle)',
+        line: 'var(--border-subtle)',
+        ink: {
+          DEFAULT: 'var(--text-primary)',
+          secondary: 'var(--text-secondary)',
+          muted: 'var(--text-muted)',
         },
-        success: {
-          DEFAULT: "var(--success)",
-          soft: "var(--success-soft)",
+        muted: 'var(--text-secondary)',
+        accent: {
+          DEFAULT: 'var(--accent)',
+          hover: 'var(--accent-hover)',
+          soft: 'var(--accent-soft)',
+        },
+        positive: {
+          DEFAULT: 'var(--positive)',
+          soft: 'var(--positive-soft)',
+        },
+        negative: {
+          DEFAULT: 'var(--negative)',
+          soft: 'var(--negative-soft)',
         },
         warning: {
-          DEFAULT: "var(--warning)",
-          soft: "var(--warning-soft)",
+          DEFAULT: 'var(--warning)',
+          soft: 'var(--warning-soft)',
+        },
+        // Semantic aliases for existing components
+        success: {
+          DEFAULT: 'var(--positive)',
+          soft: 'var(--positive-soft)',
         },
         danger: {
-          DEFAULT: "var(--danger)",
-          soft: "var(--danger-soft)",
+          DEFAULT: 'var(--negative)',
+          soft: 'var(--negative-soft)',
         },
-        // Soft Indigo Bento tokens
+        // Desktop Bento shell aliases
         bento: {
-          canvas: "var(--bento-canvas)",
-          card: "var(--bento-card)",
-          tint: "var(--bento-tint)",
-          indigo: "var(--bento-indigo)",
-          "indigo-hover": "var(--bento-indigo-hover)",
-          dark: "var(--bento-dark)",
-          mint: "var(--bento-mint)",
-          rose: "var(--bento-rose)",
+          canvas: 'var(--bg-canvas)',
+          card: 'var(--bg-surface)',
+          tint: 'var(--bg-subtle)',
+          indigo: 'var(--accent)',
+          'indigo-hover': 'var(--accent-hover)',
+          dark: 'var(--bento-dark)',
+          mint: 'var(--bento-mint)',
+          rose: 'var(--bento-rose)',
         },
-        // Legacy aliases kept for full compatibility with existing modules
-        background: "var(--bg-primary)",
-        primary: "var(--accent)",
-        "primary-hover": "var(--accent-hover)",
-        secondary: "var(--text-primary)",
-        "text-main": "var(--text-primary)",
-        "text-body": "var(--text-primary)",
-        "text-muted": "var(--text-secondary)",
-        error: "var(--danger)",
+        // Legacy aliases kept for full compatibility
+        background: 'var(--bg-canvas)',
+        primary: 'var(--accent)',
+        'primary-hover': 'var(--accent-hover)',
+        secondary: 'var(--text-primary)',
+        'text-main': 'var(--text-primary)',
+        'text-body': 'var(--text-primary)',
+        'text-muted': 'var(--text-secondary)',
+        error: 'var(--negative)',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
       },
       borderRadius: {
-        card: '14px',
-        control: '9px',
+        card: '16px',
+        control: '10px',
       },
       boxShadow: {
-        xs: '0 1px 2px 0 rgba(16, 20, 29, 0.04)',
-        card: '0 1px 3px 0 rgba(16, 20, 29, 0.05), 0 1px 2px -1px rgba(16, 20, 29, 0.03)',
-        popover: '0 10px 30px -10px rgba(16, 20, 29, 0.16), 0 4px 10px -4px rgba(16, 20, 29, 0.08)',
+        xs: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
+        card: '0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.02)',
+        elevated: '0 8px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04)',
+        popover: '0 14px 36px -10px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.08)',
       },
       animation: {
         'fade-in': 'fadeIn 0.18s ease-out forwards',

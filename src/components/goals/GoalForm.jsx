@@ -56,7 +56,7 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
                     <input 
                         type="text" 
                         required 
-                        className="w-full p-4 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500/20 font-bold text-slate-900 dark:text-white placeholder:text-slate-400" 
+                        className="w-full p-4 bg-slate-50 dark:bg-slate-800 border-none rounded-2xl outline-none focus:ring-2 focus:ring-blue-/20 font-bold text-slate-900 dark:text-white placeholder:text-slate-400" 
                         value={formData.title} 
                         onChange={(e) => setFormData({ ...formData, title: e.target.value })} 
                         placeholder="e.g. Save ₹10 Lakhs" 

@@ -9,7 +9,7 @@ const SpotlightXpCard = ({ user, bestStreak = 0 }) => {
   const xpPct = Math.min(100, Math.round((currentXP / requiredXP) * 100));
 
   return (
-    <div className="col-span-2 rounded-3xl bg-[#6C6CE5] text-white p-5 flex flex-col justify-between shadow-[0_14px_34px_rgba(108,108,229,0.28)] relative overflow-hidden">
+    <div className="col-span-12 sm:col-span-4 lg:col-span-2 rounded-3xl bg-[#2563EB] text-white p-5 flex flex-col justify-between shadow-[0_14px_34px_rgba(37,99,235,0.28)] relative overflow-hidden min-w-0">
       {/* Subtle light reflection circle */}
       <div className="pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full bg-white/10" />
 

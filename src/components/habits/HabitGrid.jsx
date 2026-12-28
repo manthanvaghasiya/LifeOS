@@ -66,13 +66,13 @@ const HabitGrid = ({
     }
 
     // Quantifiable ('target' / 'limit') or 'text' cell
-    let cellStyle = 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-600';
+    let cellStyle = 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-blue- dark:hover:bg-blue-/30 hover:text-blue-';
     if (isFuture) {
       cellStyle = 'bg-gray-50 dark:bg-gray-900/50 text-gray-300 opacity-30 cursor-not-allowed';
     } else if (summary.status === 'completed') {
       cellStyle = 'bg-emerald-500 text-white shadow-md shadow-emerald-200 dark:shadow-none hover:bg-emerald-600';
     } else if (summary.status === 'partial') {
-      cellStyle = 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-700 hover:bg-indigo-200/70';
+      cellStyle = 'bg-blue- dark:bg-blue-/40 text-blue- dark:text-blue- border border-blue- dark:border-blue- hover:bg-blue-/70';
     } else if (summary.status === 'over') {
       cellStyle = 'bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 hover:bg-rose-200/70';
     }
@@ -99,11 +99,11 @@ const HabitGrid = ({
     const weeklyAvg = getWeeklyHabitAverage(habit, weekDays);
     const todayLog = getHabitLog(habit, today);
 
-    let badgeColor = 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 border-indigo-100 dark:border-indigo-800';
+    let badgeColor = 'bg-blue- dark:bg-blue-/30 text-blue- dark:text-blue- border-blue- dark:border-blue-';
     if (type === 'limit') {
       badgeColor = 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60';
     } else if (type === 'text') {
-      badgeColor = 'bg-violet-50 dark:bg-violet-900/30 text-violet-600 dark:text-violet-300 border-violet-100 dark:border-violet-800';
+      badgeColor = 'bg-sky- dark:bg-sky-/30 text-sky- dark:text-sky- border-sky- dark:border-sky-';
     }
 
     return (
@@ -161,14 +161,14 @@ const HabitGrid = ({
                     <span className="text-xs text-gray-400 font-medium bg-gray-50 dark:bg-gray-800 px-2 py-0.5 rounded-md border border-gray-100 dark:border-gray-700">
                       Target: {habit.target}/mo
                     </span>
-                    <span className="text-xs text-indigo-500 font-bold">
+                    <span className="text-xs text-blue- font-bold">
                       {stats.count} Done
                     </span>
                   </div>
                   {renderHabitBadges(habit)}
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <button onClick={() => handleEdit(habit)} className="p-2 text-gray-400 hover:text-indigo-500 bg-gray-50 dark:bg-gray-800 rounded-lg transition"><Pencil className="w-4 h-4" /></button>
+                  <button onClick={() => handleEdit(habit)} className="p-2 text-gray-400 hover:text-blue- bg-gray-50 dark:bg-gray-800 rounded-lg transition"><Pencil className="w-4 h-4" /></button>
                   <button onClick={() => deleteHabit(habit._id)} className="p-2 text-gray-400 hover:text-red-500 bg-gray-50 dark:bg-gray-800 rounded-lg transition"><Trash2 className="w-4 h-4" /></button>
                 </div>
               </div>
@@ -181,7 +181,7 @@ const HabitGrid = ({
 
                   return (
                     <div key={date} className="flex flex-col items-center gap-2">
-                      <span className={`text-[10px] font-bold uppercase tracking-wider ${isToday ? 'text-indigo-500' : 'text-gray-400'}`}>{day.charAt(0)}</span>
+                      <span className={`text-[10px] font-bold uppercase tracking-wider ${isToday ? 'text-blue-' : 'text-gray-400'}`}>{day.charAt(0)}</span>
                       {renderDayCell(habit, date, { compact: true })}
                     </div>
                   );
@@ -205,7 +205,7 @@ const HabitGrid = ({
                 const isToday = date === today;
                 return (
                   <th key={date} className="p-3 text-center min-w-[64px]">
-                    <div className={`flex flex-col items-center justify-center p-2 rounded-xl transition-colors ${isToday ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/30' : 'text-gray-500 dark:text-gray-400'}`}>
+                    <div className={`flex flex-col items-center justify-center p-2 rounded-xl transition-colors ${isToday ? 'bg-blue- text-white shadow-lg shadow-blue-/30' : 'text-gray-500 dark:text-gray-400'}`}>
                       <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">{day}</span>
                       <span className="text-sm font-black">{dateNum}</span>
                     </div>
@@ -227,7 +227,7 @@ const HabitGrid = ({
                     {renderHabitBadges(habit)}
                     <div className="flex items-center gap-2 mt-2">
                       <div className="h-1.5 w-16 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                        <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${stats.percentage}%` }}></div>
+                        <div className="h-full bg-blue- rounded-full" style={{ width: `${stats.percentage}%` }}></div>
                       </div>
                       <span className="text-[10px] text-gray-400 dark:text-gray-500 font-medium">
                         {stats.count}/{habit.target} <span className="text-[9px] opacity-70 uppercase">Month</span>

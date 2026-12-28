@@ -5,7 +5,7 @@ import { CreditCard, PieChart as PieIcon, ArrowLeft, Calendar, Receipt } from 'l
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 // Vibrant, distinct colors for categories
-const COLORS = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#8b5cf6', '#f43f5e', '#3b82f6'];
+const COLORS = ['#3B82F6', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#0EA5E9', '#f43f5e', '#3b82f6'];
 const INVESTMENT_TYPES = ['SIP', 'IPO', 'Stocks', 'Mutual Fund', 'Gold', 'FD', 'Liquid Fund', 'Crypto'];
 
 // Custom Active Shape for the Pie Chart (Explodes the slice slightly)

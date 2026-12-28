@@ -2,19 +2,11 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 
 const ThemeContext = createContext();
 
-const UI_STYLE_KEY = 'lifeos_ui_style';
-
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => {
-    if (localStorage.getItem('theme')) {
-      return localStorage.getItem('theme');
-    }
+    const saved = localStorage.getItem('theme');
+    if (saved === 'dark' || saved === 'light') return saved;
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
-
-  const [uiStyle, setUiStyleState] = useState(() => {
-    const saved = localStorage.getItem(UI_STYLE_KEY);
-    return saved === 'classic' || saved === 'minimal' ? saved : 'minimal';
   });
 
   useEffect(() => {
@@ -24,28 +16,12 @@ export const ThemeProvider = ({ children }) => {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
-  useEffect(() => {
-    const root = window.document.documentElement;
-    root.setAttribute('data-ui-style', uiStyle);
-    localStorage.setItem(UI_STYLE_KEY, uiStyle);
-  }, [uiStyle]);
-
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  const setUiStyle = (style) => {
-    if (style === 'classic' || style === 'minimal') {
-      setUiStyleState(style);
-    }
-  };
-
-  const toggleUiStyle = () => {
-    setUiStyleState((prev) => (prev === 'minimal' ? 'classic' : 'minimal'));
-  };
-
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, uiStyle, setUiStyle, toggleUiStyle }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

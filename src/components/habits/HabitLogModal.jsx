@@ -74,13 +74,13 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
       <div className="space-y-2 bg-gray-50 dark:bg-gray-800/60 p-3.5 rounded-2xl border border-gray-100 dark:border-gray-700/60">
         <div className="flex items-center justify-between text-xs font-bold">
           <span className="text-gray-500 dark:text-gray-400">Daily Progress</span>
-          <span className={met ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}>
+          <span className={met ? 'text-emerald-600 dark:text-emerald-400' : 'text-blue- dark:text-blue-'}>
             {formatHabitValue(habit, current)} / {formatHabitValue(habit, habit.dailyTarget)} ({pct}%)
           </span>
         </div>
         <div className="w-full h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all duration-300 ${met ? 'bg-emerald-500' : 'bg-indigo-500'}`}
+            className={`h-full rounded-full transition-all duration-300 ${met ? 'bg-emerald-500' : 'bg-blue-'}`}
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -213,7 +213,7 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
         <div className="px-6 pt-4 md:pt-6 pb-3 flex items-start justify-between gap-3 border-b border-gray-100 dark:border-gray-800">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue- dark:bg-blue-/40 text-blue- dark:text-blue-">
                 <ModeIcon className="w-3 h-3" />
                 {badgeLabel || 'Check-in'}
               </span>
@@ -255,7 +255,7 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
                   <Minus className="w-5 h-5" />
                 </button>
 
-                <div className="relative flex-1 flex items-center bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-2xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-indigo-500/30">
+                <div className="relative flex-1 flex items-center bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-2xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-blue-/30">
                   <input
                     type="number"
                     step="any"
@@ -276,7 +276,7 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
                 <button
                   type="button"
                   onClick={() => adjustValue(step)}
-                  className="w-12 h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center transition shadow-md shadow-indigo-500/20 active:scale-90 shrink-0"
+                  className="w-12 h-12 rounded-2xl bg-blue- hover:bg-blue- text-white flex items-center justify-center transition shadow-md shadow-blue-/20 active:scale-90 shrink-0"
                   aria-label="Increase"
                 >
                   <Plus className="w-5 h-5" />
@@ -290,7 +290,7 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
                     key={inc}
                     type="button"
                     onClick={() => adjustValue(inc)}
-                    className="px-3 py-1 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition active:scale-95"
+                    className="px-3 py-1 rounded-xl text-xs font-bold bg-blue- dark:bg-blue-/30 text-blue- dark:text-blue- hover:bg-blue- dark:hover:bg-blue-/50 transition active:scale-95"
                   >
                     +{inc}{habit.unit ? ` ${habit.unit}` : ''}
                   </button>
@@ -338,14 +338,14 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
                     ? "Optional note (e.g. 'Only checked DMs')..."
                     : "Optional note (e.g. 'Finished 2L before noon')..."
               }
-              className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-2xl text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none"
+              className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-2xl text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 outline-none focus:ring-2 focus:ring-blue-/30 resize-none"
             />
 
             {/* Quick Text Suggestions from recent days */}
             {recentSuggestions.length > 0 && (
               <div className="space-y-1.5 pt-1">
                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-indigo-400" /> Recent Entries
+                  <Sparkles className="w-3 h-3 text-blue-" /> Recent Entries
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {recentSuggestions.map((item) => (
@@ -353,7 +353,7 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
                       key={item}
                       type="button"
                       onClick={() => setTextInput(item)}
-                      className="text-xs font-medium px-2.5 py-1 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-600 dark:hover:text-indigo-300 transition truncate max-w-[200px]"
+                      className="text-xs font-medium px-2.5 py-1 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-blue- dark:hover:bg-blue-/30 hover:text-blue- dark:hover:text-blue- transition truncate max-w-[200px]"
                     >
                       {item}
                     </button>

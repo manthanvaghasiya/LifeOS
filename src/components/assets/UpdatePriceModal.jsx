@@ -56,7 +56,7 @@ const UpdatePriceModal = ({ asset, onClose, onSave }) => {
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 mode === 'unit'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                  ? 'bg-white dark:bg-slate-900 text-blue- dark:text-blue- shadow-sm'
                   : 'text-slate-500'
               }`}
             >
@@ -70,7 +70,7 @@ const UpdatePriceModal = ({ asset, onClose, onSave }) => {
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 mode === 'direct'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                  ? 'bg-white dark:bg-slate-900 text-blue- dark:text-blue- shadow-sm'
                   : 'text-slate-500'
               }`}
             >

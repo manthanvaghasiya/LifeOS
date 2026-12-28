@@ -386,7 +386,7 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex items-center gap-1.5 px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
+                className="flex items-center gap-1.5 px-5 py-2 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                 <span>{editId ? 'Update IPO' : 'Save IPO'}</span>
@@ -445,21 +445,21 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
                           <span className="font-black text-slate-900 dark:text-slate-100">{formatCurrency(ipo.amountBlocked)}</span>
                         )}
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
-                          <UserCheck size={10} className="text-indigo-500" /> {ipo.applicantName || 'Self'}
+                          <UserCheck size={10} className="text-blue-" /> {ipo.applicantName || 'Self'}
                         </span>
                         {ipo.applicationRef && (
                           <span className="text-[10px] font-mono text-slate-400">#{ipo.applicationRef}</span>
                         )}
                         {ipo.upiBank && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold">
-                            <Landmark size={10} className="text-indigo-500" /> {ipo.upiBank}
+                            <Landmark size={10} className="text-blue-" /> {ipo.upiBank}
                           </span>
                         )}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <button type="button" onClick={() => startEdit(ipo)} className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg">
+                      <button type="button" onClick={() => startEdit(ipo)} className="p-1.5 text-slate-400 hover:text-blue- rounded-lg">
                         <Pencil size={14} />
                       </button>
                       <button type="button" onClick={() => handleDelete(ipo._id)} className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg">
@@ -472,7 +472,7 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-slate-500">
                     {ipo.openDate && <span>Open: {formatDate(ipo.openDate)}</span>}
                     {ipo.closeDate && <span>Close: {formatDate(ipo.closeDate)}</span>}
-                    {ipo.allotmentDate && <span className="text-indigo-600 dark:text-indigo-400 font-bold">Allotment: {formatDate(ipo.allotmentDate)}</span>}
+                    {ipo.allotmentDate && <span className="text-blue- dark:text-blue- font-bold">Allotment: {formatDate(ipo.allotmentDate)}</span>}
                     {ipo.listingDate && <span className="text-amber-600 dark:text-amber-400 font-bold">Listing: {formatDate(ipo.listingDate)}</span>}
                   </div>
 
@@ -514,7 +514,7 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
                           type="button"
                           onClick={() => handleLogGain(ipo)}
                           disabled={loggingId === ipo._id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-bold disabled:opacity-60"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue- hover:bg-blue- text-white rounded-lg text-[10px] font-bold disabled:opacity-60"
                         >
                           <ArrowUpRight size={12} /> Log
                         </button>

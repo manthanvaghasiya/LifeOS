@@ -5,20 +5,19 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
-// Non-lazy Layout Components (Always needed)
+// Layout & Global Chrome
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import LevelUpModal from './components/gamification/LevelUpModal';
 import { ToastProvider, useToast } from './context/ToastContext';
 import NativePageTransition from './components/navigation/NativePageTransition';
 import CommandPalette from './components/ui/CommandPalette';
-import QuickSpendModal from './components/dashboard/QuickSpendModal';
-import OfflineSyncPill from './components/ui/OfflineSyncPill';
+import QuickAddModal from './components/ui/QuickAddModal';
 import { syncStatusBar, hideSplashScreen, registerHardwareBackButton } from './utils/native';
 import { initOfflineSync, SYNC_DONE_EVENT } from './utils/offlineQueue';
 import { getConfiguredApiBase } from './services/api';
 
-// ⚡ Lazy Load Pages (Commercial Performance Optimization)
+// Lazy Load Pages
 const Home = lazy(() => import('./pages/Home'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Financial = lazy(() => import('./pages/Financial'));
@@ -36,14 +35,12 @@ const Pricing = lazy(() => import('./pages/Pricing'));
 const Contact = lazy(() => import('./pages/Contact'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
-// Minimal Loader for Suspense
 const PageLoader = () => (
   <div className="flex items-center justify-center min-h-[60vh]">
-    <div className="w-10 h-10 border-4 border-slate-200 border-t-indigo-600 rounded-full animate-spin"></div>
+    <div className="w-9 h-9 border-[3px] border-line border-t-accent rounded-full animate-spin" />
   </div>
 );
 
-// Bridges React Router & ThemeContext with native Capacitor StatusBar, SplashScreen & Android Back Button
 const NativeShellBridge = () => {
   const { theme } = useTheme();
   const navigate = useNavigate();
@@ -62,7 +59,6 @@ const NativeShellBridge = () => {
   useEffect(() => {
     hideSplashScreen();
     const cleanupOffline = initOfflineSync(getConfiguredApiBase());
-    // Revalidate React Query caches automatically after offline queue flushes
     const handleSynced = () => queryClient.invalidateQueries();
     window.addEventListener(SYNC_DONE_EVENT, handleSynced);
     const cleanupBack = registerHardwareBackButton(
@@ -86,16 +82,12 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
   return (
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
-        {/* Public Routes */}
         <Route path="/login" element={!isAuthenticated ? <NativePageTransition><Login /></NativePageTransition> : <Navigate to="/" />} />
         <Route path="/signup" element={!isAuthenticated ? <NativePageTransition><Signup /></NativePageTransition> : <Navigate to="/" />} />
-
-        {/* Public Marketing Routes */}
         <Route path="/about" element={<NativePageTransition><About /></NativePageTransition>} />
         <Route path="/pricing" element={<NativePageTransition><Pricing /></NativePageTransition>} />
         <Route path="/contact" element={<NativePageTransition><Contact /></NativePageTransition>} />
 
-        {/* Protected Routes */}
         <Route path="/" element={<NativePageTransition>{isAuthenticated ? <Dashboard /> : <Home />}</NativePageTransition>} />
         <Route path="/transactions" element={isAuthenticated ? <NativePageTransition><Financial /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/habits" element={isAuthenticated ? <NativePageTransition><Habits /></NativePageTransition> : <Navigate to="/login" />} />
@@ -106,43 +98,39 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
         <Route path="/review" element={isAuthenticated ? <NativePageTransition><Review /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/notes" element={isAuthenticated ? <NativePageTransition><Notes /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/settings" element={isAuthenticated ? <NativePageTransition><Settings /></NativePageTransition> : <Navigate to="/login" />} />
-
-        {/* Catch-all — 404 */}
         <Route path="*" element={<NativePageTransition><NotFound /></NativePageTransition>} />
       </Routes>
     </AnimatePresence>
   );
 };
 
-const ShellContainer = ({ isAuthenticated, children }) => {
-  const { uiStyle } = useTheme();
-  const isClassic = uiStyle === 'classic';
-  return (
-    <div
-      className={`flex flex-col min-h-[100dvh] bg-bento-canvas text-ink transition-[padding-left,background-color] duration-200 ease-out ${
-        isAuthenticated && !isClassic ? 'lg:pl-[96px]' : ''
-      }`}
-      style={{
-        paddingBottom: isAuthenticated
-          ? 'calc(4.75rem + env(safe-area-inset-bottom, 0px))'
-          : undefined,
-      }}
-    >
-      {children}
-    </div>
-  );
-};
+const ShellContainer = ({ isAuthenticated, children }) => (
+  <div
+    className={`flex flex-col min-h-[100dvh] bg-canvas text-ink transition-[padding-left,background-color] duration-200 ease-out ${
+      isAuthenticated ? 'lg:pl-[96px]' : ''
+    }`}
+    style={{
+      paddingBottom: isAuthenticated
+        ? 'calc(4.75rem + env(safe-area-inset-bottom, 0px))'
+        : undefined,
+    }}
+  >
+    {children}
+  </div>
+);
 
 const App = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('token'));
-
-  // --- GAMIFICATION STATE ---
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [newLevel, setNewLevel] = useState(1);
 
-  // --- GLOBAL COMMAND PALETTE (Ctrl+K) & QUICK EXPENSE ---
+  // Unified Command Palette (Ctrl+K) + Single Tabbed Quick Add Modal
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [globalQuickSpend, setGlobalQuickSpend] = useState(false);
+  const [quickAddState, setQuickAddState] = useState({ open: false, tab: 'expense' });
+
+  const openQuickAdd = (tab = 'expense') => {
+    setQuickAddState({ open: true, tab: typeof tab === 'string' ? tab : 'expense' });
+  };
 
   useEffect(() => {
     const handleGlobalKeys = (e) => {
@@ -153,29 +141,26 @@ const App = () => {
       }
     };
     const handleOpenPalette = () => setPaletteOpen(true);
+    const handleOpenQuickAdd = (e) => openQuickAdd(e?.detail?.tab || 'expense');
 
     window.addEventListener('keydown', handleGlobalKeys);
     window.addEventListener('lifeos-open-command-palette', handleOpenPalette);
+    window.addEventListener('lifeos-open-quick-add', handleOpenQuickAdd);
     return () => {
       window.removeEventListener('keydown', handleGlobalKeys);
       window.removeEventListener('lifeos-open-command-palette', handleOpenPalette);
+      window.removeEventListener('lifeos-open-quick-add', handleOpenQuickAdd);
     };
   }, [isAuthenticated]);
 
   useEffect(() => {
-    const handleAuthChange = () => {
-      setIsAuthenticated(!!localStorage.getItem('token'));
-    };
-
-    // Listen for Level Up Event
+    const handleAuthChange = () => setIsAuthenticated(!!localStorage.getItem('token'));
     const handleLevelUp = (e) => {
       setNewLevel(e.detail.level);
       setShowLevelUp(true);
     };
-
     window.addEventListener('authChange', handleAuthChange);
     window.addEventListener('levelUp', handleLevelUp);
-
     return () => {
       window.removeEventListener('authChange', handleAuthChange);
       window.removeEventListener('levelUp', handleLevelUp);
@@ -184,52 +169,48 @@ const App = () => {
 
   return (
     <QueryClientProvider client={queryClient}>
-    <ThemeProvider>
-      <AuthProvider>
-        <ToastProvider>
-          <Router>
-            <NativeShellBridge />
-            <ShellContainer isAuthenticated={isAuthenticated}>
-              {isAuthenticated && (
-                <Navbar onQuickAdd={() => setGlobalQuickSpend(true)} />
-              )}
+      <ThemeProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <Router>
+              <NativeShellBridge />
+              <ShellContainer isAuthenticated={isAuthenticated}>
+                {isAuthenticated && (
+                  <Navbar onQuickAdd={() => openQuickAdd('expense')} />
+                )}
 
-              {/* GLOBAL LEVEL UP MODAL */}
-              {showLevelUp && (
-                <LevelUpModal level={newLevel} onClose={() => setShowLevelUp(false)} />
-              )}
+                {showLevelUp && (
+                  <LevelUpModal level={newLevel} onClose={() => setShowLevelUp(false)} />
+                )}
 
-              {/* GLOBAL COMMAND PALETTE (Ctrl+K / Cmd+K) */}
-              {isAuthenticated && (
-                <CommandPalette
-                  isOpen={paletteOpen}
-                  onClose={() => setPaletteOpen(false)}
-                  onQuickExpense={() => setGlobalQuickSpend(true)}
-                />
-              )}
+                {isAuthenticated && (
+                  <CommandPalette
+                    isOpen={paletteOpen}
+                    onClose={() => setPaletteOpen(false)}
+                    onQuickAdd={(tab) => openQuickAdd(tab)}
+                  />
+                )}
 
-              {globalQuickSpend && (
-                <QuickSpendModal
-                  onClose={() => setGlobalQuickSpend(false)}
-                  onSuccess={() => {
-                    setGlobalQuickSpend(false);
-                  }}
-                />
-              )}
+                {isAuthenticated && quickAddState.open && (
+                  <QuickAddModal
+                    isOpen={quickAddState.open}
+                    initialTab={quickAddState.tab}
+                    onClose={() => setQuickAddState((prev) => ({ ...prev, open: false }))}
+                  />
+                )}
 
-              <main className="flex-grow">
-                <Suspense fallback={<PageLoader />}>
-                  <AnimatedRoutes isAuthenticated={isAuthenticated} />
-                </Suspense>
-              </main>
+                <main className="flex-grow">
+                  <Suspense fallback={<PageLoader />}>
+                    <AnimatedRoutes isAuthenticated={isAuthenticated} />
+                  </Suspense>
+                </main>
 
-              {isAuthenticated && <Footer />}
-              <OfflineSyncPill />
-            </ShellContainer>
-          </Router>
-        </ToastProvider>
-      </AuthProvider>
-    </ThemeProvider>
+                {isAuthenticated && <Footer />}
+              </ShellContainer>
+            </Router>
+          </ToastProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 };

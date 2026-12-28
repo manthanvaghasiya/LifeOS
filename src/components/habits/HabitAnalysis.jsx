@@ -30,7 +30,7 @@ const HabitAnalysis = ({ topHabitsMonthly, auditData, daysInLeaderboardMonth }) 
                                   <span className="font-medium text-gray-500 dark:text-gray-400">{consistency}%</span>
                               </div>
                               <div className="w-full bg-gray-100 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
-                                  <div className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-700 group-hover:scale-x-105 origin-left" style={{ width: `${consistency}%` }}></div>
+                                  <div className="h-full bg-gradient-to-r from-blue-500 to-blue- rounded-full transition-all duration-700 group-hover:scale-x-105 origin-left" style={{ width: `${consistency}%` }}></div>
                               </div>
                           </div>
                       </div>

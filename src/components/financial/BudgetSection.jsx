@@ -147,7 +147,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
   if (loading) {
     return (
       <div className="bg-white dark:bg-slate-900/60 rounded-[2rem] border border-slate-200 dark:border-slate-800 p-16 flex flex-col items-center justify-center gap-3 text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+        <Loader2 className="w-8 h-8 animate-spin text-blue-" />
         <p className="text-sm font-medium">Loading budgets...</p>
       </div>
     );
@@ -158,48 +158,53 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
 
       {/* OVERALL BUDGET HEALTH */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-        <div className="lg:col-span-2 bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-[2rem] p-6 shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-36 h-36 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10" />
-          <div className="relative z-10 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-widest text-indigo-100 flex items-center gap-1.5">
-                <Target className="w-4 h-4" /> Monthly Budget Health ({monthLabel})
+        <div className="lg:col-span-2 bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-card space-y-3.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-secondary flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-accent" /> Monthly Budget Health ({monthLabel})
+            </span>
+            <span className={`num text-[11.5px] font-semibold px-2.5 py-0.5 rounded-md ${
+              overview.pct >= 100
+                ? 'bg-negative-soft text-negative'
+                : overview.pct >= 80
+                ? 'bg-warning-soft text-warning'
+                : 'bg-positive-soft text-positive'
+            }`}>
+              {overview.pct}% Used
+            </span>
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <span className="num text-[30px] sm:text-[34px] font-semibold tracking-[-0.03em] text-ink leading-none">
+              {formatCurrency(overview.totalSpent)}
+            </span>
+            <span className="num text-[13px] font-medium text-ink-secondary">
+              of {formatCurrency(overview.totalLimit)} budgeted
+            </span>
+          </div>
+          <div className="w-full h-2 bg-subtle rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                overview.pct >= 100 ? 'bg-negative' : overview.pct >= 80 ? 'bg-warning' : 'bg-positive'
+              }`}
+              style={{ width: `${Math.min(overview.pct, 100)}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-medium pt-0.5">
+            {overview.exceededCount > 0 && (
+              <span className="num inline-flex items-center gap-1 bg-negative-soft text-negative px-2.5 py-1 rounded-md">
+                <ShieldAlert className="w-3.5 h-3.5" /> {overview.exceededCount} Exceeded (100%+)
               </span>
-              <span className="text-xs font-black bg-white/20 px-2.5 py-1 rounded-full">
-                {overview.pct}% Used
+            )}
+            {overview.warningCount > 0 && (
+              <span className="num inline-flex items-center gap-1 bg-warning-soft text-warning px-2.5 py-1 rounded-md">
+                <AlertTriangle className="w-3.5 h-3.5" /> {overview.warningCount} Near Limit (80%+)
               </span>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-3xl sm:text-4xl font-black">{formatCurrency(overview.totalSpent)}</span>
-              <span className="text-sm font-semibold text-indigo-200">
-                of {formatCurrency(overview.totalLimit)} budgeted
+            )}
+            {overview.exceededCount === 0 && overview.warningCount === 0 && budgetRows.length > 0 && (
+              <span className="inline-flex items-center gap-1 bg-positive-soft text-positive px-2.5 py-1 rounded-md">
+                <CheckCircle2 className="w-3.5 h-3.5" /> All budgets on track
               </span>
-            </div>
-            <div className="w-full h-3 bg-white/20 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  overview.pct >= 100 ? 'bg-rose-400' : overview.pct >= 80 ? 'bg-amber-300' : 'bg-emerald-300'
-                }`}
-                style={{ width: `${Math.min(overview.pct, 100)}%` }}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs font-bold pt-1">
-              {overview.exceededCount > 0 && (
-                <span className="inline-flex items-center gap-1 bg-rose-500/30 border border-rose-300/40 px-2.5 py-1 rounded-lg">
-                  <ShieldAlert className="w-3.5 h-3.5" /> {overview.exceededCount} Exceeded (100%+)
-                </span>
-              )}
-              {overview.warningCount > 0 && (
-                <span className="inline-flex items-center gap-1 bg-amber-400/30 border border-amber-200/40 px-2.5 py-1 rounded-lg">
-                  <AlertTriangle className="w-3.5 h-3.5" /> {overview.warningCount} Near Limit (80%+)
-                </span>
-              )}
-              {overview.exceededCount === 0 && overview.warningCount === 0 && budgetRows.length > 0 && (
-                <span className="inline-flex items-center gap-1 bg-emerald-400/25 border border-emerald-200/40 px-2.5 py-1 rounded-lg">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> All budgets on track!
-                </span>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
@@ -300,7 +305,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
                     <button
                       type="button"
                       onClick={() => startEdit(row)}
-                      className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg transition"
+                      className="p-1.5 text-slate-400 hover:text-blue- rounded-lg transition"
                       aria-label="Edit budget"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -358,7 +363,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
         </div>
       ) : (
         <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-12 text-center space-y-2">
-          <Target className="w-10 h-10 text-indigo-400 mx-auto" />
+          <Target className="w-10 h-10 text-blue- mx-auto" />
           <h4 className="font-black text-base text-slate-900 dark:text-white">No Category Budgets Yet</h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
             Set monthly limits for Food, Shopping, Travel, or Business Bills to get automatic 80% warning and 100% exceeded alerts.

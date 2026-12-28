@@ -116,7 +116,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
               placeholder="e.g. Parag Parikh Flexi Cap, GOLDBEES"
               value={form.assetName}
               onChange={(e) => setForm({ ...form, assetName: e.target.value })}
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-"
             />
           </div>
           <div>
@@ -128,7 +128,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
               placeholder="e.g. GOLDBEES"
               value={form.tickerOrIsin}
               onChange={(e) => setForm({ ...form, tickerOrIsin: e.target.value })}
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold uppercase text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold uppercase text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-"
             />
           </div>
         </div>
@@ -191,7 +191,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
             onClick={() => setForm({ ...form, pricingMode: 'unit' })}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               form.pricingMode === 'unit'
-                ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                ? 'bg-white dark:bg-slate-900 text-blue- dark:text-blue- shadow-sm'
                 : 'text-slate-500'
             }`}
           >
@@ -202,7 +202,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
             onClick={() => setForm({ ...form, pricingMode: 'direct' })}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               form.pricingMode === 'direct'
-                ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                ? 'bg-white dark:bg-slate-900 text-blue- dark:text-blue- shadow-sm'
                 : 'text-slate-500'
             }`}
           >
@@ -319,8 +319,8 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
         </div>
 
         {/* Live Calculation Preview */}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/40 text-xs font-bold">
-          <span className="text-indigo-700 dark:text-indigo-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-blue-/70 dark:bg-blue-/20 border border-blue- dark:border-blue-/40 text-xs font-bold">
+          <span className="text-blue- dark:text-blue-">
             Est. Current Value: {formatCurrency(computedCurrent)}
           </span>
           {computedInvested > 0 && (
@@ -333,7 +333,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20 transition active:scale-[0.99] disabled:opacity-60"
+          className="w-full py-3.5 rounded-xl bg-blue- hover:bg-blue- text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-/20 transition active:scale-[0.99] disabled:opacity-60"
         >
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
           <span>{initialAsset ? 'Save Changes' : 'Add Holding'}</span>

@@ -1,12 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Plus, Trash2, Briefcase, Zap, Loader2 } from 'lucide-react';
+import { Check, Plus, Trash2, CheckSquare, Calendar, Sparkles } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
-import TaskForm from '../goals/TaskForm';
-import TaskItem from '../goals/TaskItem';
-import { PRIORITY_STYLES, PRIORITY_RANK } from '../routines/routineConstants';
+import { Card, Badge, Button, EmptyState } from '../ui/ds';
+import { PRIORITY_RANK } from '../routines/routineConstants';
 
+const PRIORITY_DOT = {
+  High: 'bg-negative',
+  Medium: 'bg-warning',
+  Low: 'bg-ink-muted/60',
+};
+
+/**
+ * UnifiedTasksTab — Linear-style clean rows:
+ * Inline quick-add bar at the top, hairline rows with checkbox, title, goal/business tag, due date & priority dot.
+ */
 const UnifiedTasksTab = ({
   tasks = [],
   setTasks,
@@ -16,197 +25,247 @@ const UnifiedTasksTab = ({
   onRefreshUser,
 }) => {
   const toast = useToast();
-  const [filter, setFilter] = useState('all'); // 'all' | 'business' | 'goal' | 'urgent' | 'completed'
-  const [bizTitle, setBizTitle] = useState('');
-  const [bizPriority, setBizPriority] = useState('Medium');
-  const [addingBiz, setAddingBiz] = useState(false);
+  const [filter, setFilter] = useState('all'); // 'all' | 'goal' | 'business' | 'urgent' | 'completed'
 
-  const handleTaskAdd = async (taskData) => {
+  // Inline quick-add bar state
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftKind, setDraftKind] = useState('goal'); // 'goal' | 'business'
+  const [draftPriority, setDraftPriority] = useState('Medium');
+  const [draftDue, setDraftDue] = useState('');
+  const [draftGoalId, setDraftGoalId] = useState('');
+  const [adding, setAdding] = useState(false);
+
+  const handleQuickAdd = async (e) => {
+    e.preventDefault();
+    if (!draftTitle.trim() || adding) return;
+    setAdding(true);
     try {
-      const res = await API.post('/tasks', {
-        title: taskData.title,
-        priority: taskData.priority,
-        isUrgent: taskData.isUrgent,
-        dueDate: taskData.dueDate,
-        linkedGoal: taskData.linkedGoalId || null,
-      });
-      setTasks((prev) => [...prev, res.data]);
-      toast.success(taskData.isUrgent ? 'Urgent task added!' : 'Task added.');
+      if (draftKind === 'business') {
+        const res = await API.post('/routines', {
+          title: draftTitle.trim(),
+          kind: 'general',
+          category: 'General',
+          priority: draftPriority,
+          dueDate: draftDue || null,
+        });
+        setRoutineItems((prev) => [res.data, ...prev]);
+        toast.success('Business task added.');
+      } else {
+        const res = await API.post('/tasks', {
+          title: draftTitle.trim(),
+          priority: draftPriority,
+          isUrgent: draftPriority === 'High',
+          dueDate: draftDue || null,
+          linkedGoal: draftGoalId || null,
+        });
+        setTasks((prev) => [res.data, ...prev]);
+        toast.success('Task added.');
+      }
+      setDraftTitle('');
+      setDraftDue('');
+      setDraftGoalId('');
     } catch {
-      toast.error('Error adding task.');
+      toast.error('Failed to add task.');
+    } finally {
+      setAdding(false);
     }
   };
 
-  const handleToggleGoalTask = async (id) => {
-    const target = tasks.find((t) => t._id === id);
-    if (!target) return;
-    const completing = !target.isCompleted;
-    setTasks((prev) =>
-      prev.map((t) => (t._id === id ? { ...t, isCompleted: completing, updatedAt: new Date().toISOString() } : t))
-    );
-    if (completing) Haptics.success();
+  const handleToggle = async (row) => {
+    const nextDone = !row.done;
+    if (nextDone) Haptics.success();
     else Haptics.light();
 
-    try {
-      await API.put(`/tasks/${id}/toggle`);
-      if (completing) {
-        toast.success(`Task Complete! +${target.isUrgent ? 20 : 10} XP`);
-        onRefreshUser?.();
+    if (row.kind === 'goal') {
+      setTasks((prev) =>
+        prev.map((t) => (t._id === row._id ? { ...t, isCompleted: nextDone, updatedAt: new Date().toISOString() } : t))
+      );
+      try {
+        await API.put(`/tasks/${row._id}/toggle`);
+        if (nextDone) {
+          toast.success(`Done! +${row.isUrgent ? 20 : 10} XP`);
+          onRefreshUser?.();
+        }
+      } catch {
+        setTasks((prev) => prev.map((t) => (t._id === row._id ? { ...t, isCompleted: !nextDone } : t)));
+        toast.error('Sync failed.');
       }
-    } catch {
-      toast.error('Sync failed.');
-      setTasks((prev) => prev.map((t) => (t._id === id ? { ...t, isCompleted: !completing } : t)));
+    } else {
+      setRoutineItems((prev) =>
+        prev.map((i) => (i._id === row._id ? { ...i, isCompleted: nextDone } : i))
+      );
+      try {
+        const res = await API.put(`/routines/${row._id}/toggle`, {});
+        setRoutineItems((prev) => prev.map((i) => (i._id === row._id ? res.data : i)));
+      } catch {
+        setRoutineItems((prev) =>
+          prev.map((i) => (i._id === row._id ? { ...i, isCompleted: !nextDone } : i))
+        );
+        toast.error('Failed to update task.');
+      }
     }
   };
 
-  const handleDeleteGoalTask = async (id) => {
+  const handleDelete = async (row) => {
     if (!window.confirm('Delete this task?')) return;
     try {
-      await API.delete(`/tasks/${id}`);
-      setTasks((prev) => prev.filter((t) => t._id !== id));
+      if (row.kind === 'goal') {
+        await API.delete(`/tasks/${row._id}`);
+        setTasks((prev) => prev.filter((t) => t._id !== row._id));
+      } else {
+        await API.delete(`/routines/${row._id}`);
+        setRoutineItems((prev) => prev.filter((i) => i._id !== row._id));
+      }
       toast.success('Task deleted.');
     } catch {
       toast.error('Delete failed.');
     }
   };
 
-  const handleAddBusinessTask = async (e) => {
-    e.preventDefault();
-    if (!bizTitle.trim() || addingBiz) return;
-    setAddingBiz(true);
-    try {
-      const res = await API.post('/routines', {
-        title: bizTitle.trim(),
-        kind: 'general',
-        category: 'General',
-        priority: bizPriority,
-      });
-      setRoutineItems((prev) => [res.data, ...prev]);
-      setBizTitle('');
-      toast.success('Business task added.');
-    } catch {
-      toast.error('Failed to add business task.');
-    } finally {
-      setAddingBiz(false);
-    }
-  };
+  const normalizedRows = useMemo(() => {
+    const goalRows = tasks.map((t) => ({
+      _id: t._id,
+      kind: 'goal',
+      title: t.title,
+      done: Boolean(t.isCompleted),
+      priority: t.isUrgent ? 'High' : (t.priority || 'Medium'),
+      isUrgent: Boolean(t.isUrgent),
+      dueDate: t.dueDate || null,
+      tagLabel: t.linkedGoal?.title || null,
+    }));
 
-  const handleToggleBizTask = async (item) => {
-    const completing = !item.isCompleted;
-    setRoutineItems((prev) => prev.map((i) => (i._id === item._id ? { ...i, isCompleted: completing } : i)));
-    if (completing) Haptics.success();
-    try {
-      const res = await API.put(`/routines/${item._id}/toggle`, {});
-      setRoutineItems((prev) => prev.map((i) => (i._id === item._id ? res.data : i)));
-    } catch {
-      toast.error('Failed to update task.');
-    }
-  };
+    const bizRows = businessTasks.map((b) => ({
+      _id: b._id,
+      kind: 'business',
+      title: b.title,
+      done: Boolean(b.isCompleted),
+      priority: b.priority || 'Medium',
+      isUrgent: b.priority === 'High',
+      dueDate: b.dueDate || null,
+      tagLabel: 'Business',
+    }));
 
-  const handleDeleteBizTask = async (id) => {
-    if (!window.confirm('Delete this business task?')) return;
-    try {
-      await API.delete(`/routines/${id}`);
-      setRoutineItems((prev) => prev.filter((i) => i._id !== id));
-      toast.success('Deleted.');
-    } catch {
-      toast.error('Failed to delete.');
-    }
-  };
-
-  const sortedGoalTasks = useMemo(() => {
-    return [...tasks]
-      .filter((t) => {
-        if (filter === 'completed') return t.isCompleted;
-        if (filter === 'business') return false;
-        if (filter === 'urgent') return !t.isCompleted && (t.isUrgent || t.priority === 'High');
-        return !t.isCompleted;
+    const all = [...goalRows, ...bizRows];
+    return all
+      .filter((r) => {
+        if (filter === 'completed') return r.done;
+        if (filter === 'goal') return !r.done && r.kind === 'goal';
+        if (filter === 'business') return !r.done && r.kind === 'business';
+        if (filter === 'urgent') return !r.done && (r.isUrgent || r.priority === 'High');
+        return !r.done;
       })
       .sort((a, b) => {
         if (a.isUrgent !== b.isUrgent) return a.isUrgent ? -1 : 1;
         return (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2);
       });
-  }, [tasks, filter]);
-
-  const filteredBizTasks = useMemo(() => {
-    return [...businessTasks]
-      .filter((t) => {
-        if (filter === 'completed') return t.isCompleted;
-        if (filter === 'goal') return false;
-        if (filter === 'urgent') return !t.isCompleted && t.priority === 'High';
-        return !t.isCompleted;
-      })
-      .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2));
-  }, [businessTasks, filter]);
+  }, [tasks, businessTasks, filter]);
 
   const counts = {
     all: tasks.filter((t) => !t.isCompleted).length + businessTasks.filter((t) => !t.isCompleted).length,
-    business: businessTasks.filter((t) => !t.isCompleted).length,
     goal: tasks.filter((t) => !t.isCompleted).length,
-    urgent: tasks.filter((t) => !t.isCompleted && (t.isUrgent || t.priority === 'High')).length +
+    business: businessTasks.filter((t) => !t.isCompleted).length,
+    urgent:
+      tasks.filter((t) => !t.isCompleted && (t.isUrgent || t.priority === 'High')).length +
       businessTasks.filter((t) => !t.isCompleted && t.priority === 'High').length,
     completed: tasks.filter((t) => t.isCompleted).length + businessTasks.filter((t) => t.isCompleted).length,
   };
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   return (
     <div className="space-y-4">
-      {/* Unified Action Task Form with Multilingual AI Quick-Capture Bar */}
-      <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-        <TaskForm
-          onAddTask={handleTaskAdd}
-          onTaskCreated={(newT) => setTasks((prev) => [...prev, newT])}
-          shortTermGoals={shortTermGoals}
-        />
+      {/* Inline Quick-Add Bar at the Top */}
+      <Card padding="sm">
+        <form onSubmit={handleQuickAdd} className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="flex items-center gap-2 flex-1 min-w-0 px-2.5 h-10 rounded-[10px] bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
+            <Plus className="w-4 h-4 text-ink-muted shrink-0" />
+            <input
+              type="text"
+              placeholder="Add a task and press Enter..."
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              className="flex-1 min-w-0 bg-transparent text-[13.5px] text-ink placeholder:text-ink-muted outline-none"
+            />
+          </div>
 
-        {/* Quick Business One-Off Task Row */}
-        <form onSubmit={handleAddBusinessTask} className="px-5 py-3 bg-amber-50/40 dark:bg-amber-950/10 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 shrink-0">
-            <Briefcase size={12} /> Business Task
-          </span>
-          <input
-            type="text"
-            placeholder="Quick one-off business task..."
-            value={bizTitle}
-            onChange={(e) => setBizTitle(e.target.value)}
-            className="flex-1 min-w-[160px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-900 dark:text-white outline-none"
-          />
-          <select
-            value={bizPriority}
-            onChange={(e) => setBizPriority(e.target.value)}
-            className="px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 outline-none"
-          >
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-          </select>
-          <button
-            type="submit"
-            disabled={addingBiz || !bizTitle.trim()}
-            className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1"
-          >
-            {addingBiz ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
-            <span>Add</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <select
+              value={draftKind}
+              onChange={(e) => setDraftKind(e.target.value)}
+              aria-label="Task list"
+              className="h-9 px-2.5 rounded-[9px] bg-surface border border-line text-[12px] font-medium text-ink outline-none"
+            >
+              <option value="goal">Personal / Goal</option>
+              <option value="business">Business</option>
+            </select>
+
+            <select
+              value={draftPriority}
+              onChange={(e) => setDraftPriority(e.target.value)}
+              aria-label="Priority"
+              className="h-9 px-2.5 rounded-[9px] bg-surface border border-line text-[12px] font-medium text-ink outline-none"
+            >
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+
+            {draftKind === 'goal' && shortTermGoals.length > 0 && (
+              <select
+                value={draftGoalId}
+                onChange={(e) => setDraftGoalId(e.target.value)}
+                aria-label="Link goal"
+                className="h-9 px-2.5 rounded-[9px] bg-surface border border-line text-[12px] font-medium text-ink outline-none max-w-[140px]"
+              >
+                <option value="">No goal</option>
+                {shortTermGoals.map((g) => (
+                  <option key={g._id} value={g._id}>{g.title}</option>
+                ))}
+              </select>
+            )}
+
+            <input
+              type="date"
+              value={draftDue}
+              onChange={(e) => setDraftDue(e.target.value)}
+              aria-label="Due date"
+              className="num h-9 px-2 rounded-[9px] bg-surface border border-line text-[12px] text-ink-secondary outline-none"
+            />
+
+            <Button type="submit" size="sm" loading={adding} disabled={!draftTitle.trim()}>
+              Add
+            </Button>
+
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('lifeos-open-quick-add', { detail: { tab: 'ai' } }))}
+              className="h-9 w-9 md:h-8 md:w-8 rounded-[9px] bg-accent-soft text-accent inline-flex items-center justify-center hover:opacity-90 transition-opacity"
+              title="AI Quick-Capture"
+              aria-label="Open AI Quick-Capture"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </form>
-      </div>
+      </Card>
 
-      {/* Filter Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      {/* Filter Pills */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         {[
           { id: 'all', label: `All (${counts.all})` },
-          { id: 'goal', label: `Personal & Goals (${counts.goal})` },
+          { id: 'goal', label: `Personal (${counts.goal})` },
           { id: 'business', label: `Business (${counts.business})` },
-          { id: 'urgent', label: `Urgent / High (${counts.urgent})` },
+          { id: 'urgent', label: `Urgent (${counts.urgent})` },
           { id: 'completed', label: `Completed (${counts.completed})` },
         ].map((chip) => (
           <button
             key={chip.id}
             type="button"
             onClick={() => setFilter(chip.id)}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${
+            className={`num h-8 px-3 rounded-full text-[12px] font-medium whitespace-nowrap border transition-colors ${
               filter === chip.id
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                ? 'bg-ink text-surface border-ink'
+                : 'bg-surface text-ink-secondary border-line hover:text-ink'
             }`}
           >
             {chip.label}
@@ -214,77 +273,85 @@ const UnifiedTasksTab = ({
         ))}
       </div>
 
-      {/* Lists */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filter !== 'business' && (
-          <div className={`bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm ${filter === 'goal' ? 'lg:col-span-2' : ''}`}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Zap size={15} className="text-blue-500" /> Action &amp; Goal Tasks
-              </h3>
-              <span className="text-[11px] font-bold text-slate-400">{sortedGoalTasks.length}</span>
-            </div>
-            <div className="space-y-1">
-              {sortedGoalTasks.length > 0 ? sortedGoalTasks.map((task) => (
-                <TaskItem
-                  key={task._id}
-                  task={task}
-                  toggleTask={handleToggleGoalTask}
-                  deleteTask={handleDeleteGoalTask}
-                />
-              )) : (
-                <p className="py-8 text-center text-xs font-semibold text-slate-400">No tasks in this view.</p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {filter !== 'goal' && (
-          <div className={`bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm ${filter === 'business' ? 'lg:col-span-2' : ''}`}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Briefcase size={15} className="text-amber-500" /> General Business Tasks
-              </h3>
-              <span className="text-[11px] font-bold text-slate-400">{filteredBizTasks.length}</span>
-            </div>
-            <div className="space-y-2">
-              {filteredBizTasks.length > 0 ? filteredBizTasks.map((item) => (
+      {/* Linear-Style Clean Task Rows */}
+      <Card padding="none" className="overflow-hidden">
+        {normalizedRows.length > 0 ? (
+          <div className="divide-y divide-line">
+            {normalizedRows.map((row) => {
+              const dueStr = row.dueDate ? new Date(row.dueDate).toISOString().slice(0, 10) : null;
+              const isOverdue = dueStr && dueStr < todayStr && !row.done;
+              return (
                 <div
-                  key={item._id}
-                  className={`flex items-center gap-3 p-3 rounded-xl border ${
-                    item.isCompleted ? 'border-emerald-200 dark:border-emerald-800/40 opacity-60' : 'border-slate-200 dark:border-slate-800'
-                  }`}
+                  key={`${row.kind}-${row._id}`}
+                  className="group px-4 sm:px-5 py-3 flex items-center gap-3 hover:bg-subtle/50 transition-colors"
                 >
                   <button
                     type="button"
-                    onClick={() => handleToggleBizTask(item)}
-                    className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${
-                      item.isCompleted ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600'
+                    onClick={() => handleToggle(row)}
+                    aria-label={`Toggle ${row.title}`}
+                    className={`w-5 h-5 rounded-[6px] border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
+                      row.done
+                        ? 'bg-positive border-positive text-white'
+                        : 'border-line bg-surface hover:border-accent'
                     }`}
                   >
-                    {item.isCompleted && <Check size={12} strokeWidth={3} />}
+                    {row.done && <Check className="w-3 h-3" strokeWidth={2.8} />}
                   </button>
-                  <span className={`flex-1 text-xs sm:text-sm font-bold truncate ${item.isCompleted ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}`}>
-                    {item.title}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${PRIORITY_STYLES[item.priority] || PRIORITY_STYLES.Medium}`}>
-                    {item.priority}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteBizTask(item._id)}
-                    className="p-1 text-slate-400 hover:text-rose-600 rounded"
+
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      row.done ? 'bg-ink-muted/30' : (PRIORITY_DOT[row.priority] || PRIORITY_DOT.Medium)
+                    }`}
+                    title={`${row.priority} priority`}
+                  />
+
+                  <span
+                    className={`flex-1 min-w-0 text-[13.5px] truncate transition-all ${
+                      row.done ? 'line-through text-ink-muted' : 'font-medium text-ink'
+                    }`}
                   >
-                    <Trash2 size={14} />
-                  </button>
+                    {row.title}
+                  </span>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {row.tagLabel && (
+                      <Badge tone={row.kind === 'business' ? 'warning' : 'accent'} className="hidden sm:inline-flex max-w-[140px] truncate">
+                        {row.tagLabel}
+                      </Badge>
+                    )}
+
+                    {row.dueDate && (
+                      <span
+                        className={`num inline-flex items-center gap-1 text-[11.5px] ${
+                          isOverdue ? 'text-negative font-medium' : 'text-ink-muted'
+                        }`}
+                      >
+                        <Calendar className="w-3 h-3 hidden sm:inline" />
+                        {new Date(row.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      </span>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(row)}
+                      aria-label={`Delete ${row.title}`}
+                      className="w-7 h-7 rounded-lg text-ink-muted opacity-60 sm:opacity-0 sm:group-hover:opacity-100 hover:text-negative hover:bg-negative-soft inline-flex items-center justify-center transition-all"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              )) : (
-                <p className="py-8 text-center text-xs font-semibold text-slate-400">No business tasks in this view.</p>
-              )}
-            </div>
+              );
+            })}
           </div>
+        ) : (
+          <EmptyState
+            icon={CheckSquare}
+            title="No tasks in this view"
+            description="Type above to add a personal, goal, or business task."
+          />
         )}
-      </div>
+      </Card>
     </div>
   );
 };

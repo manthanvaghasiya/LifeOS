@@ -23,14 +23,14 @@ const WeeklyRoutineCard = ({ routines = [], todayStr, onToggleRoutine }) => {
   const visibleRoutines = routines.slice(0, 4);
 
   return (
-    <div className="col-span-4 bento-card p-6 flex flex-col gap-4">
+    <div className="col-span-12 lg:col-span-4 bento-card p-5 sm:p-6 flex flex-col gap-4 min-w-0">
       <div className="flex items-center justify-between">
         <h2 className="text-[16px] font-bold text-[#141522] dark:text-white">{monthHeading}</h2>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setWeekOffset((w) => w - 1)}
-            className="w-7 h-7 rounded-full bento-tint flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#6C6CE5]"
+            className="w-7 h-7 rounded-full bento-tint flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#2563EB]"
             aria-label="Previous week"
           >
             <ChevronLeft size={14} />
@@ -38,7 +38,7 @@ const WeeklyRoutineCard = ({ routines = [], todayStr, onToggleRoutine }) => {
           <button
             type="button"
             onClick={() => setWeekOffset((w) => w + 1)}
-            className="w-7 h-7 rounded-full bento-tint flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#6C6CE5]"
+            className="w-7 h-7 rounded-full bento-tint flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#2563EB]"
             aria-label="Next week"
           >
             <ChevronRight size={14} />
@@ -61,10 +61,10 @@ const WeeklyRoutineCard = ({ routines = [], todayStr, onToggleRoutine }) => {
               <span className="text-[10px] font-semibold text-slate-400">{day.label}</span>
               <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold tabular transition-all ${
                 active
-                  ? 'bg-[#6C6CE5] text-white shadow-[0_6px_14px_rgba(108,108,229,0.35)]'
+                  ? 'bg-[#2563EB] text-white shadow-[0_6px_14px_rgba(37,99,235,0.35)]'
                   : isToday
-                  ? 'bg-[#F1F2FA] dark:bg-[#202436] text-[#6C6CE5]'
-                  : 'text-[#141522] dark:text-slate-300 group-hover:bg-[#F1F2FA] dark:group-hover:bg-[#202436]'
+                  ? 'bg-[#EEF3FB] dark:bg-[#1D2638] text-[#2563EB]'
+                  : 'text-[#141522] dark:text-slate-300 group-hover:bg-[#EEF3FB] dark:group-hover:bg-[#1D2638]'
               }`}>
                 {day.num}
               </span>
@@ -74,13 +74,13 @@ const WeeklyRoutineCard = ({ routines = [], todayStr, onToggleRoutine }) => {
       </div>
 
       {/* Dotted Timeline Rows */}
-      <div className="relative space-y-2.5 pl-4 pt-1 border-l-2 border-dotted border-[#6C6CE5]/30 ml-1.5">
+      <div className="relative space-y-2.5 pl-4 pt-1 border-l-2 border-dotted border-[#2563EB]/30 ml-1.5">
         {visibleRoutines.length > 0 ? visibleRoutines.map((item) => {
           const done = item.completedDates?.includes(selectedKey);
           return (
             <div key={item._id} className="relative flex items-center justify-between gap-2">
               <span className={`absolute -left-[22px] w-2.5 h-2.5 rounded-full border-2 ${
-                done ? 'bg-[#2DD4BF] border-[#2DD4BF]' : 'bg-white dark:bg-[#171A26] border-[#6C6CE5]'
+                done ? 'bg-[#2DD4BF] border-[#2DD4BF]' : 'bg-white dark:bg-[#161C29] border-[#2563EB]'
               }`} />
               <div className="min-w-0">
                 <div className={`text-[12.5px] font-semibold truncate ${done ? 'line-through text-slate-400' : 'text-[#141522] dark:text-slate-100'}`}>
@@ -92,7 +92,7 @@ const WeeklyRoutineCard = ({ routines = [], todayStr, onToggleRoutine }) => {
                 type="button"
                 onClick={() => onToggleRoutine(item, selectedKey)}
                 className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                  done ? 'bg-[#2DD4BF]/20 text-[#0D9488] dark:text-[#2DD4BF]' : 'bento-tint text-slate-400 hover:text-[#6C6CE5]'
+                  done ? 'bg-[#2DD4BF]/20 text-[#0D9488] dark:text-[#2DD4BF]' : 'bento-tint text-slate-400 hover:text-[#2563EB]'
                 }`}
                 aria-label={`Toggle ${item.title}`}
               >

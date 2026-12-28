@@ -3,38 +3,55 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   LIFEOS DESIGN SYSTEM TOKENS (Light & Dark Themes)
-   Minimalist · Modern SaaS · Data-Driven
+   LIFEOS — SOFT BLUE BENTO DESIGN SYSTEM (SINGLE UNIFIED THEME)
+   Laptop Web & Capacitor Android · Light (Default) & Dark Modes
    ========================================================================== */
 
 :root {
-  /* Soft Indigo Bento Design Tokens (Light) */
-  --bento-canvas: #F5F6FA;
-  --bento-card: #FFFFFF;
-  --bento-tint: #F1F2FA;
-  --bento-indigo: #6C6CE5;
-  --bento-indigo-hover: #5A5AD6;
+  /* Core Surfaces & Borders (Light) */
+  --bg-canvas: #F4F7FB;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EEF3FB;
+  --border-subtle: #E4EAF3;
+
+  /* Typography Hierarchy */
+  --text-primary: #141522;
+  --text-secondary: #5B6175;
+  --text-muted: #8E94A8;
+
+  /* Brand Accent (Crisp Modern Blue) */
+  --accent: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-soft: #EFF6FF;
+
+  /* Semantic Finance & Status Tokens */
+  --positive: #059669;
+  --positive-soft: rgba(45, 212, 191, 0.16);
+  --negative: #E11D48;
+  --negative-soft: rgba(251, 113, 133, 0.15);
+  --warning: #D97706;
+  --warning-soft: rgba(217, 119, 6, 0.12);
+
+  /* Bento Aliases */
+  --bento-canvas: var(--bg-canvas);
+  --bento-card: var(--bg-surface);
+  --bento-tint: var(--bg-subtle);
+  --bento-indigo: var(--accent);
+  --bento-indigo-hover: var(--accent-hover);
   --bento-dark: #141522;
   --bento-mint: #2DD4BF;
   --bento-rose: #FB7185;
 
-  --bg-primary: #F5F6FA;
-  --bg-secondary: #F1F2FA;
-  --bg-surface: #FFFFFF;
-  --text-primary: #141522;
-  --text-secondary: #6E7385;
-  --border-color: #E8E9F2;
-  --accent: #6C6CE5;
-  --accent-hover: #5A5AD6;
-  --accent-soft: rgba(108, 108, 229, 0.10);
-  --success: #16A36A;
-  --success-soft: rgba(45, 212, 191, 0.14);
-  --warning: #E6A23C;
-  --warning-soft: rgba(230, 162, 60, 0.12);
-  --danger: #FB7185;
-  --danger-soft: rgba(251, 113, 133, 0.12);
+  /* Backward-compatible semantic aliases */
+  --bg-primary: var(--bg-canvas);
+  --bg-secondary: var(--bg-subtle);
+  --border-color: var(--border-subtle);
+  --success: var(--positive);
+  --success-soft: var(--positive-soft);
+  --danger: var(--negative);
+  --danger-soft: var(--negative-soft);
 
-  /* Safe-area insets for Capacitor / notched mobile devices */
+  /* Capacitor / Notched Mobile Safe Areas */
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
@@ -42,96 +59,63 @@
 }
 
 .dark {
-  /* Soft Indigo Bento Design Tokens (Dark) */
-  --bento-canvas: #0F111A;
-  --bento-card: #171A26;
-  --bento-tint: #202436;
-  --bento-indigo: #6C6CE5;
-  --bento-indigo-hover: #5A5AD6;
+  /* Core Surfaces & Borders (Dark) */
+  --bg-canvas: #0E121B;
+  --bg-surface: #161C29;
+  --bg-subtle: #1D2638;
+  --border-subtle: #263147;
+
+  /* Typography Hierarchy */
+  --text-primary: #F3F5FA;
+  --text-secondary: #9CA3B8;
+  --text-muted: #6B728A;
+
+  /* Brand Accent (Crisp Modern Blue) */
+  --accent: #2563EB;
+  --accent-hover: #3B82F6;
+  --accent-soft: rgba(37, 99, 235, 0.18);
+
+  /* Semantic Finance & Status Tokens (AA-readable on #171A26) */
+  --positive: #2DD4BF;
+  --positive-soft: rgba(45, 212, 191, 0.14);
+  --negative: #FB7185;
+  --negative-soft: rgba(251, 113, 133, 0.15);
+  --warning: #F59E0B;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+
+  /* Bento Aliases */
+  --bento-canvas: var(--bg-canvas);
+  --bento-card: var(--bg-surface);
+  --bento-tint: var(--bg-subtle);
+  --bento-indigo: var(--accent);
+  --bento-indigo-hover: var(--accent-hover);
   --bento-dark: #141522;
   --bento-mint: #2DD4BF;
   --bento-rose: #FB7185;
 
-  --bg-primary: #0F111A;
-  --bg-secondary: #202436;
-  --bg-surface: #171A26;
-  --text-primary: #F3F5F9;
-  --text-secondary: #9CA3B8;
-  --border-color: #252A3E;
-  --accent: #6C6CE5;
-  --accent-hover: #5A5AD6;
-  --accent-soft: rgba(108, 108, 229, 0.18);
-  --success: #2DD4BF;
-  --success-soft: rgba(45, 212, 191, 0.14);
-  --warning: #F0B44C;
-  --warning-soft: rgba(240, 180, 76, 0.14);
-  --danger: #FB7185;
-  --danger-soft: rgba(251, 113, 133, 0.16);
+  /* Backward-compatible semantic aliases */
+  --bg-primary: var(--bg-canvas);
+  --bg-secondary: var(--bg-subtle);
+  --border-color: var(--border-subtle);
+  --success: var(--positive);
+  --success-soft: var(--positive-soft);
+  --danger: var(--negative);
+  --danger-soft: var(--negative-soft);
 }
-
-/* Classic UI Style Tokens (Vibrant, floating glass aesthetic) */
-:root[data-ui-style="classic"] {
-  --bg-primary: #F8FAFC;
-  --bg-secondary: #F1F5F9;
-  --bg-surface: #FFFFFF;
-  --text-primary: #0F172A;
-  --text-secondary: #64748B;
-  --border-color: #E2E8F0;
-  --accent: #2563EB;
-  --accent-hover: #1D4ED8;
-  --accent-soft: rgba(37, 99, 235, 0.10);
-}
-
-.dark[data-ui-style="classic"] {
-  --bg-primary: #020617;
-  --bg-secondary: #0F172A;
-  --bg-surface: #0F172A;
-  --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --border-color: #1E293B;
-  --accent: #60A5FA;
-  --accent-hover: #3B82F6;
-  --accent-soft: rgba(96, 165, 250, 0.14);
-}
-
-:root[data-ui-style="classic"] .ds-card,
-:root[data-ui-style="classic"] .glass-panel {
-  border-radius: 1.5rem;
-  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08);
-}
-
-.dark[data-ui-style="classic"] .ds-card,
-.dark[data-ui-style="classic"] .glass-panel {
-  background-color: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(14px);
-}
-
-@keyframes blob {
-  0% { transform: translate(0px, 0px) scale(1); }
-  33% { transform: translate(30px, -50px) scale(1.1); }
-  66% { transform: translate(-20px, 20px) scale(0.9); }
-  100% { transform: translate(0px, 0px) scale(1); }
-}
-.animate-blob {
-  animation: blob 7s infinite;
-}
-.animation-delay-2000 { animation-delay: 2s; }
-.animation-delay-4000 { animation-delay: 4s; }
 
 @layer base {
   html {
-    background-color: var(--bg-primary);
+    background-color: var(--bg-canvas);
     color: var(--text-primary);
     transition: background-color 180ms ease, color 180ms ease;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent !important;
     touch-action: manipulation;
-    overscroll-behavior-y: none;
-    overscroll-behavior-x: none;
+    overscroll-behavior: none;
   }
 
   body {
-    background-color: var(--bg-primary);
+    background-color: var(--bg-canvas);
     color: var(--text-primary);
     @apply font-sans antialiased text-[14px] leading-relaxed;
     -webkit-font-smoothing: antialiased;
@@ -140,12 +124,11 @@
   }
 
   * {
-    border-color: var(--border-color);
+    border-color: var(--border-subtle);
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent !important;
   }
 
-  /* WCAG 2.2 AA Focus Indicators */
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -162,23 +145,13 @@
     -webkit-user-select: text;
   }
 
-  /* Refined SaaS Typography Hierarchy */
   h1, h2, h3, h4, h5, h6 {
     color: var(--text-primary);
     @apply font-semibold tracking-tight;
   }
 }
 
-/* Shared Design-System Utility Classes */
 @layer components {
-  .ds-card {
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    box-shadow: 0 1px 2px 0 rgba(16, 20, 29, 0.04);
-  }
-
-  /* Soft Indigo Bento Standardized Card */
   .bento-card {
     background-color: var(--bento-card);
     @apply rounded-3xl border border-slate-200/50 dark:border-slate-800/60 shadow-[0_8px_30px_rgba(20,21,34,0.04)] transition-colors duration-150;
@@ -188,18 +161,25 @@
     background-color: var(--bento-tint);
   }
 
+  .ds-card,
+  .glass-panel {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(20, 21, 34, 0.04);
+  }
+
   .ds-card-hover {
     @apply ds-card transition-colors duration-150;
   }
   .ds-card-hover:hover {
-    border-color: color-mix(in srgb, var(--accent) 32%, var(--border-color));
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--border-subtle));
   }
 
   .ds-btn-primary {
     background-color: var(--accent);
     color: #FFFFFF;
-    border-radius: 9px;
-    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-[13px] font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 h-11 md:h-10 px-4 rounded-[10px] text-[13px] font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
   }
   .ds-btn-primary:hover {
     background-color: var(--accent-hover);
@@ -208,20 +188,21 @@
   .ds-btn-secondary {
     background-color: var(--bg-surface);
     color: var(--text-primary);
-    border: 1px solid var(--border-color);
-    border-radius: 9px;
-    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 text-[13px] font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50;
+    border: 1px solid var(--border-subtle);
+    @apply inline-flex items-center justify-center gap-2 h-11 md:h-10 px-4 rounded-[10px] text-[13px] font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50;
   }
   .ds-btn-secondary:hover {
-    background-color: var(--bg-secondary);
+    background-color: var(--bg-subtle);
   }
 
   .ds-input {
     background-color: var(--bg-surface);
     color: var(--text-primary);
-    border: 1px solid var(--border-color);
-    border-radius: 9px;
-    @apply w-full px-3 py-2 text-[14px] transition-colors duration-150 outline-none;
+    border: 1px solid var(--border-subtle);
+    @apply w-full h-11 md:h-10 px-3 rounded-[10px] text-[14px] transition-all duration-150 outline-none;
+  }
+  .ds-input::placeholder {
+    color: var(--text-muted);
   }
   .ds-input:focus {
     border-color: var(--accent);
@@ -230,7 +211,7 @@
 
   .ds-page-title {
     color: var(--text-primary);
-    @apply text-[26px] sm:text-[30px] font-semibold tracking-[-0.02em] leading-tight;
+    @apply text-[24px] sm:text-[28px] lg:text-[30px] font-semibold tracking-[-0.025em] leading-tight;
   }
 
   .ds-section-title {
@@ -243,33 +224,38 @@
     font-variant-numeric: tabular-nums;
     @apply text-[24px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-none;
   }
-
-  .glass-panel {
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    box-shadow: 0 1px 2px 0 rgba(16, 20, 29, 0.04);
-  }
 }
 
 @layer utilities {
+  .num,
   .tabular {
     font-variant-numeric: tabular-nums;
   }
 
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
+  }
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
+  }
+
   ::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: var(--border-color);
+    background-color: var(--border-subtle);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--text-secondary);
+    background-color: var(--text-muted);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-subtle) transparent;
   }
 
   .no-scrollbar::-webkit-scrollbar {
@@ -280,37 +266,8 @@
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
-
-  .pt-safe {
-    padding-top: max(env(safe-area-inset-top, 0px), 0.75rem);
-  }
-  .pb-safe {
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.75rem);
-  }
 }
 
-/* Native touch press feedback */
-.flutter-tap {
-  @apply transition-transform duration-150 active:scale-[0.97] select-none cursor-pointer;
-}
-
-/* Minimal fade-in utilities */
-.animate-fade-in {
-  animation: lifeosFadeIn 180ms ease-out forwards;
-}
-.animate-fade-in-up {
-  animation: lifeosFadeInUp 220ms ease-out forwards;
-}
-@keyframes lifeosFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes lifeosFadeInUp {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -320,11 +277,10 @@
   }
 }
 
-/* Clean PDF / Print styling for Monthly Review Reports */
 @media print {
   html, body {
     background: #FFFFFF !important;
-    color: #172033 !important;
+    color: #141522 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

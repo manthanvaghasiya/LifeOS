@@ -62,9 +62,9 @@ const RemindersSettings = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Status Banner */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-4 sm:p-5 rounded-2xl bg-blue-/70 dark:bg-blue-/30 border border-blue-/70 dark:border-blue-/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-indigo-600 text-white shrink-0">
+          <div className="p-2.5 rounded-xl bg-blue- text-white shrink-0">
             <Smartphone className="w-5 h-5" />
           </div>
           <div>
@@ -96,7 +96,7 @@ const RemindersSettings = () => {
         <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Bell className="w-5 h-5 text-indigo-500" />
+              <Bell className="w-5 h-5 text-blue-" />
               Daily Reminders
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -124,7 +124,7 @@ const RemindersSettings = () => {
                 <MaterialSwitch
                   checked={item.enabled}
                   onChange={(val) => toggleReminder(item.id, val)}
-                  activeColor="bg-indigo-600"
+                  activeColor="bg-blue-"
                 />
               </div>
             </div>
@@ -136,7 +136,7 @@ const RemindersSettings = () => {
             type="button"
             onClick={handleSaveReminders}
             disabled={saving}
-            className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-2 transition active:scale-95 disabled:opacity-60"
+            className="px-6 py-2.5 bg-blue- hover:bg-blue- text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-2 transition active:scale-95 disabled:opacity-60"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>Save &amp; Schedule Reminders</span>

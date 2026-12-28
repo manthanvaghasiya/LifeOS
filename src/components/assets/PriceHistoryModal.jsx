@@ -36,7 +36,7 @@ const PriceHistoryModal = ({ asset, onClose }) => {
       {asset && (
         <div className="max-w-3xl mx-auto space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
+            <div className="flex items-center gap-2 text-blue- dark:text-blue-">
               <BarChart3 size={16} />
               <span className="text-xs font-bold uppercase tracking-wider">Historical Trend</span>
             </div>
@@ -47,7 +47,7 @@ const PriceHistoryModal = ({ asset, onClose }) => {
                   onClick={() => setChartMode('value')}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
                     activeKey === 'recordedPrice'
-                      ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                      ? 'bg-white dark:bg-slate-900 text-blue- dark:text-blue- shadow-sm'
                       : 'text-slate-500'
                   }`}
                 >
@@ -58,7 +58,7 @@ const PriceHistoryModal = ({ asset, onClose }) => {
                   onClick={() => setChartMode('unit')}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
                     activeKey === 'unitPrice'
-                      ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                      ? 'bg-white dark:bg-slate-900 text-blue- dark:text-blue- shadow-sm'
                       : 'text-slate-500'
                   }`}
                 >
@@ -99,10 +99,10 @@ const PriceHistoryModal = ({ asset, onClose }) => {
                   <Line
                     type="monotone"
                     dataKey={activeKey}
-                    stroke="#6366f1"
+                    stroke="#3B82F6"
                     strokeWidth={3}
-                    dot={{ r: 4, fill: '#fff', stroke: '#6366f1', strokeWidth: 2 }}
-                    activeDot={{ r: 6, fill: '#6366f1', strokeWidth: 0 }}
+                    dot={{ r: 4, fill: '#fff', stroke: '#3B82F6', strokeWidth: 2 }}
+                    activeDot={{ r: 6, fill: '#3B82F6', strokeWidth: 0 }}
                     connectNulls
                   />
                 </LineChart>

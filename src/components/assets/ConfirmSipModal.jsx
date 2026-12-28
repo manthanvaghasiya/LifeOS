@@ -80,22 +80,22 @@ const ConfirmSipModal = ({ sip, linkedAsset, onClose, onConfirm }) => {
             step="any"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-lg font-black text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-lg font-black text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-"
           />
         </div>
 
         {linkedAsset && (
-          <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-200/70 dark:border-indigo-800/50 space-y-3">
+          <div className="p-3.5 rounded-2xl bg-blue-/70 dark:bg-blue-/20 border border-blue-/70 dark:border-blue-/50 space-y-3">
             <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span className="flex items-center gap-2 text-xs font-bold text-indigo-900 dark:text-indigo-200">
-                <Link2 size={14} className="text-indigo-500" />
+              <span className="flex items-center gap-2 text-xs font-bold text-blue- dark:text-blue-">
+                <Link2 size={14} className="text-blue-" />
                 Sync into {linkedAsset.assetName}
               </span>
               <input
                 type="checkbox"
                 checked={syncHolding}
                 onChange={(e) => setSyncHolding(e.target.checked)}
-                className="w-4 h-4 accent-indigo-600 rounded"
+                className="w-4 h-4 accent-blue- rounded"
               />
             </label>
 
@@ -141,7 +141,7 @@ const ConfirmSipModal = ({ sip, linkedAsset, onClose, onConfirm }) => {
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20 disabled:opacity-60"
+          className="w-full py-3.5 bg-blue- hover:bg-blue- text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-/20 disabled:opacity-60"
         >
           {saving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
           <span>Confirm &amp; Log SIP</span>

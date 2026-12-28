@@ -5,7 +5,7 @@ import { formatCurrency } from '../../utils/helpers';
 
 const DEFAULT_INVESTMENT_TYPES = ['SIP', 'IPO', 'Stocks', 'Mutual Fund', 'Gold', 'FD', 'Liquid Fund', 'Crypto'];
 // Distinct gradients for bars
-const BAR_COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#06b6d4'];
+const BAR_COLORS = ['#3B82F6', '#0EA5E9', '#ec4899', '#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#06b6d4'];
 
 const PortfolioBreakdown = ({ transactions }) => {
   const [activeIndex, setActiveIndex] = useState(null);
@@ -95,12 +95,12 @@ const PortfolioBreakdown = ({ transactions }) => {
     <div className="bg-white dark:bg-slate-900/60 dark:border-slate-800 rounded-[2.5rem] p-6 sm:p-8 border border-slate-100 shadow-sm h-full flex flex-col relative overflow-hidden group">
 
       {/* Background Accent */}
-      <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none group-hover:bg-indigo-500/10 transition-colors duration-500"></div>
+      <div className="absolute top-0 right-0 w-64 h-64 bg-blue-/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none group-hover:bg-blue-/10 transition-colors duration-500"></div>
 
       {/* Header */}
       <div className="flex items-center justify-between mb-6 relative z-10 shrink-0">
         <div className="flex items-center gap-4">
-          <div className="p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/30">
+          <div className="p-3 bg-blue- dark:bg-blue-/20 rounded-2xl text-blue- dark:text-blue- border border-blue- dark:border-blue-/30">
             <Briefcase className="w-6 h-6" />
           </div>
           <div>

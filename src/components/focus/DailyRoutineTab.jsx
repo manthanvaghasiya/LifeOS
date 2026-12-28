@@ -1,27 +1,33 @@
 import React, { useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Check, Plus, Trash2, Pencil, X, Save, Flame, Calendar,
+  Check, Plus, Trash2, Pencil, X, Flame, Calendar,
   ChevronLeft, ChevronRight, RotateCcw, ExternalLink,
-  MessageSquarePlus, Loader2
+  MessageSquarePlus, Loader2, ClipboardList
 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { addXP } from '../../utils/gamification';
 import { Haptics } from '../../utils/haptics';
 import {
+  Card, Button, Badge, ProgressBar, Input, Select, EmptyState,
+} from '../ui/ds';
+import {
   ROUTINE_CATEGORIES,
   SHORTCUT_OPTIONS,
   SHORTCUT_LABELS,
-  CATEGORY_STYLES,
   shiftDateStr,
   formatDisplayDate,
 } from '../routines/routineConstants';
 
+/**
+ * DailyRoutineTab — Vertical timeline aesthetic:
+ * Left index/time column in tabular-nums, crisp status node, active-now highlight, 1-tap complete.
+ */
 const DailyRoutineTab = ({ dailyItems = [], setItems, selectedDate, setSelectedDate, todayStr, onReload }) => {
   const toast = useToast();
   const [catFilter, setCatFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'done'
+  const [statusFilter, setStatusFilter] = useState('all');
   const [restoring, setRestoring] = useState(false);
 
   // Add / edit form
@@ -60,6 +66,13 @@ const DailyRoutineTab = ({ dailyItems = [], setItems, selectedDate, setSelectedD
       return true;
     });
   }, [dailyItems, catFilter, statusFilter, selectedDate]);
+
+  // First pending item on today gets subtle "active now" highlight
+  const activeNowId = useMemo(() => {
+    if (selectedDate !== todayStr) return null;
+    const next = filtered.find((item) => !item.completedDates?.includes(selectedDate));
+    return next?._id || null;
+  }, [filtered, selectedDate, todayStr]);
 
   const resetForm = () => {
     setEditId(null);
@@ -157,140 +170,133 @@ const DailyRoutineTab = ({ dailyItems = [], setItems, selectedDate, setSelectedD
 
   return (
     <div className="space-y-4">
-      {/* Progress & Date Controls */}
-      <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+      {/* Date, Progress & Controls Card */}
+      <Card padding="md" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="inline-flex items-center gap-1 p-1 rounded-[10px] bg-subtle border border-line">
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDateStr(selectedDate, -1))}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+              className="w-8 h-8 rounded-[8px] hover:bg-surface text-ink-secondary inline-flex items-center justify-center transition-colors"
               aria-label="Previous day"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black text-slate-800 dark:text-white">
-              <Calendar size={14} className="text-indigo-500" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 text-[12.5px] font-semibold text-ink">
+              <Calendar className="w-3.5 h-3.5 text-accent" />
               <span>{formatDisplayDate(selectedDate, todayStr)}</span>
             </div>
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDateStr(selectedDate, 1))}
               disabled={selectedDate >= todayStr}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-40"
+              className="w-8 h-8 rounded-[8px] hover:bg-surface text-ink-secondary inline-flex items-center justify-center disabled:opacity-35 transition-colors"
               aria-label="Next day"
             >
-              <ChevronRight size={16} />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={restoring}
+              leftIcon={RotateCcw}
               onClick={handleRestoreDefaults}
-              disabled={restoring}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300"
-              title="Restore missing default business routines"
+              title="Restore default business routines"
             >
-              <RotateCcw size={13} className={restoring ? 'animate-spin' : ''} />
               <span className="hidden sm:inline">Defaults</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { if (showForm) resetForm(); else setShowForm(true); }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm"
+            </Button>
+            <Button
+              size="sm"
+              leftIcon={showForm ? X : Plus}
+              onClick={() => (showForm ? resetForm() : setShowForm(true))}
             >
-              {showForm ? <X size={14} /> : <Plus size={14} />}
-              <span>{showForm ? 'Close' : 'Add Activity'}</span>
-            </button>
+              {showForm ? 'Close' : 'Add Activity'}
+            </Button>
           </div>
         </div>
 
-        {/* Completion Bar */}
-        <div>
-          <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-            <span className="text-slate-500">{doneCount} of {dailyItems.length} completed</span>
-            <span className={pct === 100 ? 'text-emerald-600' : 'text-indigo-600 dark:text-indigo-400'}>{pct}%</span>
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="num font-medium text-ink-secondary">
+              {doneCount} of {dailyItems.length} completed
+            </span>
+            <span className={`num font-semibold ${pct === 100 ? 'text-positive' : 'text-accent'}`}>
+              {pct}%
+            </span>
           </div>
-          <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${pct === 100 ? 'bg-emerald-500' : 'bg-indigo-600'}`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+          <ProgressBar value={pct} tone={pct === 100 ? 'positive' : 'accent'} label="Daily routine progress" />
         </div>
 
         {showForm && (
-          <form onSubmit={handleSave} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <input
+          <form onSubmit={handleSave} className="p-4 rounded-xl bg-subtle/70 border border-line space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Input
                 required
-                type="text"
                 placeholder="Activity title (e.g. Cold call 5 leads)"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="sm:col-span-2 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
+                className="sm:col-span-2"
               />
-              <select
+              <Select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-              >
-                {ROUTINE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+                options={ROUTINE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <input
-                type="text"
-                placeholder="Optional note / hint..."
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Input
+                placeholder="Optional note or checklist hint..."
                 value={hint}
                 onChange={(e) => setHint(e.target.value)}
-                className="sm:col-span-2 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none"
+                className="sm:col-span-2"
               />
-              <select
+              <Select
                 value={linkPath}
                 onChange={(e) => setLinkPath(e.target.value)}
-                className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-              >
-                {SHORTCUT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+                options={SHORTCUT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={resetForm} className="px-3 py-1.5 text-xs font-bold text-slate-500">Cancel</button>
-              <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold">
-                {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-                <span>{editId ? 'Update' : 'Save'}</span>
-              </button>
+              <Button variant="ghost" size="sm" onClick={resetForm}>Cancel</Button>
+              <Button type="submit" size="sm" loading={saving}>
+                {editId ? 'Update' : 'Save Activity'}
+              </Button>
             </div>
           </form>
         )}
 
         {/* Filter Chips */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {usedCategories.map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => setCatFilter(c)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
+                className={`h-7 px-3 rounded-full text-[11.5px] font-medium border whitespace-nowrap transition-colors ${
                   catFilter === c
-                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    ? 'bg-ink text-surface border-ink'
+                    : 'bg-surface text-ink-secondary border-line hover:text-ink'
                 }`}
               >
                 {c}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
+
+          <div className="inline-flex items-center p-0.5 rounded-[9px] bg-subtle border border-line">
             {['all', 'pending', 'done'].map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setStatusFilter(s)}
-                className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase ${
-                  statusFilter === s ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500'
+                className={`h-6 px-2.5 rounded-[7px] text-[10.5px] font-semibold capitalize transition-colors ${
+                  statusFilter === s
+                    ? 'bg-surface text-ink shadow-xs border border-line'
+                    : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {s}
@@ -298,131 +304,179 @@ const DailyRoutineTab = ({ dailyItems = [], setItems, selectedDate, setSelectedD
             ))}
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* Checklist */}
-      <div className="space-y-2.5">
-        {filtered.length > 0 ? filtered.map((item) => {
-          const isDone = item.completedDates?.includes(selectedDate);
-          const dayNote = item.dailyNotes?.[selectedDate] || '';
-          const catStyle = CATEGORY_STYLES[item.category] || CATEGORY_STYLES.General;
+      {/* Vertical Timeline List */}
+      <Card padding="none" className="overflow-hidden">
+        {filtered.length > 0 ? (
+          <div className="relative py-2">
+            {filtered.map((item, index) => {
+              const isDone = Boolean(item.completedDates?.includes(selectedDate));
+              const isActiveNow = item._id === activeNowId;
+              const isLast = index === filtered.length - 1;
+              const dayNote = item.dailyNotes?.[selectedDate] || '';
+              const slotLabel = item.scheduledTime || String(index + 1).padStart(2, '0');
 
-          return (
-            <div
-              key={item._id}
-              className={`bg-white dark:bg-slate-900/70 border rounded-2xl p-4 shadow-sm transition ${
-                isDone ? 'border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/30 dark:bg-emerald-950/10' : 'border-slate-200 dark:border-slate-800'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleToggle(item)}
-                  className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${
-                    isDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500'
+              return (
+                <div
+                  key={item._id}
+                  className={`relative flex items-start gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 transition-colors ${
+                    isActiveNow ? 'bg-accent-soft/45' : 'hover:bg-subtle/40'
                   }`}
                 >
-                  {isDone && <Check size={14} strokeWidth={3} />}
-                </button>
+                  {/* Left Tabular Slot / Time Column */}
+                  <div className="w-10 sm:w-12 pt-1 text-right shrink-0">
+                    <span
+                      className={`num text-[11.5px] font-semibold ${
+                        isActiveNow ? 'text-accent' : isDone ? 'text-ink-muted/70' : 'text-ink-muted'
+                      }`}
+                    >
+                      {slotLabel}
+                    </span>
+                  </div>
 
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`font-bold text-sm ${isDone ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}`}>
-                      {item.title}
-                    </span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${catStyle}`}>
-                      {item.category}
-                    </span>
-                    {item.streak > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-orange-600 dark:text-orange-400">
-                        <Flame size={11} /> {item.streak}d
-                      </span>
+                  {/* Vertical Rail + Crisp Status Node */}
+                  <div className="relative flex flex-col items-center shrink-0 self-stretch">
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(item)}
+                      aria-label={`Toggle ${item.title}`}
+                      className={`relative z-10 w-6 h-6 mt-0.5 rounded-full border-2 flex items-center justify-center transition-all active:scale-90 ${
+                        isDone
+                          ? 'bg-positive border-positive text-white'
+                          : isActiveNow
+                          ? 'bg-surface border-accent ring-4 ring-accent-soft'
+                          : 'bg-surface border-line hover:border-accent'
+                      }`}
+                    >
+                      {isDone ? (
+                        <Check className="w-3.5 h-3.5" strokeWidth={2.75} />
+                      ) : isActiveNow ? (
+                        <span className="w-2 h-2 rounded-full bg-accent" />
+                      ) : null}
+                    </button>
+                    {!isLast && (
+                      <div
+                        aria-hidden="true"
+                        className={`w-[1.5px] flex-1 mt-1 -mb-4 ${
+                          isDone ? 'bg-positive/40' : 'bg-line'
+                        }`}
+                      />
                     )}
                   </div>
-                  {item.note && <p className="text-xs text-slate-500 mt-0.5">{item.note}</p>}
-                  {dayNote && noteOpenId !== item._id && (
-                    <p className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
-                      Note: {dayNote}
-                    </p>
-                  )}
 
-                  {noteOpenId === item._id && (
-                    <div className="flex items-center gap-2 mt-2">
-                      <input
-                        autoFocus
-                        type="text"
-                        placeholder="Log today's update (e.g. 5 calls, 2 warm)..."
-                        value={noteDraft}
-                        onChange={(e) => setNoteDraft(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSaveNote(item._id)}
-                        className="flex-1 px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-900 dark:text-white outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleSaveNote(item._id)}
-                        disabled={savingNoteId === item._id}
-                        className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold"
+                  {/* Body */}
+                  <div className="flex-1 min-w-0 pb-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`text-[14px] transition-all ${
+                          isDone ? 'line-through text-ink-muted' : 'font-medium text-ink'
+                        }`}
                       >
-                        {savingNoteId === item._id ? <Loader2 size={12} className="animate-spin" /> : 'Save'}
-                      </button>
+                        {item.title}
+                      </span>
+                      {isActiveNow && <Badge tone="accent">Next</Badge>}
+                      <Badge tone="neutral">{item.category || 'General'}</Badge>
+                      {item.streak > 0 && (
+                        <span className="num inline-flex items-center gap-0.5 text-[11px] font-medium text-warning">
+                          <Flame className="w-3 h-3" /> {item.streak}d
+                        </span>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  {item.linkPath && (
-                    <Link
-                      to={item.linkPath}
-                      className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold"
+                    {item.note && (
+                      <p className="text-[12px] text-ink-secondary mt-0.5 leading-snug">{item.note}</p>
+                    )}
+
+                    {dayNote && noteOpenId !== item._id && (
+                      <p className="text-[11.5px] font-medium text-accent mt-1">
+                        Log: {dayNote}
+                      </p>
+                    )}
+
+                    {noteOpenId === item._id && (
+                      <div className="flex items-center gap-2 mt-2.5">
+                        <Input
+                          autoFocus
+                          placeholder="Log today's update..."
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && handleSaveNote(item._id)}
+                          className="flex-1"
+                        />
+                        <Button
+                          size="sm"
+                          loading={savingNoteId === item._id}
+                          onClick={() => handleSaveNote(item._id)}
+                        >
+                          {savingNoteId === item._id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Save'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Row Actions */}
+                  <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                    {item.linkPath && (
+                      <Link
+                        to={item.linkPath}
+                        className="hidden sm:inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-accent-soft text-accent text-[11px] font-medium hover:opacity-90 transition-opacity"
+                      >
+                        <span>{SHORTCUT_LABELS[item.linkPath] || 'Open'}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (noteOpenId === item._id) setNoteOpenId(null);
+                        else { setNoteOpenId(item._id); setNoteDraft(dayNote); }
+                      }}
+                      className="w-7 h-7 rounded-lg text-ink-muted hover:text-accent hover:bg-subtle inline-flex items-center justify-center transition-colors"
+                      title="Daily note"
+                      aria-label="Add daily note"
                     >
-                      <span>{SHORTCUT_LABELS[item.linkPath] || 'Open'}</span>
-                      <ExternalLink size={10} />
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (noteOpenId === item._id) setNoteOpenId(null);
-                      else { setNoteOpenId(item._id); setNoteDraft(dayNote); }
-                    }}
-                    className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg"
-                    title="Daily note"
-                  >
-                    <MessageSquarePlus size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditId(item._id);
-                      setTitle(item.title || '');
-                      setCategory(item.category || 'Operations');
-                      setHint(item.note || '');
-                      setLinkPath(item.linkPath || '');
-                      setShowForm(true);
-                    }}
-                    className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg"
-                    title="Edit"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item._id)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
-                    title="Delete"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                      <MessageSquarePlus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditId(item._id);
+                        setTitle(item.title || '');
+                        setCategory(item.category || 'Operations');
+                        setHint(item.note || '');
+                        setLinkPath(item.linkPath || '');
+                        setShowForm(true);
+                      }}
+                      className="w-7 h-7 rounded-lg text-ink-muted hover:text-accent hover:bg-subtle inline-flex items-center justify-center transition-colors"
+                      title="Edit"
+                      aria-label="Edit activity"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item._id)}
+                      className="w-7 h-7 rounded-lg text-ink-muted hover:text-negative hover:bg-negative-soft inline-flex items-center justify-center transition-colors"
+                      title="Delete"
+                      aria-label="Delete activity"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </div>
-          );
-        }) : (
-          <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center text-xs font-semibold text-slate-400">
-            No routine items match this filter.
+              );
+            })}
           </div>
+        ) : (
+          <EmptyState
+            icon={ClipboardList}
+            title="No routine blocks here"
+            description="Add a daily activity or adjust your category filter."
+            action={<Button size="sm" leftIcon={Plus} onClick={() => setShowForm(true)}>Add Activity</Button>}
+          />
         )}
-      </div>
+      </Card>
     </div>
   );
 };
