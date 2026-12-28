@@ -21,49 +21,52 @@ const RAIL_ITEMS = [
   { path: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const getPageContext = (pathname, search) => {
+const getTopbarTabs = (pathname, search) => {
   const tab = new URLSearchParams(search).get('tab');
-  const todayLabel = new Date().toLocaleDateString('en-IN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-  if (pathname === '/') return { title: 'Dashboard', sub: todayLabel };
   if (pathname.startsWith('/transactions')) {
-    const sub =
-      tab === 'khata' ? 'Business Khata'
-      : tab === 'budgets' ? 'Budgets'
-      : tab === 'transactions' ? 'Transactions'
-      : tab === 'bills' || tab === 'ipo' ? 'Recurring Bills'
-      : 'Overview';
-    return { title: 'Finance & Khata', sub };
+    const active = tab === 'ipo' ? 'bills' : (tab || 'overview');
+    return [
+      { label: 'Overview', to: '/transactions', active: active === 'overview' },
+      { label: 'Transactions', to: '/transactions?tab=transactions', active: active === 'transactions' },
+      { label: 'Budgets', to: '/transactions?tab=budgets', active: active === 'budgets' },
+      { label: 'Khata', to: '/transactions?tab=khata', active: active === 'khata' },
+      { label: 'Bills', to: '/transactions?tab=bills', active: active === 'bills' },
+    ];
   }
   if (pathname.startsWith('/assets')) {
-    const sub =
-      tab === 'sips' ? 'SIP Schedules'
-      : tab === 'metals' ? 'Gold & Silver'
-      : tab === 'ipos' ? 'Mainboard IPOs'
-      : 'Holdings';
-    return { title: 'Investments & IPOs', sub };
+    const active = tab || 'holdings';
+    return [
+      { label: 'Holdings', to: '/assets', active: active === 'holdings' },
+      { label: 'SIPs', to: '/assets?tab=sips', active: active === 'sips' },
+      { label: 'Metals', to: '/assets?tab=metals', active: active === 'metals' },
+      { label: 'IPOs', to: '/assets?tab=ipos', active: active === 'ipos' },
+    ];
   }
   if (pathname.startsWith('/routine')) {
-    const sub = tab === 'tasks' ? 'Tasks' : tab === 'goals' ? 'Goals' : 'Daily Routine';
-    return { title: 'Routine & Focus', sub };
+    const active = tab || 'routine';
+    return [
+      { label: 'Daily Routine', to: '/routine', active: active === 'routine' },
+      { label: 'Tasks', to: '/routine?tab=tasks', active: active === 'tasks' },
+      { label: 'Goals', to: '/routine?tab=goals', active: active === 'goals' },
+    ];
   }
-  if (pathname.startsWith('/habits')) return { title: 'Habits', sub: 'Streaks & consistency' };
-  if (pathname.startsWith('/health')) return { title: 'Health', sub: 'Daily wellness & logs' };
-  if (pathname.startsWith('/notes')) return { title: 'Notes', sub: 'Ideas & client chats' };
-  if (pathname.startsWith('/review')) return { title: 'Weekly Review', sub: 'Digest & reports' };
-  if (pathname.startsWith('/settings')) {
-    return { title: 'Settings', sub: tab === 'reminders' ? 'Reminders' : 'Preferences & backup' };
-  }
-  return { title: 'LifeOS', sub: todayLabel };
+  return null;
+};
+
+const getSimplePageLabel = (pathname) => {
+  if (pathname === '/') return 'Dashboard';
+  if (pathname.startsWith('/habits')) return 'Habits';
+  if (pathname.startsWith('/health')) return 'Health';
+  if (pathname.startsWith('/notes')) return 'Notes';
+  if (pathname.startsWith('/review')) return 'Weekly Review';
+  if (pathname.startsWith('/settings')) return 'Settings';
+  return 'LifeOS';
 };
 
 /**
  * DesktopShell — Soft Blue Bento Desktop chrome (lg+):
- * - Left 72px curved #2563EB icon rail with white active tile & tooltips
- * - Clean 64px top utility bar (page title, Ctrl+K Search/AI pill, sync pill, Light|Dark, Bell, + Quick Add)
+ * - Left 72px curved #2563EB icon rail with full-color logo badge & tooltips
+ * - Clean 64px top utility bar (contextual sub-tabs left, compact Search pill + actions right)
  */
 const DesktopShell = ({ onQuickAdd }) => {
   const location = useLocation();
@@ -74,9 +77,14 @@ const DesktopShell = ({ onQuickAdd }) => {
     [location.search]
   );
 
-  const pageContext = useMemo(
-    () => getPageContext(location.pathname, location.search),
+  const topbarTabs = useMemo(
+    () => getTopbarTabs(location.pathname, location.search),
     [location.pathname, location.search]
+  );
+
+  const simpleLabel = useMemo(
+    () => getSimplePageLabel(location.pathname),
+    [location.pathname]
   );
 
   const isRailActive = (item) => {
@@ -108,13 +116,12 @@ const DesktopShell = ({ onQuickAdd }) => {
           to="/"
           title="LifeOS"
           aria-label="LifeOS Home"
-          className="w-11 h-11 rounded-2xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors shrink-0"
+          className="w-11 h-11 rounded-2xl flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 shrink-0"
         >
           <img
-            src="/logo.webp"
+            src="/logo-white.webp"
             alt="LifeOS"
-            className="w-6 h-6 object-contain brightness-0 invert"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            className="w-8 h-8 object-contain"
           />
         </Link>
 
@@ -176,33 +183,53 @@ const DesktopShell = ({ onQuickAdd }) => {
 
       {/* CLEAN 64PX TOP UTILITY BAR */}
       <header className="hidden lg:flex items-center justify-between gap-4 fixed top-0 left-[96px] right-0 z-30 h-16 px-6 xl:px-8 bg-[#F4F7FB]/85 dark:bg-[#0E121B]/85 backdrop-blur-xl border-b border-transparent transition-colors print:hidden">
-        {/* Left: Crisp Page Title & Subtle Context */}
-        <div className="flex items-baseline gap-2.5 min-w-0 shrink-0 whitespace-nowrap">
-          <span className="text-[16px] font-bold tracking-tight text-[#141522] dark:text-white">
-            {pageContext.title}
-          </span>
-          <span className="text-[12px] font-medium text-ink-muted hidden xl:inline">
-            {pageContext.sub}
-          </span>
+        {/* Left: Contextual Page Sub-Tabs (no "Finance & Khata" / "Overview" heading clutter) */}
+        <div className="flex items-center min-w-0">
+          {topbarTabs ? (
+            <nav
+              aria-label="Page sections"
+              className="inline-flex items-center gap-1 p-1 rounded-full bg-white dark:bg-[#161C29] border border-slate-200/70 dark:border-slate-800/75 shadow-[0_4px_16px_rgba(20,21,34,0.03)] overflow-x-auto no-scrollbar"
+            >
+              {topbarTabs.map((tab) => (
+                <Link
+                  key={tab.to}
+                  to={tab.to}
+                  replace
+                  aria-current={tab.active ? 'page' : undefined}
+                  className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-all duration-150 ${
+                    tab.active
+                      ? 'bg-[#2563EB] text-white shadow-[0_4px_12px_rgba(37,99,235,0.28)]'
+                      : 'text-ink-secondary hover:text-ink hover:bg-[#EEF3FB] dark:hover:bg-[#1D2638]'
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+              ))}
+            </nav>
+          ) : (
+            <span className="text-[15px] font-semibold tracking-tight text-[#141522] dark:text-white whitespace-nowrap">
+              {simpleLabel}
+            </span>
+          )}
         </div>
 
-        {/* Center: Rounded-full Search & AI Quick-Capture Trigger Pill */}
-        <button
-          type="button"
-          onClick={openCommandPalette}
-          className="flex-1 min-w-[200px] max-w-md h-10 px-4 rounded-full bg-white dark:bg-[#161C29] border border-slate-200/70 dark:border-slate-800/75 shadow-[0_4px_20px_rgba(20,21,34,0.03)] flex items-center justify-between gap-3 text-[13px] text-ink-muted hover:border-[#2563EB]/45 transition-colors"
-        >
-          <span className="inline-flex items-center gap-2 truncate">
-            <Search size={14.5} className="text-[#2563EB] shrink-0" />
-            <span className="truncate">Search, log expense, or add task...</span>
-          </span>
-          <kbd className="hidden xl:inline-flex px-2 py-0.5 rounded-full bg-[#EEF3FB] dark:bg-[#1D2638] text-[10px] font-semibold text-ink-secondary shrink-0">
-            Ctrl K
-          </kbd>
-        </button>
-
-        {/* Right: Sync Pill + Light|Dark + Bell + Dark #141522 + Quick Add */}
+        {/* Right: Compact Search Pill + Sync Pill + Light|Dark + Bell + Quick Add */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={openCommandPalette}
+            aria-label="Search or command palette"
+            className="w-[180px] xl:w-[216px] h-9 px-3.5 rounded-full bg-white dark:bg-[#161C29] border border-slate-200/70 dark:border-slate-800/75 shadow-[0_4px_16px_rgba(20,21,34,0.03)] flex items-center justify-between gap-2 text-[12.5px] text-ink-muted hover:border-[#2563EB]/45 transition-colors"
+          >
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <Search size={13.5} className="text-[#2563EB] shrink-0" />
+              <span className="truncate">Search...</span>
+            </span>
+            <kbd className="inline-flex px-1.5 py-0.5 rounded-full bg-[#EEF3FB] dark:bg-[#1D2638] text-[9.5px] font-semibold text-ink-secondary shrink-0">
+              Ctrl K
+            </kbd>
+          </button>
+
           <OfflineSyncPill variant="inline" />
 
           <div

@@ -102,13 +102,15 @@ const Routine = () => {
         }
       />
 
-      <SegmentedTabs
-        tabs={tabs}
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        layoutId="routine-focus-tabs"
-        ariaLabel="Routine and Focus views"
-      />
+      <div className="lg:hidden">
+        <SegmentedTabs
+          tabs={tabs}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          layoutId="routine-focus-tabs"
+          ariaLabel="Routine and Focus views"
+        />
+      </div>
 
       {activeTab === 'routine' && (
         <DailyRoutineTab

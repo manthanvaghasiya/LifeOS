@@ -264,13 +264,15 @@ const Financial = () => {
         }
       />
 
-      <SegmentedTabs
-        tabs={FINANCE_TABS}
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        layoutId="finance-section-tabs"
-        ariaLabel="Finance sections"
-      />
+      <div className="lg:hidden">
+        <SegmentedTabs
+          tabs={FINANCE_TABS}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          layoutId="finance-section-tabs"
+          ariaLabel="Finance sections"
+        />
+      </div>
 
       {activeTab === 'overview' && (
         <div className="space-y-5">

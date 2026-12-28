@@ -89,13 +89,15 @@ const AssetWatcher = () => {
 
       <InvestorKpiStrip assets={assets} sips={sips} ipos={ipos} />
 
-      <SegmentedTabs
-        tabs={TABS}
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        layoutId="assets-section-tabs"
-        ariaLabel="Investments views"
-      />
+      <div className="lg:hidden">
+        <SegmentedTabs
+          tabs={TABS}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          layoutId="assets-section-tabs"
+          ariaLabel="Investments views"
+        />
+      </div>
 
       {activeTab === 'holdings' && (
         <HoldingsTab

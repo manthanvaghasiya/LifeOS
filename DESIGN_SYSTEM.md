@@ -44,9 +44,8 @@ There is only **one** theme architecture (`Light` / `Dark` mode via `ThemeContex
 ### Desktop (`lg+`, `src/components/layout/DesktopShell.jsx`)
 - **Left Curved Blue Icon Rail (`72px` wide):** Fixed `bg-[#2563EB]` dock (`rounded-[28px]`) with white active tile, hover tooltips (`title` fallback + side pill), 9 main modules (`Dashboard`, `Finance & Khata`, `Investments & IPOs`, `Habits`, `Routine & Focus`, `Goals`, `Health`, `Notes`, `Weekly Review`), and pinned bottom `Settings`.
 - **Clean `64px` Top Utility Bar:**
-  - Left: Active page title + subtle context label (no page sub-tabs in topbar).
-  - Center: `Ctrl K` Search & AI Quick-Capture pill.
-  - Right: Conditional `OfflineSyncPill` (only shown when offline/syncing), segmented `Light | Dark` icon toggle, Reminders bell, and dark `#141522` rounded-full **`+ Quick Add`** button.
+  - Left: Contextual page sub-tabs pill track (e.g. Finance: `Overview · Transactions · Budgets · Khata · Bills`, Investments: `Holdings · SIPs · Metals · IPOs`, Routine: `Daily Routine · Tasks · Goals`; single-view pages show a minimal page label).
+  - Right: Compact `Search... Ctrl K` trigger pill (`180px` / `216px`), conditional `OfflineSyncPill`, segmented `Light | Dark` icon toggle, Reminders bell, and dark `#141522` rounded-full **`+ Quick Add`** button.
 
 ### Mobile & Capacitor Android (`< lg`, `src/components/layout/Navbar.jsx`)
 - **Slim Sticky Top Header:** Page title, conditional `OfflineSyncPill variant="dot"`, Search icon, and compact blue `+` Quick Add button.
@@ -70,7 +69,7 @@ Fully responsive 12-column grid (`grid-cols-12`, stacking cleanly on `< lg` with
 
 ## 5. Sub-Page Tabs & Reusable Primitives (`src/components/ui/ds/`)
 
-Module sub-tabs (`Finance`, `Investments`, `Routine`) live **inside each page** below `PageHeader` using Framer Motion `SegmentedTabs` (never inside the topbar).
+On **desktop (`lg+`)**, module sub-tabs (`Finance`, `Investments`, `Routine`) live in the top navbar pill track. On **mobile (`< lg`)**, they stay inside each page below `PageHeader` using Framer Motion `SegmentedTabs`.
 
 | Module | Exports | Purpose |
 |---|---|---|
