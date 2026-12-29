@@ -166,6 +166,7 @@ app.use(async (req, res, next) => {
 
 // ROUTES
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/transactions', require('./routes/transactions'));
 app.use('/api/habits', require('./routes/habits'));
 app.use('/api/goals', require('./routes/goals'));

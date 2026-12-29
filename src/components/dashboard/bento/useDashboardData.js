@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import API from '../../../services/api';
 import { generateInsightFeed, buildWeeklyReviewSnapshot } from '../../../utils/smartInsights';
@@ -8,8 +8,10 @@ import { getHoldingMetrics } from '../../assets/assetConstants';
 import { formatCurrency } from '../../../utils/helpers';
 import { useToast } from '../../../context/ToastContext';
 import { Haptics } from '../../../utils/haptics';
+import { readSnapshot, writeSnapshot } from '../../../utils/snapshotCache';
 
 const INVESTMENT_TYPES = ['SIP', 'IPO', 'Stocks', 'Mutual Fund', 'Gold', 'FD', 'Liquid Fund', 'Crypto'];
+const DASHBOARD_CACHE_KEY = 'dashboard-summary-v1';
 const getLocalMonthStr = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -38,51 +40,109 @@ export default function useDashboardData() {
   const [recurring, setRecurring] = useState([]);
   const [budgets, setBudgets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState(null);
+  const hasCachedDataRef = useRef(false);
+
+  const applySummaryPayload = useCallback((payload) => {
+    if (!payload) return;
+    setTransactions(Array.isArray(payload.transactions) ? payload.transactions : []);
+    setHabits(Array.isArray(payload.habits) ? payload.habits : []);
+    setGoals(Array.isArray(payload.goals) ? payload.goals : []);
+    setTasks(Array.isArray(payload.tasks) ? payload.tasks : []);
+    setRoutines(Array.isArray(payload.routines) ? payload.routines : []);
+    setLeads(Array.isArray(payload.leads) ? payload.leads : []);
+    setHealthHistory(Array.isArray(payload.healthHistory) ? payload.healthHistory : []);
+    setKhataParties(Array.isArray(payload.khataParties) ? payload.khataParties : []);
+    setAssets(Array.isArray(payload.assets) ? payload.assets : []);
+    setIpos(Array.isArray(payload.ipos) ? payload.ipos : []);
+    setRecurring(Array.isArray(payload.recurring) ? payload.recurring : []);
+    setBudgets(Array.isArray(payload.budgets) ? payload.budgets : []);
+  }, []);
+
+  const fetchLegacyParallel = useCallback(async () => {
+    const [
+      txRes, habitRes, goalRes, taskRes, routineRes, leadRes,
+      healthRes, khataRes, assetRes, ipoRes, recRes, budgetRes,
+    ] = await Promise.all([
+      API.get('/transactions'),
+      API.get('/habits'),
+      API.get('/goals'),
+      API.get('/tasks'),
+      API.get('/routines').catch(() => ({ data: [] })),
+      API.get('/leads').catch(() => ({ data: [] })),
+      API.get('/health/history').catch(() => ({ data: [] })),
+      API.get('/khata').catch(() => ({ data: [] })),
+      API.get('/assets').catch(() => ({ data: [] })),
+      API.get('/ipos').catch(() => ({ data: [] })),
+      API.get('/recurring').catch(() => ({ data: [] })),
+      API.get('/budgets').catch(() => ({ data: [] })),
+    ]);
+    return {
+      transactions: txRes.data,
+      habits: habitRes.data,
+      goals: goalRes.data,
+      tasks: taskRes.data,
+      routines: routineRes.data,
+      leads: leadRes.data,
+      healthHistory: healthRes.data,
+      khataParties: khataRes.data,
+      assets: assetRes.data,
+      ipos: ipoRes.data,
+      recurring: recRes.data,
+      budgets: budgetRes.data,
+    };
+  }, []);
 
   const fetchAllData = useCallback(async () => {
     setError(null);
+    setIsSyncing(true);
     try {
-      const [
-        txRes, habitRes, goalRes, taskRes, routineRes, leadRes,
-        healthRes, khataRes, assetRes, ipoRes, recRes, budgetRes,
-      ] = await Promise.all([
-        API.get('/transactions'),
-        API.get('/habits'),
-        API.get('/goals'),
-        API.get('/tasks'),
-        API.get('/routines').catch(() => ({ data: [] })),
-        API.get('/leads').catch(() => ({ data: [] })),
-        API.get('/health/history').catch(() => ({ data: [] })),
-        API.get('/khata').catch(() => ({ data: [] })),
-        API.get('/assets').catch(() => ({ data: [] })),
-        API.get('/ipos').catch(() => ({ data: [] })),
-        API.get('/recurring').catch(() => ({ data: [] })),
-        API.get('/budgets').catch(() => ({ data: [] })),
-      ]);
-      setTransactions(Array.isArray(txRes.data) ? txRes.data : []);
-      setHabits(Array.isArray(habitRes.data) ? habitRes.data : []);
-      setGoals(Array.isArray(goalRes.data) ? goalRes.data : []);
-      setTasks(Array.isArray(taskRes.data) ? taskRes.data : []);
-      setRoutines(Array.isArray(routineRes.data) ? routineRes.data : []);
-      setLeads(Array.isArray(leadRes.data) ? leadRes.data : []);
-      setHealthHistory(Array.isArray(healthRes.data) ? healthRes.data : []);
-      setKhataParties(Array.isArray(khataRes.data) ? khataRes.data : []);
-      setAssets(Array.isArray(assetRes.data) ? assetRes.data : []);
-      setIpos(Array.isArray(ipoRes.data) ? ipoRes.data : []);
-      setRecurring(Array.isArray(recRes.data) ? recRes.data : []);
-      setBudgets(Array.isArray(budgetRes.data) ? budgetRes.data : []);
+      let payload;
+      try {
+        // Single fast round-trip endpoint (replaces 12 parallel cold calls)
+        const res = await API.get(`/dashboard/summary?date=${encodeURIComponent(todayStr)}`);
+        payload = res.data;
+      } catch (summaryErr) {
+        // Graceful fallback if deployed backend doesn't have /dashboard/summary yet
+        if (summaryErr?.response?.status === 404 || summaryErr?.response?.status === 405) {
+          payload = await fetchLegacyParallel();
+        } else {
+          throw summaryErr;
+        }
+      }
+
+      applySummaryPayload(payload);
+      hasCachedDataRef.current = true;
+      writeSnapshot(DASHBOARD_CACHE_KEY, payload);
     } catch (err) {
       console.error(err);
-      setError('Unable to load data. Please check your connection.');
+      if (!hasCachedDataRef.current) {
+        setError('Unable to load data. Please check your connection.');
+      }
     } finally {
       setLoading(false);
+      setIsSyncing(false);
     }
-  }, []);
+  }, [todayStr, applySummaryPayload, fetchLegacyParallel]);
 
+  // 1) Hydrate instantly from IndexedDB (0ms warm open on Capacitor Android & web)
+  // 2) Revalidate silently in the background via single /dashboard/summary request
   useEffect(() => {
-    fetchAllData();
-  }, [fetchAllData]);
+    let active = true;
+    (async () => {
+      const cached = await readSnapshot(DASHBOARD_CACHE_KEY);
+      if (active && cached) {
+        applySummaryPayload(cached);
+        hasCachedDataRef.current = true;
+        setLoading(false);
+      }
+      if (active) {
+        fetchAllData();
+      }
+    })();
+    return () => { active = false; };
+  }, [applySummaryPayload, fetchAllData]);
 
   // Financial derived metrics
   const thisMonthTransactions = useMemo(() => {
@@ -413,6 +473,7 @@ export default function useDashboardData() {
     todayStr,
     toLocalKey,
     loading,
+    isSyncing,
     error,
     fetchAllData,
     transactions,

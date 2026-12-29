@@ -7,15 +7,15 @@
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 1200,
+      "launchShowDuration": 0,
       "launchAutoHide": true,
-      "backgroundColor": "#020617",
+      "backgroundColor": "#0E121B",
       "showSpinner": false,
       "androidScaleType": "CENTER_CROP"
     },
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#020617",
+      "backgroundColor": "#0E121B",
       "overlaysWebView": false
     },
     "LocalNotifications": {

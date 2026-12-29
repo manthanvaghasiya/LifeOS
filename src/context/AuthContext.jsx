@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import API from '../services/api'; 
+import { clearSnapshots } from '../utils/snapshotCache';
 
 const AuthContext = createContext(null);
 
@@ -43,6 +44,7 @@ export const AuthProvider = ({ children }) => {
       } else {
           setUser(null);
           setIsAuthenticated(false);
+          clearSnapshots();
       }
   };
 
@@ -67,6 +69,7 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    clearSnapshots();
     setUser(null);
     setIsAuthenticated(false);
     window.dispatchEvent(new Event('authChange'));

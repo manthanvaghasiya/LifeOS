@@ -28,7 +28,7 @@ export const syncStatusBar = async (theme = 'light') => {
     const isDark = theme === 'dark';
     await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
     if (getPlatformName() === 'android') {
-      await StatusBar.setBackgroundColor({ color: isDark ? '#0f172a' : '#ffffff' });
+      await StatusBar.setBackgroundColor({ color: isDark ? '#0E121B' : '#F4F7FB' });
     }
   } catch {
     // Ignore on unsupported webviews

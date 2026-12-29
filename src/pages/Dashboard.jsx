@@ -5,6 +5,7 @@ import { Button, EmptyState } from '../components/ui/ds';
 import DashboardSkeleton from '../components/skeletons/DashboardSkeleton';
 import HabitLogModal from '../components/habits/HabitLogModal';
 import useDashboardData from '../components/dashboard/bento/useDashboardData';
+import MobileDashboard from '../components/dashboard/bento/MobileDashboard';
 import BentoHeroRow from '../components/dashboard/bento/BentoHeroRow';
 import SmartAlertsCard from '../components/dashboard/bento/SmartAlertsCard';
 import PriorityFocusCard from '../components/dashboard/bento/PriorityFocusCard';
@@ -37,8 +38,8 @@ const Dashboard = () => {
     ? Math.round((data.routineDoneCount / data.dailyRoutines.length) * 100)
     : 0;
 
-  const openQuickAdd = () => {
-    window.dispatchEvent(new CustomEvent('lifeos-open-quick-add', { detail: { tab: 'expense' } }));
+  const openQuickAdd = (tab = 'expense') => {
+    window.dispatchEvent(new CustomEvent('lifeos-open-quick-add', { detail: { tab } }));
   };
 
   if (data.loading) return <DashboardSkeleton />;
@@ -57,54 +58,66 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-24 lg:pb-8 space-y-4 lg:space-y-5 animate-fade-in">
-      {/* Row 1: Greeting + Quick Add Tile + 3 Stat Cards */}
-      <BentoHeroRow
+    <>
+      {/* Dedicated native-feeling thumb-first home screen (< lg / Capacitor Android) */}
+      <MobileDashboard
         user={user}
-        financialStats={data.financialStats}
-        portfolioStats={data.portfolioStats}
-        habitStats={data.habitStats}
-        pendingCount={data.pendingTasks.length}
+        data={data}
         routinePct={routinePct}
-        onQuickAdd={openQuickAdd}
+        onOpenQuickAdd={openQuickAdd}
+        onOpenHabitLog={(habit) => setActiveHabitLog(habit)}
       />
 
-      {/* Row 2: Smart Alerts + Priority Focus + Weekly Routine */}
-      <div className="grid grid-cols-12 gap-4 lg:gap-5 items-stretch">
-        <SmartAlertsCard alerts={data.smartAlerts} />
-        <PriorityFocusCard
-          pendingTasks={data.pendingTasks}
-          goals={data.pendingShortTermGoals}
-          onToggleTask={data.handleToggleTask}
-          onQuickAddTask={data.handleQuickAddTask}
-        />
-        <WeeklyRoutineCard
-          routines={data.dailyRoutines}
-          todayStr={data.todayStr}
-          onToggleRoutine={data.handleToggleRoutine}
-        />
-      </div>
-
-      {/* Row 3: Today's Progress + Indigo XP Spotlight + Right Metric Rings & Checkpoint */}
-      <div className="grid grid-cols-12 gap-4 lg:gap-5 items-stretch">
-        <TodayProgressCard
-          habits={data.habits}
-          pendingTasks={data.pendingTasks}
-          todayStr={data.todayStr}
-          onToggleHabit={data.handleToggleHabit}
-          onOpenHabitLog={(habit) => setActiveHabitLog(habit)}
-          onToggleTask={data.handleToggleTask}
-        />
-        <SpotlightXpCard
+      {/* Full 3-Row Soft Blue Bento Workspace (lg+ / Laptop & Desktop) */}
+      <div className="hidden lg:block max-w-[1440px] mx-auto px-6 lg:px-8 pt-5 pb-8 space-y-5 animate-fade-in">
+        {/* Row 1: Greeting + Quick Add Tile + 3 Stat Cards */}
+        <BentoHeroRow
           user={user}
-          bestStreak={data.habitStats.bestStreak}
-        />
-        <BentoRightMetrics
+          financialStats={data.financialStats}
+          portfolioStats={data.portfolioStats}
           habitStats={data.habitStats}
-          budgetRing={data.budgetRing}
-          nextCheckpoint={data.nextCheckpoint}
-          onConfirmCheckpoint={data.handleConfirmCheckpoint}
+          pendingCount={data.pendingTasks.length}
+          routinePct={routinePct}
+          onQuickAdd={() => openQuickAdd('expense')}
         />
+
+        {/* Row 2: Smart Alerts + Priority Focus + Weekly Routine */}
+        <div className="grid grid-cols-12 gap-5 items-stretch">
+          <SmartAlertsCard alerts={data.smartAlerts} />
+          <PriorityFocusCard
+            pendingTasks={data.pendingTasks}
+            goals={data.pendingShortTermGoals}
+            onToggleTask={data.handleToggleTask}
+            onQuickAddTask={data.handleQuickAddTask}
+          />
+          <WeeklyRoutineCard
+            routines={data.dailyRoutines}
+            todayStr={data.todayStr}
+            onToggleRoutine={data.handleToggleRoutine}
+          />
+        </div>
+
+        {/* Row 3: Today's Progress + Blue XP Spotlight + Right Metric Rings & Checkpoint */}
+        <div className="grid grid-cols-12 gap-5 items-stretch">
+          <TodayProgressCard
+            habits={data.habits}
+            pendingTasks={data.pendingTasks}
+            todayStr={data.todayStr}
+            onToggleHabit={data.handleToggleHabit}
+            onOpenHabitLog={(habit) => setActiveHabitLog(habit)}
+            onToggleTask={data.handleToggleTask}
+          />
+          <SpotlightXpCard
+            user={user}
+            bestStreak={data.habitStats.bestStreak}
+          />
+          <BentoRightMetrics
+            habitStats={data.habitStats}
+            budgetRing={data.budgetRing}
+            nextCheckpoint={data.nextCheckpoint}
+            onConfirmCheckpoint={data.handleConfirmCheckpoint}
+          />
+        </div>
       </div>
 
       {activeHabitLog && (
@@ -116,7 +129,7 @@ const Dashboard = () => {
           onSave={data.handleLogHabit}
         />
       )}
-    </div>
+    </>
   );
 };
 
