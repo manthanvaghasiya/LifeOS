@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { motion as Motion } from 'framer-motion';
 import {
   LayoutGrid, Receipt, Target, BookOpen, Repeat,
   Briefcase, User, Plus, Download, ChevronLeft, ChevronRight, Loader2
@@ -8,7 +9,8 @@ import Papa from 'papaparse';
 import API from '../services/api';
 import { formatCurrency, formatDate } from '../utils/helpers';
 import { useToast } from '../context/ToastContext';
-import { PageContainer, PageHeader, SegmentedTabs, Card, Button } from '../components/ui/ds';
+import { Haptics } from '../utils/haptics';
+import { PageContainer, PageHeader, Card, Button } from '../components/ui/ds';
 import FinancialSummary from '../components/financial/FinancialSummary';
 import TransactionTable from '../components/financial/TransactionTable';
 import TransactionForm from '../components/financial/TransactionForm';
@@ -24,11 +26,11 @@ import { getTransactionScope } from '../utils/transactionFilters';
 const INVESTMENT_TYPES = ['SIP', 'IPO', 'Stocks', 'Mutual Fund', 'Gold', 'FD', 'Liquid Fund', 'Crypto'];
 
 const FINANCE_TABS = [
-  { id: 'overview', label: 'Overview', icon: LayoutGrid },
-  { id: 'transactions', label: 'Transactions', icon: Receipt },
-  { id: 'budgets', label: 'Budgets', icon: Target },
-  { id: 'khata', label: 'Khata', icon: BookOpen },
-  { id: 'bills', label: 'Bills', icon: Repeat },
+  { id: 'overview', label: 'Overview', mobileLabel: 'Overview', icon: LayoutGrid },
+  { id: 'transactions', label: 'Transactions', mobileLabel: 'Ledger', icon: Receipt },
+  { id: 'budgets', label: 'Budgets', mobileLabel: 'Budgets', icon: Target },
+  { id: 'khata', label: 'Khata', mobileLabel: 'Khata', icon: BookOpen },
+  { id: 'bills', label: 'Bills', mobileLabel: 'Bills', icon: Repeat },
 ];
 
 const Financial = () => {
@@ -264,14 +266,40 @@ const Financial = () => {
         }
       />
 
-      <div className="lg:hidden">
-        <SegmentedTabs
-          tabs={FINANCE_TABS}
-          activeTab={activeTab}
-          onChange={setActiveTab}
-          layoutId="finance-section-tabs"
-          ariaLabel="Finance sections"
-        />
+      <div className="lg:hidden -mx-4 px-4 overflow-x-auto no-scrollbar snap-x snap-mandatory">
+        <div role="tablist" aria-label="Finance sections" className="inline-flex items-center gap-1.5 min-w-max pb-0.5">
+          {FINANCE_TABS.map((t) => {
+            const IconComp = t.icon;
+            const isActive = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  if (!isActive) {
+                    Haptics.selection();
+                    setActiveTab(t.id);
+                  }
+                }}
+                className={`relative snap-start min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors active:scale-95 ${
+                  isActive ? 'text-white' : 'bg-surface border border-line text-ink-secondary'
+                }`}
+              >
+                {isActive && (
+                  <Motion.span
+                    layoutId="mobile-finance-tab-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-accent shadow-xs"
+                  />
+                )}
+                <IconComp className="relative z-10 w-4 h-4 shrink-0" strokeWidth={2.2} />
+                <span className="relative z-10">{t.mobileLabel}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {activeTab === 'overview' && (

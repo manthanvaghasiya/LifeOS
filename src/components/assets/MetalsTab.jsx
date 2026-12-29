@@ -11,6 +11,7 @@ import {
   ChartTooltip, CHART_AXIS_TICK, CHART_GRID_PROPS
 } from '../ui/ds';
 import { BROKER_BADGE_STYLES, formatQty, getHoldingMetrics, isMetalAsset } from './assetConstants';
+import InkWell from '../ui/InkWell';
 
 const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, onViewHistory }) => {
   const metalAssets = useMemo(() => assets.filter(isMetalAsset), [assets]);
@@ -168,7 +169,7 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
           </div>
 
           {stats.trendData.length >= 2 ? (
-            <div className="w-full h-48 lg:flex-1 lg:min-h-[196px]">
+            <div className="w-full h-40 lg:flex-1 lg:min-h-[196px]">
               <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                 <AreaChart data={stats.trendData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <defs>
@@ -363,25 +364,24 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
             </table>
           </Card>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden">
+          <div className="space-y-2.5 lg:hidden">
             {metalAssets.map((asset) => {
               const m = getHoldingMetrics(asset);
               const isGain = m.pnl >= 0;
               const brokerStyle = BROKER_BADGE_STYLES[asset.broker] || BROKER_BADGE_STYLES.Other;
 
               return (
-                <Card
+                <InkWell
                   key={asset._id}
-                  variant="interactive"
-                  padding="md"
+                  haptic="light"
                   onClick={() => onViewHistory(asset)}
-                  className="space-y-4"
+                  className="w-full rounded-2xl bg-surface border border-line p-4 text-left shadow-xs space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
                         <Badge tone="warning">{asset.assetClass || asset.category}</Badge>
-                        <span className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${brokerStyle}`}>
+                        <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold leading-none ${brokerStyle}`}>
                           {asset.broker || 'Other'}
                         </span>
                         {m.hitTarget && (
@@ -390,44 +390,50 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
                           </Badge>
                         )}
                       </div>
-                      <h4 className="font-semibold text-[15px] text-ink">{asset.assetName}</h4>
+                      <h4 className="font-semibold text-[15px] text-ink truncate">{asset.assetName}</h4>
                       <p className="num text-[11.5px] text-ink-muted mt-0.5">
                         {formatQty(m.qty, asset.unitType || 'units')}
-                        {m.unitPrice ? ` · Current ${formatCurrency(m.unitPrice)}` : ''}
-                        {asset.targetPurchasePrice ? ` · Target ${formatCurrency(asset.targetPurchasePrice)}` : ''}
+                        {m.unitPrice ? ` · ₹${Number(m.unitPrice).toLocaleString('en-IN')}` : ''}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onUpdatePrice(asset); }} className="p-2 rounded-lg bg-positive-soft text-positive">
-                        <TrendingUp size={15} />
-                      </button>
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(asset); }} className="p-2 rounded-lg bg-subtle text-ink-secondary">
-                        <Pencil size={15} />
-                      </button>
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(asset._id); }} className="p-2 rounded-lg bg-subtle text-ink-secondary hover:text-negative">
-                        <Trash2 size={15} />
-                      </button>
+                    <div className="text-right shrink-0">
+                      <div className="num text-[15.5px] font-bold text-ink">{formatCurrency(m.currentValue)}</div>
+                      {m.hasCostBasis && (
+                        <div className={`num text-[11.5px] font-semibold mt-0.5 ${isGain ? 'text-positive' : 'text-negative'}`}>
+                          {isGain ? '+' : '−'}{formatCurrency(Math.abs(m.pnl))}
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-line">
-                    <div>
-                      <div className="text-[10px] font-semibold uppercase text-ink-muted">Current</div>
-                      <div className="num text-[14px] font-semibold text-ink">{formatCurrency(m.currentValue)}</div>
+                  <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-line">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onEdit(asset); }}
+                        aria-label={`Edit ${asset.assetName}`}
+                        className="w-9 h-9 rounded-full bg-subtle text-ink-secondary inline-flex items-center justify-center active:scale-90"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onDelete(asset._id); }}
+                        aria-label={`Delete ${asset.assetName}`}
+                        className="w-9 h-9 rounded-full bg-subtle text-ink-muted hover:text-negative inline-flex items-center justify-center active:scale-90"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                    <div>
-                      <div className="text-[10px] font-semibold uppercase text-ink-muted">Avg Cost</div>
-                      <div className="num text-[13.5px] text-ink-secondary">
-                        {m.avgBuyPrice ? formatCurrency(m.avgBuyPrice) : (m.hasCostBasis ? formatCurrency(m.invested) : '—')}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[10px] font-semibold uppercase text-ink-muted">P&amp;L</div>
-                      <div className={`num text-[13.5px] font-semibold ${!m.hasCostBasis ? 'text-ink-muted' : isGain ? 'text-positive' : 'text-negative'}`}>
-                        {m.hasCostBasis ? `${isGain ? '+' : '−'}${formatCurrency(Math.abs(m.pnl))}` : '—'}
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onUpdatePrice(asset); }}
+                      className="min-h-[38px] px-4 rounded-full bg-positive-soft text-positive text-[12.5px] font-semibold inline-flex items-center gap-1.5 active:scale-95"
+                    >
+                      <TrendingUp className="w-3.5 h-3.5" />
+                      <span>Update Price</span>
+                    </button>
                   </div>
-                </Card>
+                </InkWell>
               );
             })}
           </div>

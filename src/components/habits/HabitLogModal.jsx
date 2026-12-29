@@ -226,22 +226,23 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
               <button
                 type="button"
                 onClick={() => adjustValue(-step)}
-                className="w-11 h-11 rounded-xl bg-subtle hover:bg-accent-soft text-ink-secondary hover:text-accent border border-line flex items-center justify-center transition active:scale-95 shrink-0"
+                className="w-12 h-12 lg:w-11 lg:h-11 rounded-2xl lg:rounded-xl bg-subtle hover:bg-accent-soft text-ink-secondary hover:text-accent border border-line flex items-center justify-center transition active:scale-95 shrink-0"
                 aria-label="Decrease"
               >
                 <Minus className="w-4 h-4" />
               </button>
 
-              <div className="flex-1 flex items-center bg-surface border border-line rounded-xl px-3.5 h-11 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
+              <div className="flex-1 flex items-center bg-surface border border-line rounded-2xl lg:rounded-xl px-3.5 h-12 lg:h-11 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min="0"
                   autoFocus
                   value={valueInput}
                   onChange={(e) => setValueInput(e.target.value)}
                   placeholder="0"
-                  className="num w-full bg-transparent text-[20px] font-bold text-center text-ink outline-none placeholder:text-ink-muted"
+                  className="num w-full bg-transparent text-[22px] lg:text-[20px] font-bold text-center text-ink outline-none placeholder:text-ink-muted"
                 />
                 {habit.unit && (
                   <span className="text-[12px] font-semibold text-ink-muted ml-1.5 whitespace-nowrap">
@@ -253,7 +254,7 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
               <button
                 type="button"
                 onClick={() => adjustValue(step)}
-                className="w-11 h-11 rounded-xl bg-accent hover:bg-accent-hover text-white flex items-center justify-center transition shadow-xs active:scale-95 shrink-0"
+                className="w-12 h-12 lg:w-11 lg:h-11 rounded-2xl lg:rounded-xl bg-accent hover:bg-accent-hover text-white flex items-center justify-center transition shadow-xs active:scale-95 shrink-0"
                 aria-label="Increase"
               >
                 <Plus className="w-4 h-4" />
@@ -266,7 +267,7 @@ const HabitLogModal = ({ isOpen, habit, date, onClose, onSave }) => {
                   key={inc}
                   type="button"
                   onClick={() => adjustValue(inc)}
-                  className="num px-3 py-1 rounded-full text-[11.5px] font-semibold bg-accent-soft text-accent hover:bg-accent hover:text-white transition active:scale-95"
+                  className="num min-h-[40px] lg:min-h-0 px-3.5 lg:px-3 py-1 rounded-full text-[12px] lg:text-[11.5px] font-semibold bg-accent-soft text-accent hover:bg-accent hover:text-white transition active:scale-95"
                 >
                   +{inc}{habit.unit ? ` ${habit.unit}` : ''}
                 </button>

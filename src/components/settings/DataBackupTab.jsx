@@ -117,7 +117,7 @@ const DataBackupTab = ({
               loading={backingUp}
               leftIcon={Download}
               onClick={handleDownloadBackup}
-              className="shrink-0"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 shrink-0"
             >
               Download Backup (.json)
             </Button>
@@ -134,12 +134,12 @@ const DataBackupTab = ({
                 Merge adds missing records safely; Replace overwrites existing data.
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap w-full sm:w-auto">
               <select
                 value={restoreMode}
                 onChange={(e) => setRestoreMode(e.target.value)}
                 aria-label="Restore mode"
-                className="h-9 px-3 rounded-[9px] bg-surface border border-line text-[12px] font-medium text-ink outline-none focus:border-accent"
+                className="flex-1 sm:flex-none min-h-[44px] sm:min-h-0 sm:h-9 px-3 rounded-xl sm:rounded-[9px] bg-surface border border-line text-[12.5px] sm:text-[12px] font-medium text-ink outline-none focus:border-accent"
               >
                 <option value="merge">Merge Mode</option>
                 <option value="replace">Replace All</option>
@@ -151,7 +151,7 @@ const DataBackupTab = ({
                 loading={restoring}
                 leftIcon={Upload}
                 onClick={() => backupInputRef.current?.click()}
-                className="!h-9"
+                className="flex-1 sm:flex-none min-h-[44px] sm:min-h-0 sm:!h-9"
               >
                 Restore (.json)
               </Button>

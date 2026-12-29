@@ -4,7 +4,7 @@ import {
   Check, Plus, Trash2, Pencil, X, Flame, Calendar,
   ChevronLeft, ChevronRight, RotateCcw, ExternalLink,
   MessageSquarePlus, Loader2, ClipboardList, ArrowUp, ArrowDown,
-  Sunrise, Sun, Sunset
+  Sunrise, Sun, Sunset, MoreHorizontal
 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -13,6 +13,20 @@ import { Haptics } from '../../utils/haptics';
 import {
   Card, Button, Badge, ProgressBar, Input, Select, EmptyState,
 } from '../ui/ds';
+import ModalBottomSheet from '../ui/ModalBottomSheet';
+
+const useIsDesktop = () => {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handler = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return isDesktop;
+};
 import {
   ROUTINE_CATEGORIES,
   SHORTCUT_OPTIONS,
@@ -81,9 +95,11 @@ const DailyRoutineTab = ({
   setFormOpenProp,
 }) => {
   const toast = useToast();
+  const isDesktop = useIsDesktop();
   const [catFilter, setCatFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('all');
   const [restoring, setRestoring] = useState(false);
+  const [menuItem, setMenuItem] = useState(null);
 
   // Add / edit form
   const [localShowForm, setLocalShowForm] = useState(false);
@@ -388,7 +404,7 @@ const DailyRoutineTab = ({
           </div>
 
           {showForm && (
-            <form onSubmit={handleSave} className="p-4 rounded-2xl bg-subtle/60 border border-line space-y-3">
+            <form onSubmit={handleSave} className="hidden lg:block p-4 rounded-2xl bg-subtle/60 border border-line space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Input
                   ref={titleRef}
@@ -464,8 +480,275 @@ const DailyRoutineTab = ({
           </div>
         </Card>
 
-        {/* Vertical Timeline List */}
-        <Card padding="none" className="overflow-hidden">
+        {/* MOBILE STRUCTURED-STYLE VERTICAL TIMELINE (< lg) */}
+        <div className="lg:hidden">
+          {filtered.length > 0 ? (
+            <div className="space-y-0">
+              {filtered.map((item, index) => {
+                const isDone = Boolean(item.completedDates?.includes(selectedDate));
+                const isActiveNow = item._id === activeNowId;
+                const isLast = index === filtered.length - 1;
+                const dayNote = item.dailyNotes?.[selectedDate] || '';
+                const slotLabel = item.scheduledTime || String(index + 1).padStart(2, '0');
+
+                return (
+                  <div key={item._id} className="flex items-stretch gap-2.5">
+                    {/* Left Time Pill + Vertical Connecting Line */}
+                    <div className="w-12 flex flex-col items-center shrink-0 pt-2">
+                      <span
+                        className={`num px-1.5 py-1 rounded-lg text-[10.5px] font-bold leading-none whitespace-nowrap ${
+                          isActiveNow
+                            ? 'bg-accent text-white shadow-xs'
+                            : isDone
+                            ? 'bg-positive-soft text-positive'
+                            : 'bg-subtle text-ink-muted border border-line'
+                        }`}
+                      >
+                        {slotLabel}
+                      </span>
+                      {!isLast && (
+                        <div
+                          aria-hidden="true"
+                          className={`w-[2px] flex-1 my-1.5 rounded-full ${
+                            isDone ? 'bg-positive/40' : isActiveNow ? 'bg-accent/40' : 'bg-line'
+                          }`}
+                        />
+                      )}
+                    </div>
+
+                    {/* Right Elevated Routine Block Card */}
+                    <div
+                      className={`flex-1 min-w-0 mb-2.5 rounded-2xl bg-surface border p-3.5 shadow-xs transition-all ${
+                        isActiveNow
+                          ? 'border-accent/60 ring-2 ring-accent/20'
+                          : isDone
+                          ? 'border-positive/25 bg-positive-soft/15'
+                          : 'border-line'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {/* Large 44px Tactile Circular Check Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleToggle(item)}
+                          aria-label={`Toggle ${item.title}`}
+                          className={`w-11 h-11 rounded-full border-2 inline-flex items-center justify-center shrink-0 transition-all active:scale-90 ${
+                            isDone
+                              ? 'bg-positive border-positive text-white shadow-xs'
+                              : isActiveNow
+                              ? 'bg-accent-soft/60 border-accent text-accent'
+                              : 'bg-subtle/60 border-line text-transparent'
+                          }`}
+                        >
+                          <Check className={`w-5 h-5 ${isDone ? '' : isActiveNow ? 'opacity-45' : ''}`} strokeWidth={2.75} />
+                        </button>
+
+                        <div className="flex-1 min-w-0">
+                          <div className={`text-[14.5px] font-semibold leading-snug break-words ${isDone ? 'line-through text-ink-muted' : 'text-ink'}`}>
+                            {item.title}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {isActiveNow && <Badge tone="accent">Now</Badge>}
+                            <Badge tone="neutral">{item.category || 'General'}</Badge>
+                            {item.streak > 0 && (
+                              <span className="num inline-flex items-center gap-0.5 text-[11px] font-semibold text-warning">
+                                <Flame className="w-3 h-3" /> {item.streak}d
+                              </span>
+                            )}
+                          </div>
+                          {item.note && (
+                            <p className="text-[12px] text-ink-secondary mt-1 line-clamp-2">{item.note}</p>
+                          )}
+                          {dayNote && noteOpenId !== item._id && (
+                            <p className="text-[11.5px] font-medium text-accent mt-1">Log: {dayNote}</p>
+                          )}
+                        </div>
+
+                        {/* Clean ••• Overflow Drawer Trigger */}
+                        <button
+                          type="button"
+                          onClick={() => { Haptics.light(); setMenuItem(item); }}
+                          aria-label={`More actions for ${item.title}`}
+                          className="w-9 h-9 rounded-full text-ink-muted hover:bg-subtle inline-flex items-center justify-center shrink-0 active:scale-90"
+                        >
+                          <MoreHorizontal className="w-5 h-5" />
+                        </button>
+                      </div>
+
+                      {noteOpenId === item._id && (
+                        <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-line">
+                          <Input
+                            autoFocus
+                            placeholder="Log today's update..."
+                            value={noteDraft}
+                            onChange={(e) => setNoteDraft(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleSaveNote(item._id)}
+                            className="flex-1"
+                          />
+                          <Button
+                            size="sm"
+                            loading={savingNoteId === item._id}
+                            onClick={() => handleSaveNote(item._id)}
+                            className="min-h-[42px]"
+                          >
+                            Save
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <Card>
+              <EmptyState
+                icon={ClipboardList}
+                title="No routine blocks here"
+                description="Add a daily activity or adjust your category filter."
+                action={<Button size="sm" leftIcon={Plus} onClick={() => setShowForm(true)}>Add Block</Button>}
+              />
+            </Card>
+          )}
+        </div>
+
+        {/* Mobile Action Drawer for Routine Block */}
+        <ModalBottomSheet
+          isOpen={Boolean(menuItem)}
+          onClose={() => setMenuItem(null)}
+          title={menuItem?.title || 'Routine Block'}
+          subtitle={menuItem?.category || 'Daily routine'}
+        >
+          {menuItem && (() => {
+            const fullIdx = dailyItems.findIndex((i) => i._id === menuItem._id);
+            const dayNote = menuItem.dailyNotes?.[selectedDate] || '';
+            return (
+              <div className="space-y-2">
+                {menuItem.linkPath && (
+                  <Link
+                    to={menuItem.linkPath}
+                    onClick={() => setMenuItem(null)}
+                    className="w-full min-h-[48px] px-4 rounded-2xl bg-accent-soft text-accent text-[14px] font-semibold flex items-center gap-3 active:scale-[0.985]"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>Open {SHORTCUT_LABELS[menuItem.linkPath] || 'Shortcut'}</span>
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = menuItem;
+                    setMenuItem(null);
+                    setNoteOpenId(target._id);
+                    setNoteDraft(dayNote);
+                  }}
+                  className="w-full min-h-[48px] px-4 rounded-2xl bg-subtle/80 text-ink text-[14px] font-medium flex items-center gap-3 active:scale-[0.985]"
+                >
+                  <MessageSquarePlus className="w-4 h-4 text-accent" />
+                  <span>{dayNote ? 'Edit Daily Note' : 'Add Daily Note'}</span>
+                </button>
+                {canReorder && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={fullIdx <= 0}
+                      onClick={() => { const t = menuItem; setMenuItem(null); handleMove(t, -1); }}
+                      className="min-h-[48px] px-4 rounded-2xl bg-subtle/80 text-ink text-[13.5px] font-medium flex items-center justify-center gap-2 disabled:opacity-40 active:scale-[0.985]"
+                    >
+                      <ArrowUp className="w-4 h-4" /> Move Up
+                    </button>
+                    <button
+                      type="button"
+                      disabled={fullIdx >= dailyItems.length - 1}
+                      onClick={() => { const t = menuItem; setMenuItem(null); handleMove(t, 1); }}
+                      className="min-h-[48px] px-4 rounded-2xl bg-subtle/80 text-ink text-[13.5px] font-medium flex items-center justify-center gap-2 disabled:opacity-40 active:scale-[0.985]"
+                    >
+                      <ArrowDown className="w-4 h-4" /> Move Down
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = menuItem;
+                    setMenuItem(null);
+                    setEditId(target._id);
+                    setTitle(target.title || '');
+                    setCategory(target.category || 'Operations');
+                    setHint(target.note || '');
+                    setLinkPath(target.linkPath || '');
+                    setShowForm(true);
+                  }}
+                  className="w-full min-h-[48px] px-4 rounded-2xl bg-subtle/80 text-ink text-[14px] font-medium flex items-center gap-3 active:scale-[0.985]"
+                >
+                  <Pencil className="w-4 h-4 text-ink-secondary" />
+                  <span>Edit Block</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = menuItem._id;
+                    setMenuItem(null);
+                    handleDelete(id);
+                  }}
+                  className="w-full min-h-[48px] px-4 rounded-2xl bg-negative-soft text-negative text-[14px] font-semibold flex items-center gap-3 active:scale-[0.985]"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete Block</span>
+                </button>
+              </div>
+            );
+          })()}
+        </ModalBottomSheet>
+
+        {/* Mobile Add/Edit Routine Block Bottom Sheet (< lg only) */}
+        {!isDesktop && (
+          <ModalBottomSheet
+            isOpen={showForm}
+            onClose={resetForm}
+            title={editId ? 'Edit Routine Block' : 'Add Routine Block'}
+            subtitle="Daily recurring activity block"
+            footer={
+              <div className="w-full flex items-center gap-2">
+                <Button variant="secondary" onClick={resetForm} className="flex-1 min-h-[44px]">Cancel</Button>
+                <Button type="submit" form="mobile-routine-form" loading={saving} className="flex-1 min-h-[44px]">
+                  {editId ? 'Update Block' : 'Save Block'}
+                </Button>
+              </div>
+            }
+          >
+            <form id="mobile-routine-form" onSubmit={handleSave} className="space-y-3.5">
+              <Input
+                label="Block Title"
+                required
+                placeholder="e.g. Cold call 5 leads"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <Select
+                label="Category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                options={ROUTINE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
+              <Input
+                label="Note / Checklist Hint"
+                placeholder="Optional note or hint..."
+                value={hint}
+                onChange={(e) => setHint(e.target.value)}
+              />
+              <Select
+                label="App Shortcut (Optional)"
+                value={linkPath}
+                onChange={(e) => setLinkPath(e.target.value)}
+                options={SHORTCUT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              />
+            </form>
+          </ModalBottomSheet>
+        )}
+
+        {/* DESKTOP Vertical Timeline List (lg+) — UNTOUCHED */}
+        <Card padding="none" className="hidden lg:block overflow-hidden">
           {filtered.length > 0 ? (
             <div className="relative py-2">
               {filtered.map((item, index) => {

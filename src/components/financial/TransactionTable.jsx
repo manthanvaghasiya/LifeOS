@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import Papa from 'papaparse';
 import {
-  SlidersHorizontal, Download, ChevronLeft, ChevronRight, Receipt, X, ArrowUpDown,
+  SlidersHorizontal, Download, ChevronLeft, ChevronRight, Receipt, X, ArrowUpDown, Search,
 } from 'lucide-react';
 import { Card, SearchInput, Button, Badge, EmptyState } from '../ui/ds';
+import { Haptics } from '../../utils/haptics';
 import { formatCurrency, formatDate } from '../../utils/helpers';
 import {
   extractPaymentSourceOptions,
@@ -206,8 +207,107 @@ const TransactionTable = ({
 
   return (
     <Card className="overflow-hidden">
-      {/* Sleek Single-Row Desktop Filter Toolbar */}
-      <div className="p-4 border-b border-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Mobile Single-Row Pill Search + Compact Filter Trigger (< lg) */}
+      <div className="lg:hidden p-3.5 border-b border-line space-y-2.5">
+        <div className="flex items-center gap-2">
+          <div className="flex-1 h-11 px-3.5 rounded-full bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 flex items-center gap-2 min-w-0 transition-all">
+            <Search className="w-4 h-4 text-ink-muted shrink-0" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search title, category, bank..."
+              className="flex-1 min-w-0 bg-transparent text-[14px] text-ink placeholder:text-ink-muted outline-none"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => { Haptics.light(); setSearchTerm(''); }}
+                aria-label="Clear search"
+                className="w-6 h-6 rounded-full bg-surface border border-line inline-flex items-center justify-center text-ink-muted shrink-0"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => { Haptics.light(); setFiltersOpen(true); }}
+            className={`relative h-11 px-3.5 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-all ${
+              activeFilterCount > 0
+                ? 'bg-accent-soft border-accent/35 text-accent'
+                : 'bg-surface border-line text-ink'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            <span>Filter</span>
+            {activeFilterCount > 0 && (
+              <span className="num min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-white text-[10.5px] font-bold inline-flex items-center justify-center">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => { Haptics.light(); handleExport(); }}
+            disabled={filteredData.length === 0}
+            aria-label="Export CSV"
+            className="w-11 h-11 rounded-full bg-surface border border-line text-ink-secondary inline-flex items-center justify-center shrink-0 disabled:opacity-40 active:scale-95 transition-transform"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Scope Toggle + Removable Active Filter Chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-0.5 px-0.5">
+          <div className="inline-flex p-0.5 rounded-full bg-subtle border border-line shrink-0">
+            {[
+              { id: 'month', label: 'Month' },
+              { id: 'all', label: 'All' },
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => { Haptics.selection(); setTimeScope(s.id); }}
+                className={`min-h-[32px] px-3 rounded-full text-[11.5px] font-semibold transition-all ${
+                  timeScope === s.id
+                    ? 'bg-surface text-ink shadow-xs border border-line/70'
+                    : 'text-ink-muted'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          {activeChips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => { Haptics.light(); chip.clear(); }}
+              className="shrink-0 min-h-[34px] pl-3 pr-2 rounded-full bg-accent-soft border border-accent/25 text-accent text-[11.5px] font-semibold inline-flex items-center gap-1 active:scale-95 transition-transform"
+            >
+              <span>{chip.label}</span>
+              <X className="w-3 h-3" />
+            </button>
+          ))}
+
+          {activeChips.length > 1 && (
+            <button
+              type="button"
+              onClick={() => { Haptics.light(); resetAll(); }}
+              className="shrink-0 min-h-[34px] px-2.5 text-[11.5px] font-semibold text-ink-muted active:text-ink"
+            >
+              Clear all
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Sleek Single-Row Desktop Filter Toolbar (lg+) — UNTOUCHED */}
+      <div className="hidden lg:flex p-4 border-b border-line flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-1 min-w-0 flex-wrap lg:flex-nowrap">
           <SearchInput
             value={searchTerm}
@@ -319,6 +419,7 @@ const TransactionTable = ({
             items={currentItems}
             selectedSource={selectedSource}
             onEdit={onEdit}
+            onDuplicate={onDuplicate}
             onDelete={onDelete}
           />
         </>

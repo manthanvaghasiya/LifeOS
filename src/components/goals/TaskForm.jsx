@@ -20,6 +20,7 @@ const toDateInput = (d) => {
 const TaskForm = ({
   onAddTask,
   onSaveTask,
+  onDeleteTask,
   onTaskCreated,
   shortTermGoals = [],
   isModal = false,
@@ -138,8 +139,28 @@ const TaskForm = ({
         title={initialData ? 'Edit Task' : 'New Task'}
         subtitle="Capture action items with priority, due date, and optional goal link."
         size="lg"
+        footer={
+          <div className="w-full flex items-center gap-2 justify-end">
+            {initialData && onDeleteTask && (
+              <Button
+                variant="danger"
+                onClick={() => {
+                  onClose?.();
+                  onDeleteTask(initialData);
+                }}
+                className="min-h-[44px] lg:min-h-0 mr-auto"
+              >
+                Delete
+              </Button>
+            )}
+            <Button variant="secondary" onClick={onClose} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">Cancel</Button>
+            <Button type="submit" form="lifeos-task-modal-form" loading={submitting} leftIcon={initialData ? Save : Plus} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">
+              {initialData ? 'Update Task' : 'Create Task'}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form id="lifeos-task-modal-form" onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="space-y-4">
               <Input
@@ -205,13 +226,6 @@ const TaskForm = ({
                 </span>
               </label>
             </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-line">
-            <Button variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button type="submit" loading={submitting} leftIcon={initialData ? Save : Plus}>
-              {initialData ? 'Update Task' : 'Create Task'}
-            </Button>
           </div>
         </form>
       </ResponsiveModal>

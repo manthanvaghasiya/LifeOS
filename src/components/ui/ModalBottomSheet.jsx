@@ -3,11 +3,15 @@ import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { Haptics } from '../../utils/haptics';
+import { useKeyboardViewport } from '../../hooks/useKeyboardViewport';
+
+const MotionDiv = motion.div;
 
 /**
- * ModalBottomSheet Component
- * Mimics Flutter's showModalBottomSheet widget with swipe-down-to-dismiss gesture,
- * spring dampening, backdrop blur, and safe area inset protection.
+ * ModalBottomSheet — Flagship Flutter-grade native bottom sheet.
+ * Includes spring physics tuned for zero bounce jitter, swipe-down-to-dismiss with
+ * velocity threshold, sticky header & sticky footer, Soft Blue Bento surfaces,
+ * and dynamic Android virtual keyboard awareness via useKeyboardViewport.
  */
 export const ModalBottomSheet = ({
   isOpen,
@@ -15,10 +19,12 @@ export const ModalBottomSheet = ({
   title,
   subtitle,
   children,
+  footer,
   showCloseButton = true,
-  maxHeight = 'max-h-[85vh]',
+  maxHeight = 'max-h-[88dvh]',
 }) => {
-  // Lock document scroll when modal is open
+  const { keyboardHeight, isKeyboardOpen } = useKeyboardViewport();
+
   useEffect(() => {
     if (isOpen) {
       Haptics.light();
@@ -34,86 +40,111 @@ export const ModalBottomSheet = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end">
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-end"
+          style={{
+            paddingBottom: isKeyboardOpen ? `${keyboardHeight}px` : undefined,
+          }}
+        >
           {/* Backdrop Scrim */}
-          <motion.div
+          <MotionDiv
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
             onClick={() => {
               Haptics.light();
               onClose();
             }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm -z-10"
+            className="fixed inset-0 bg-[#0E121B]/55 backdrop-blur-[3px] -z-10"
           />
 
           {/* Draggable Sheet Surface */}
-          <motion.div
+          <MotionDiv
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{
               type: 'spring',
-              damping: 32,
-              stiffness: 340,
+              stiffness: 380,
+              damping: 36,
               mass: 0.85,
             }}
             drag="y"
-            dragConstraints={{ top: 0 }}
-            dragElastic={0.12}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.04, bottom: 0.45 }}
             onDragEnd={(_, info) => {
-              // Flick down or pulled down past threshold -> dismiss
-              if (info.offset.y > 100 || info.velocity.y > 550) {
+              if (info.offset.y > 95 || info.velocity.y > 500) {
                 Haptics.light();
                 onClose();
               }
             }}
-            className={`w-full bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 rounded-t-[28px] shadow-2xl flex flex-col ${maxHeight} relative z-10 overflow-hidden`}
-            style={{
-              paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 1rem)',
-            }}
+            className={`w-full bg-surface border-t border-line rounded-t-[28px] shadow-[0_-10px_40px_rgba(15,23,42,0.18)] flex flex-col ${maxHeight} relative z-10 overflow-hidden will-change-transform`}
           >
-            {/* Grab Handle */}
-            <div className="w-full flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing select-none">
-              <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 hover:bg-slate-400 dark:hover:bg-slate-600 transition-colors" />
+            {/* Top Grab Handle Pill */}
+            <div className="w-full flex justify-center pt-2.5 pb-1.5 cursor-grab active:cursor-grabbing select-none shrink-0">
+              <div className="w-10 h-1 rounded-full bg-line dark:bg-[#3A465F] transition-colors" />
             </div>
 
-            {/* Header */}
+            {/* Sticky Header */}
             {(title || showCloseButton) && (
-              <div className="flex items-center justify-between px-6 pb-3 pt-1 border-b border-slate-100 dark:border-slate-800/80">
-                <div>
+              <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-1 border-b border-line shrink-0">
+                <div className="min-w-0">
                   {title && (
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                    <h3 className="text-[16px] font-semibold text-ink tracking-[-0.015em] truncate">
                       {title}
                     </h3>
                   )}
                   {subtitle && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-[12px] text-ink-muted mt-0.5 truncate">
                       {subtitle}
                     </p>
                   )}
                 </div>
                 {showCloseButton && (
                   <button
+                    type="button"
                     onClick={() => {
                       Haptics.light();
                       onClose();
                     }}
-                    className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 transition-colors active:scale-90"
+                    className="w-8 h-8 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink bg-subtle transition-all active:scale-90 shrink-0"
                     aria-label="Close bottom sheet"
                   >
-                    <X size={18} />
+                    <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
             )}
 
-            {/* Content Body */}
-            <div className="p-6 overflow-y-auto overscroll-contain flex-1 no-scrollbar [-webkit-overflow-scrolling:touch]">
+            {/* Scrollable Body */}
+            <div
+              className="px-5 py-4 overflow-y-auto overscroll-contain flex-1 no-scrollbar [-webkit-overflow-scrolling:touch]"
+              style={{
+                paddingBottom: footer
+                  ? '1rem'
+                  : isKeyboardOpen
+                  ? '1rem'
+                  : 'max(env(safe-area-inset-bottom, 0px), 1.25rem)',
+              }}
+            >
               {children}
             </div>
-          </motion.div>
+
+            {/* Sticky Action Footer (Always visible above Android keyboard) */}
+            {footer && (
+              <div
+                className="px-5 pt-3 border-t border-line bg-surface shrink-0"
+                style={{
+                  paddingBottom: isKeyboardOpen
+                    ? '0.75rem'
+                    : 'max(env(safe-area-inset-bottom, 0px), 0.9rem)',
+                }}
+              >
+                {footer}
+              </div>
+            )}
+          </MotionDiv>
         </div>
       )}
     </AnimatePresence>

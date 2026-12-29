@@ -1,12 +1,26 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion as Motion } from 'framer-motion';
 import {
-  X, ArrowRight, CreditCard, Tag, Check, Banknote, Loader2,
+  X, ArrowRight, CreditCard, Tag, Check, Banknote, Loader2, ChevronDown, Plus,
 } from 'lucide-react';
 import API from '../../services/api';
 import useCategories from '../../hooks/useCategories';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
+import ModalBottomSheet from '../ui/ModalBottomSheet';
+
+const useIsDesktop = () => {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handler = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return isDesktop;
+};
 
 const getTodayLocal = () => {
   const d = new Date();
@@ -15,7 +29,9 @@ const getTodayLocal = () => {
 
 const TransactionForm = ({ onClose, onSuccess, initialData }) => {
   const toast = useToast();
+  const isDesktop = useIsDesktop();
   const [txType, setTxType] = useState('expense');
+  const [showAllMobileCats, setShowAllMobileCats] = useState(false);
   const {
     expenseCategories,
     incomeCategories,
@@ -257,6 +273,435 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
     !formData.amount ||
     (formData.paymentMode === 'Bank' && !formData.bankAccountName) ||
     (txType === 'transfer' && formData.transferTo === 'Bank' && !formData.transferToAccountName);
+
+  // Mobile-only native Flutter bottom sheet (< lg)
+  if (!isDesktop) {
+    const visibleMobileCats = showAllMobileCats ? currentCategories : currentCategories.slice(0, 6);
+    const hasMoreCats = currentCategories.length > 6;
+
+    const mobileFooter = (
+      <button
+        type="submit"
+        form="lifeos-tx-drawer-form"
+        disabled={submitDisabled}
+        className="w-full h-12 rounded-2xl bg-accent hover:bg-accent-hover disabled:opacity-45 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.985] transition-all"
+      >
+        {loading ? (
+          <>
+            <Loader2 className="w-[18px] h-[18px] animate-spin" />
+            <span>{isEditing ? 'Updating...' : 'Saving...'}</span>
+          </>
+        ) : (
+          <>
+            <Check className="w-[18px] h-[18px]" strokeWidth={2.5} />
+            <span>
+              {isEditing ? 'Update Transaction' : `Save ${txType === 'income' ? 'Income' : txType === 'transfer' ? 'Transfer' : 'Expense'}`}
+              {Number(formData.amount) > 0 ? ` · ₹${Number(formData.amount).toLocaleString('en-IN')}` : ''}
+            </span>
+          </>
+        )}
+      </button>
+    );
+
+    return (
+      <ModalBottomSheet
+        isOpen
+        onClose={onClose}
+        title={isEditing ? 'Edit Transaction' : initialData ? 'Duplicate Transaction' : 'New Transaction'}
+        subtitle="Log income, expenses, transfers, or investments"
+        footer={mobileFooter}
+        maxHeight="max-h-[94dvh]"
+      >
+        <form
+          ref={formRef}
+          id="lifeos-tx-drawer-form"
+          onSubmit={handleSubmit}
+          className="space-y-4"
+        >
+          {/* Smooth Segmented Expense / Income / Transfer Switcher */}
+          <div className="grid grid-cols-3 gap-1 p-1 bg-subtle border border-line rounded-2xl">
+            {[
+              { id: 'expense', label: 'Expense', activeText: 'text-negative' },
+              { id: 'income', label: 'Income', activeText: 'text-positive' },
+              { id: 'transfer', label: 'Transfer', activeText: 'text-accent' },
+            ].map((item) => {
+              const active = txType === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => { Haptics.selection(); setTxType(item.id); }}
+                  className={`relative min-h-[44px] rounded-xl text-[13px] font-semibold transition-colors ${
+                    active ? item.activeText : 'text-ink-muted'
+                  }`}
+                >
+                  {active && (
+                    <Motion.span
+                      layoutId="mobile-tx-type-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-surface border border-line shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Oversized Centered ₹ Amount Hero */}
+          <div className="rounded-3xl bg-subtle/80 border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 px-4 py-4 flex flex-col items-center gap-2 transition-all">
+            <div className="inline-flex items-baseline justify-center gap-1 max-w-full">
+              <span className={`text-[28px] font-bold ${currencyColor}`}>₹</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                pattern="[0-9]*\.?[0-9]*"
+                placeholder="0"
+                autoFocus={!isEditing}
+                aria-label="Transaction amount"
+                value={formData.amount}
+                onChange={(e) => {
+                  const cleaned = e.target.value.replace(/[^0-9.]/g, '');
+                  const parts = cleaned.split('.');
+                  const val = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : cleaned;
+                  setFormData((prev) => ({ ...prev, amount: val }));
+                }}
+                className={`num w-44 bg-transparent text-[40px] leading-none font-bold tracking-[-0.03em] text-center outline-none placeholder:text-ink-muted/40 ${amountColor}`}
+              />
+            </div>
+
+            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-surface border border-line mt-1">
+              {['personal', 'business'].map((sc) => (
+                <button
+                  key={sc}
+                  type="button"
+                  onClick={() => { Haptics.selection(); setFormData((prev) => ({ ...prev, scope: sc })); }}
+                  className={`min-h-[34px] px-4 rounded-full text-[12px] font-semibold transition-all ${
+                    formData.scope === sc
+                      ? sc === 'business'
+                        ? 'bg-warning-soft text-warning'
+                        : 'bg-accent-soft text-accent'
+                      : 'text-ink-muted'
+                  }`}
+                >
+                  {sc === 'business' ? 'Business' : 'Personal'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Description */}
+          <div className="flex items-center gap-2.5 h-12 px-4 rounded-2xl bg-surface border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
+            <Tag className="w-4 h-4 text-ink-muted shrink-0" />
+            <input
+              type="text"
+              placeholder="What is this for?"
+              className="flex-1 min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted"
+              value={formData.title}
+              onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
+            />
+          </div>
+
+          {/* Horizontally Scrollable Quick Category Chips + More Expand */}
+          {txType !== 'transfer' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <span className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Category
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { Haptics.light(); setIsAddingCat((v) => !v); }}
+                  className="text-[12px] font-semibold text-accent inline-flex items-center gap-0.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isAddingCat ? 'Cancel' : 'Custom'}</span>
+                </button>
+              </div>
+
+              {isAddingCat && (
+                <div className="flex gap-2">
+                  <input
+                    autoFocus
+                    type="text"
+                    placeholder="New category name"
+                    className="flex-1 h-11 px-3.5 rounded-2xl bg-surface border border-line text-[14px] text-ink outline-none focus:border-accent"
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCategory}
+                    aria-label="Add custom category"
+                    className="w-11 h-11 rounded-2xl bg-accent text-white inline-flex items-center justify-center shrink-0 active:scale-95"
+                  >
+                    <Check className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              <div className={showAllMobileCats ? 'flex flex-wrap gap-2' : 'flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5'}>
+                {visibleMobileCats.map((cat) => {
+                  const active = formData.category === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => { Haptics.selection(); setFormData((prev) => ({ ...prev, category: cat })); }}
+                      className={`shrink-0 min-h-[44px] px-4 rounded-2xl text-[13px] font-semibold border transition-all active:scale-95 ${
+                        active
+                          ? txType === 'income'
+                            ? 'bg-positive-soft text-positive border-positive/40'
+                            : 'bg-accent border-accent text-white shadow-xs'
+                          : 'bg-surface border-line text-ink-secondary'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+
+                {hasMoreCats && (
+                  <button
+                    type="button"
+                    onClick={() => { Haptics.light(); setShowAllMobileCats((v) => !v); }}
+                    className="shrink-0 min-h-[44px] px-3.5 rounded-2xl bg-subtle border border-line text-[12.5px] font-semibold text-ink-secondary inline-flex items-center gap-1 active:scale-95"
+                  >
+                    <span>{showAllMobileCats ? 'Less' : `More (${currentCategories.length - 6})`}</span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showAllMobileCats ? 'rotate-180' : ''}`} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 2-Col Date & Payment Mode + Bank Pills */}
+          {txType !== 'transfer' && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="date"
+                  aria-label="Date"
+                  className="min-h-[52px] px-3.5 rounded-2xl bg-surface border border-line text-[14px] num font-medium text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+                  value={formData.date}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, date: e.target.value }))}
+                />
+
+                <div className="grid grid-cols-2 p-1 bg-subtle border border-line rounded-2xl min-h-[52px]">
+                  {['Bank', 'Cash'].map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => { Haptics.selection(); setFormData((prev) => ({ ...prev, paymentMode: mode })); }}
+                      className={`min-h-[44px] rounded-xl inline-flex items-center justify-center gap-1 text-[13px] font-semibold transition-all ${
+                        formData.paymentMode === mode
+                          ? 'bg-surface text-ink shadow-xs border border-line'
+                          : 'text-ink-muted'
+                      }`}
+                    >
+                      {mode === 'Bank' ? <CreditCard className="w-3.5 h-3.5" /> : <Banknote className="w-3.5 h-3.5" />}
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {formData.paymentMode === 'Bank' && (
+                <div className="space-y-2">
+                  <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
+                    {bankAccounts.map((bank) => {
+                      const active = formData.bankAccountName === bank;
+                      return (
+                        <button
+                          key={bank}
+                          type="button"
+                          onClick={() => { Haptics.selection(); setFormData((prev) => ({ ...prev, bankAccountName: bank })); }}
+                          className={`shrink-0 min-h-[44px] px-4 rounded-2xl text-[13px] font-semibold border transition-all active:scale-95 ${
+                            active
+                              ? 'bg-accent-soft border-accent/40 text-accent'
+                              : 'bg-surface border-line text-ink-secondary'
+                          }`}
+                        >
+                          {bank}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => { Haptics.light(); setIsAddingBank((v) => !v); }}
+                      className="shrink-0 min-h-[44px] px-3.5 rounded-2xl bg-subtle border border-line text-[12.5px] font-semibold text-ink-secondary inline-flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Bank</span>
+                    </button>
+                  </div>
+
+                  {isAddingBank && (
+                    <div className="flex gap-2">
+                      <input
+                        autoFocus
+                        type="text"
+                        placeholder="e.g. Kotak Mahindra, HDFC"
+                        className="flex-1 h-11 px-3.5 rounded-2xl bg-surface border border-line text-[14px] text-ink outline-none focus:border-accent"
+                        value={customBank}
+                        onChange={(e) => setCustomBank(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddBank}
+                        aria-label="Save bank account"
+                        className="w-11 h-11 rounded-2xl bg-accent text-white inline-flex items-center justify-center shrink-0 active:scale-95"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Transfer Flow */}
+          {txType === 'transfer' && (
+            <div className="space-y-3.5">
+              <input
+                type="date"
+                aria-label="Transfer date"
+                className="w-full h-12 px-4 rounded-2xl bg-surface border border-line text-[14px] num font-medium text-ink outline-none focus:border-accent"
+                value={formData.date}
+                onChange={(e) => setFormData((prev) => ({ ...prev, date: e.target.value }))}
+              />
+
+              <div className="grid grid-cols-[1fr,auto,1fr] items-start gap-2">
+                <div className="space-y-2">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">From</span>
+                  <select
+                    className="w-full h-12 px-3 rounded-2xl bg-surface border border-line text-[13.5px] font-medium text-ink outline-none"
+                    value={formData.paymentMode}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, paymentMode: e.target.value }))}
+                  >
+                    <option value="Bank">Bank</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Investment">Investment</option>
+                  </select>
+                  {formData.paymentMode === 'Bank' && (
+                    <select
+                      className="w-full h-11 px-3 rounded-2xl bg-surface border border-line text-[13px] text-ink outline-none"
+                      value={formData.bankAccountName}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, bankAccountName: e.target.value }))}
+                    >
+                      {bankAccounts.map((b) => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                  )}
+                </div>
+
+                <div className="pt-9 text-ink-muted">
+                  <ArrowRight className="w-4 h-4" />
+                </div>
+
+                <div className="space-y-2">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">To</span>
+                  <select
+                    className="w-full h-12 px-3 rounded-2xl bg-surface border border-line text-[13.5px] font-medium text-ink outline-none"
+                    value={formData.transferTo}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, transferTo: e.target.value }))}
+                  >
+                    <option value="Bank">Bank</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Investment">Investment</option>
+                  </select>
+                  {formData.transferTo === 'Bank' && (
+                    <select
+                      className="w-full h-11 px-3 rounded-2xl bg-surface border border-line text-[13px] text-ink outline-none"
+                      value={formData.transferToAccountName}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, transferToAccountName: e.target.value }))}
+                    >
+                      {bankAccounts.map((b) => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              {(formData.transferTo === 'Investment' || formData.paymentMode === 'Investment') && (
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-muted">Investment Type</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingInv((v) => !v)}
+                      className="text-[12px] font-semibold text-accent"
+                    >
+                      {isAddingInv ? 'Cancel' : '+ Custom'}
+                    </button>
+                  </div>
+                  {isAddingInv && (
+                    <div className="flex gap-2">
+                      <input
+                        autoFocus
+                        type="text"
+                        placeholder="e.g. Real Estate"
+                        className="flex-1 h-11 px-3.5 rounded-2xl bg-surface border border-line text-[14px] text-ink outline-none"
+                        value={customInv}
+                        onChange={(e) => setCustomInv(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddInvestment}
+                        aria-label="Add investment type"
+                        className="w-11 h-11 rounded-2xl bg-accent text-white inline-flex items-center justify-center shrink-0"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
+                    {investmentTypes.map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => { Haptics.selection(); setFormData((prev) => ({ ...prev, investmentType: type })); }}
+                        className={`shrink-0 min-h-[44px] px-4 rounded-2xl text-[13px] font-semibold border transition-all active:scale-95 ${
+                          formData.investmentType === type
+                            ? 'bg-accent-soft border-accent/40 text-accent'
+                            : 'bg-surface border-line text-ink-secondary'
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {formData.paymentMode === 'Investment' && formData.transferTo === 'Bank' && (
+                <div className="bg-positive-soft/60 p-4 rounded-2xl border border-positive/25 space-y-3">
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={isWithdrawalWithProfit}
+                      onChange={(e) => setIsWithdrawalWithProfit(e.target.checked)}
+                      className="w-4 h-4 rounded accent-emerald-600"
+                    />
+                    <span className="text-[13.5px] font-semibold text-positive">Include Profit Split?</span>
+                  </label>
+                  {isWithdrawalWithProfit && (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="Profit Amount (₹)"
+                      className="w-full h-12 px-4 rounded-2xl bg-surface border border-line num font-semibold text-[15px] text-ink outline-none"
+                      value={formData.profitAmount}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, profitAmount: Number(e.target.value.replace(/[^0-9.]/g, '')) }))}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </form>
+      </ModalBottomSheet>
+    );
+  }
 
   return (
     <div

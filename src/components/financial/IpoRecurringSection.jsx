@@ -9,6 +9,21 @@ import API from '../../services/api';
 import { formatCurrency } from '../../utils/helpers';
 import { useToast } from '../../context/ToastContext';
 import { Card, KpiCard, Badge, Button, Input, Select, EmptyState } from '../ui/ds';
+import ModalBottomSheet from '../ui/ModalBottomSheet';
+import { Haptics } from '../../utils/haptics';
+
+const useIsDesktop = () => {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handler = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return isDesktop;
+};
 
 const getCurrentMonthStr = () => {
   const now = new Date();
@@ -24,6 +39,7 @@ const getOrdinal = (n) => {
 
 const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTransactionCreated }) => {
   const toast = useToast();
+  const isDesktop = useIsDesktop();
   const currentMonthStr = getCurrentMonthStr();
   const todayDay = new Date().getDate();
   const defaultBank = bankAccounts[0] || '';
@@ -197,6 +213,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
       if (res.data?.transaction && onTransactionCreated) {
         onTransactionCreated(res.data.transaction);
       }
+      Haptics.success();
       toast.success(`Logged "${item.title}" to Finance!`);
     } catch (err) {
       console.error(err);
@@ -301,8 +318,30 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
         </div>
       </Card>
 
-      {/* 4-Column Desktop KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* Mobile Compact Summary Pills (< lg) */}
+      <div className="lg:hidden grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl bg-surface border border-line p-3.5 shadow-xs">
+          <div className="text-[11px] font-semibold text-ink-muted">Pending Bills</div>
+          <div className="num text-[22px] font-bold text-ink mt-0.5 leading-tight">
+            {stats.duePendingCount}
+          </div>
+          <div className="num text-[11px] font-medium text-warning mt-1 truncate">
+            {stats.duePendingCount > 0 ? `${formatCurrency(stats.pendingAmount)} left` : 'All caught up'}
+          </div>
+        </div>
+        <div className="rounded-2xl bg-surface border border-line p-3.5 shadow-xs">
+          <div className="text-[11px] font-semibold text-ink-muted">Monthly Total</div>
+          <div className="num text-[19px] font-bold text-ink mt-1 leading-tight truncate">
+            {formatCurrency(stats.billTotal)}
+          </div>
+          <div className="num text-[11px] font-medium text-positive mt-1 truncate">
+            {stats.paidCount} paid this month
+          </div>
+        </div>
+      </div>
+
+      {/* 4-Column Desktop KPI Strip (lg+) — UNTOUCHED */}
+      <div className="hidden lg:grid lg:grid-cols-4 gap-4">
         <KpiCard
           label="Monthly Bills & Subs"
           value={formatCurrency(stats.billTotal)}
@@ -364,7 +403,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
         </div>
 
         {showRecForm && (
-          <Card padding="md" className="bg-subtle/40 border-line">
+          <Card padding="md" className="hidden lg:block bg-subtle/40 border-line">
             <form onSubmit={handleSaveRec} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div className="sm:col-span-2">
@@ -471,6 +510,103 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
               </div>
             </form>
           </Card>
+        )}
+
+        {/* Mobile Add/Edit Bill Bottom Sheet (< lg only) */}
+        {!isDesktop && (
+          <ModalBottomSheet
+            isOpen={showRecForm}
+            onClose={resetRecForm}
+            title={editRecId ? 'Edit Recurring Bill' : 'Add Recurring Bill'}
+            subtitle="1-tap monthly logging straight into Finance"
+            footer={
+              <div className="w-full flex items-center gap-2">
+                <Button variant="secondary" onClick={resetRecForm} className="flex-1 min-h-[44px]">
+                  Cancel
+                </Button>
+                <Button type="submit" form="mobile-recurring-form" loading={savingRec} leftIcon={Save} className="flex-1 min-h-[44px]">
+                  {editRecId ? 'Update' : 'Save Bill'}
+                </Button>
+              </div>
+            }
+          >
+            <form id="mobile-recurring-form" onSubmit={handleSaveRec} className="space-y-3.5">
+              <Input
+                label="Title"
+                required
+                placeholder="e.g. WiFi Bill, Rent, SaaS"
+                value={recForm.title}
+                onChange={(e) => setRecForm({ ...recForm, title: e.target.value })}
+              />
+              <div className="grid grid-cols-2 gap-2.5">
+                <Input
+                  label="Amount (₹)"
+                  type="number"
+                  inputMode="decimal"
+                  min="1"
+                  step="any"
+                  required
+                  placeholder="0"
+                  value={recForm.amount}
+                  onChange={(e) => setRecForm({ ...recForm, amount: e.target.value })}
+                  inputClassName="num"
+                />
+                <Input
+                  label="Due Day (1–31)"
+                  type="number"
+                  min="1"
+                  max="31"
+                  required
+                  value={recForm.dayOfMonth}
+                  onChange={(e) => setRecForm({ ...recForm, dayOfMonth: e.target.value })}
+                  inputClassName="num"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Select
+                  label="Type"
+                  value={recForm.kind}
+                  onChange={(e) => {
+                    const k = e.target.value;
+                    setRecForm((prev) => ({ ...prev, kind: k, category: k === 'income' ? 'Salary' : 'Bills' }));
+                  }}
+                  options={[
+                    { value: 'bill', label: 'Monthly Bill' },
+                    { value: 'subscription', label: 'Subscription' },
+                    { value: 'income', label: 'Recurring Income' },
+                  ]}
+                />
+                <Select
+                  label="Scope"
+                  value={recForm.scope}
+                  onChange={(e) => setRecForm({ ...recForm, scope: e.target.value })}
+                  options={[
+                    { value: 'personal', label: 'Personal' },
+                    { value: 'business', label: 'Business' },
+                  ]}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Select
+                  label="Mode"
+                  value={recForm.paymentMode}
+                  onChange={(e) => setRecForm({ ...recForm, paymentMode: e.target.value })}
+                  options={[
+                    { value: 'Bank', label: 'Bank / UPI' },
+                    { value: 'Cash', label: 'Cash' },
+                  ]}
+                />
+                {recForm.paymentMode === 'Bank' && bankAccounts.length > 0 && (
+                  <Select
+                    label="Bank"
+                    value={recForm.bankAccountName || defaultBank}
+                    onChange={(e) => setRecForm({ ...recForm, bankAccountName: e.target.value })}
+                    options={bankAccounts.map((b) => ({ value: b, label: b }))}
+                  />
+                )}
+              </div>
+            </form>
+          </ModalBottomSheet>
         )}
       </div>
 
@@ -615,46 +751,55 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
                   </table>
                 </div>
 
-                {/* Mobile & Tablet Stacked Rows */}
+                {/* Mobile & Tablet Grouped Fintech Cards (< lg) */}
                 <div className="lg:hidden divide-y divide-line">
                   {group.items.map((item) => {
                     const isLogged = item.lastLoggedMonth === currentMonthStr;
                     const isIncome = item.kind === 'income';
                     const dayStr = String(Number(item.dayOfMonth) || 1).padStart(2, '0');
+                    const isOverdue = !isLogged && (Number(item.dayOfMonth) || 1) < todayDay;
+                    const isDueToday = !isLogged && (Number(item.dayOfMonth) || 1) === todayDay;
 
                     return (
-                      <div key={item._id} className="p-4 space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-3 min-w-0">
-                            <div className="num w-10 h-10 rounded-xl bg-subtle border border-line flex flex-col items-center justify-center leading-none shrink-0">
-                              <span className="text-[13px] font-bold text-ink">{dayStr}</span>
-                              <span className="text-[8.5px] uppercase text-ink-muted mt-0.5">Day</span>
+                      <div key={item._id} className="p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`num w-11 h-11 rounded-2xl border flex flex-col items-center justify-center leading-none shrink-0 ${
+                                isLogged
+                                  ? 'bg-positive-soft/70 border-positive/25 text-positive'
+                                  : isOverdue
+                                  ? 'bg-negative-soft/70 border-negative/25 text-negative'
+                                  : isDueToday
+                                  ? 'bg-warning-soft/70 border-warning/30 text-warning'
+                                  : 'bg-subtle border-line text-ink'
+                              }`}
+                            >
+                              <span className="text-[14px] font-bold">{dayStr}</span>
+                              <span className="text-[8.5px] uppercase font-semibold opacity-75 mt-0.5">Day</span>
                             </div>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-semibold text-[14px] text-ink truncate">{item.title}</span>
-                                <Badge tone="neutral" className="capitalize text-[10px]">{item.kind}</Badge>
-                              </div>
-                              <div className="flex items-center gap-2 mt-1 flex-wrap text-[11.5px] text-ink-muted">
-                                <span>
+                              <div className="text-[14px] font-semibold text-ink truncate">{item.title}</div>
+                              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-subtle border border-line text-[10.5px] font-medium text-ink-secondary">
                                   {item.paymentMode === 'Bank' ? (item.bankAccountName || 'Bank') : 'Cash'}
                                 </span>
                                 {renderStatusBadge(item)}
                               </div>
                             </div>
                           </div>
-                          <span className={`num text-[14.5px] font-semibold shrink-0 ${isIncome ? 'text-positive' : 'text-ink'}`}>
+                          <span className={`num text-[15px] font-bold shrink-0 ${isIncome ? 'text-positive' : 'text-ink'}`}>
                             {isIncome ? '+' : ''}{formatCurrency(item.amount)}
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <div className="flex items-center gap-1">
+                        <div className="flex items-center justify-between gap-2 pl-14">
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => startEditRec(item)}
+                              onClick={() => { Haptics.light(); startEditRec(item); }}
                               aria-label={`Edit ${item.title}`}
-                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle"
+                              className="w-9 h-9 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-accent bg-subtle active:scale-90 transition-transform"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -662,20 +807,29 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
                               type="button"
                               onClick={() => handleDeleteRec(item._id)}
                               aria-label={`Delete ${item.title}`}
-                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft"
+                              className="w-9 h-9 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-negative bg-subtle active:scale-90 transition-transform"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                           {!isLogged && (
-                            <Button
-                              size="sm"
-                              loading={confirmingRecId === item._id}
-                              leftIcon={CheckCircle2}
-                              onClick={() => handleConfirmRec(item)}
+                            <button
+                              type="button"
+                              disabled={confirmingRecId === item._id}
+                              onClick={() => { Haptics.light(); handleConfirmRec(item); }}
+                              className={`min-h-[40px] px-4 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 active:scale-95 transition-all ${
+                                isOverdue || isDueToday
+                                  ? 'bg-accent text-white shadow-xs'
+                                  : 'bg-accent-soft text-accent'
+                              }`}
                             >
-                              Confirm &amp; Log
-                            </Button>
+                              {confirmingRecId === item._id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              )}
+                              <span>Confirm &amp; Log</span>
+                            </button>
                           )}
                         </div>
                       </div>

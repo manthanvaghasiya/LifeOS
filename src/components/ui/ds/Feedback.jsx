@@ -69,7 +69,7 @@ export const ResponsiveModal = ({
   footer,
   size = 'md',
   showCloseButton = true,
-  maxHeight = 'max-h-[85vh]',
+  maxHeight = 'max-h-[88dvh]',
 }) => {
   const isDesktop = useIsDesktop();
 
@@ -95,11 +95,11 @@ export const ResponsiveModal = ({
         onClose={onClose}
         title={title}
         subtitle={subtitle}
+        footer={footer}
         showCloseButton={showCloseButton}
         maxHeight={maxHeight}
       >
         {children}
-        {footer && <div className="pt-4 mt-4 border-t border-line flex items-center gap-2 justify-end">{footer}</div>}
       </ModalBottomSheet>
     );
   }

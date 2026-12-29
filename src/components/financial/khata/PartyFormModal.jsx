@@ -21,8 +21,18 @@ const PartyFormModal = ({
       title={editingPartyId ? 'Edit Party' : 'Add Khata Party'}
       subtitle="Track credit and debit balances per client or vendor."
       size="md"
+      footer={
+        <div className="w-full flex items-center gap-2 justify-end">
+          <Button variant="secondary" onClick={onClose} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">
+            Cancel
+          </Button>
+          <Button type="submit" form="khata-party-form" loading={saving} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">
+            {editingPartyId ? 'Update Party' : 'Save Party'}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form id="khata-party-form" onSubmit={onSubmit} className="space-y-4">
         <Input
           label="Party / Client Name"
           required
@@ -67,6 +77,7 @@ const PartyFormModal = ({
                 type="number"
                 min="0"
                 step="0.01"
+                inputMode="decimal"
                 placeholder="0"
                 value={partyForm.openingAmount}
                 onChange={(e) => setPartyForm((prev) => ({ ...prev, openingAmount: e.target.value }))}
@@ -97,13 +108,6 @@ const PartyFormModal = ({
           value={partyForm.notes}
           onChange={(e) => setPartyForm((prev) => ({ ...prev, notes: e.target.value }))}
         />
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-line">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={saving}>
-            {editingPartyId ? 'Update Party' : 'Save Party'}
-          </Button>
-        </div>
       </form>
     </ResponsiveModal>
   );

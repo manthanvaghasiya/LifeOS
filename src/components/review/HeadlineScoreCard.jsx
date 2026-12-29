@@ -63,7 +63,36 @@ const HeadlineScoreCard = ({ metrics, weekRangeLabel }) => {
 
   return (
     <Card className="overflow-hidden">
-      <div className="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+      {/* MOBILE SPOTIFY-WRAPPED-STYLE CENTERED SCORE CARD (< lg) */}
+      <div className="lg:hidden p-5 flex flex-col items-center text-center gap-4">
+        <Badge tone={badgeTone}>Weekly Digest</Badge>
+        <ScoreRing value={metrics.overallScore} strokeColor={strokeColor} />
+        <div className="space-y-1 max-w-xs">
+          <p className="num text-[11.5px] font-semibold text-ink-muted">{weekRangeLabel}</p>
+          <p className="text-[13.5px] text-ink-secondary leading-snug">{summaryLine}</p>
+        </div>
+
+        {/* 3 Compact Highlight Chips */}
+        <div className="w-full grid grid-cols-3 gap-2 pt-2 border-t border-line">
+          <div className="rounded-2xl bg-subtle/70 border border-line/70 py-2.5 px-2">
+            <div className="text-[10px] font-semibold uppercase text-ink-muted">Routine</div>
+            <div className="num text-[16px] font-bold text-ink mt-0.5">{metrics.routineConsistency}%</div>
+          </div>
+          <div className="rounded-2xl bg-subtle/70 border border-line/70 py-2.5 px-2">
+            <div className="text-[10px] font-semibold uppercase text-ink-muted">Habits</div>
+            <div className="num text-[16px] font-bold text-ink mt-0.5">{metrics.habitConsistency}%</div>
+          </div>
+          <div className="rounded-2xl bg-subtle/70 border border-line/70 py-2.5 px-2">
+            <div className="text-[10px] font-semibold uppercase text-ink-muted">Net</div>
+            <div className={`num text-[13.5px] font-bold mt-1 truncate ${metrics.net >= 0 ? 'text-positive' : 'text-negative'}`}>
+              {metrics.net >= 0 ? '+' : '−'}{formatCurrency(Math.abs(metrics.net))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* DESKTOP EDITORIAL HERO CARD (lg+) — UNTOUCHED */}
+      <div className="hidden lg:grid p-7 grid-cols-12 gap-8 items-center">
         {/* Left: Balanced Score Ring + Editorial Summary */}
         <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-row items-start sm:items-center gap-5 lg:pr-6 lg:border-r lg:border-line">
           <ScoreRing value={metrics.overallScore} strokeColor={strokeColor} />

@@ -95,7 +95,7 @@ const RemindersSettings = () => {
           loading={testing}
           leftIcon={Send}
           onClick={handleTest}
-          className="shrink-0"
+          className="w-full sm:w-auto min-h-[42px] sm:min-h-0 shrink-0"
         >
           Test Alert
         </Button>
@@ -146,7 +146,7 @@ const RemindersSettings = () => {
         </div>
 
         <div className="px-5 sm:px-6 py-3.5 bg-subtle/40 border-t border-line flex justify-end">
-          <Button size="sm" loading={saving} leftIcon={Save} onClick={handleSaveReminders}>
+          <Button size="sm" loading={saving} leftIcon={Save} onClick={handleSaveReminders} className="w-full sm:w-auto min-h-[44px] sm:min-h-0">
             Save &amp; Schedule Reminders
           </Button>
         </div>
@@ -173,7 +173,7 @@ const RemindersSettings = () => {
             className="flex-1"
             inputClassName="font-mono text-[12.5px]"
           />
-          <Button variant="secondary" onClick={handleSaveApiBase} className="shrink-0">
+          <Button variant="secondary" onClick={handleSaveApiBase} className="w-full sm:w-auto min-h-[44px] sm:min-h-0 shrink-0">
             Apply URL
           </Button>
         </div>

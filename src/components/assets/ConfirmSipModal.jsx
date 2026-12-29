@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { CheckCircle2, Link2 } from 'lucide-react';
 import { ResponsiveModal, Input, Button } from '../ui/ds';
 import { formatCurrency } from '../../utils/helpers';
+import { Haptics } from '../../utils/haptics';
 import { getLocalMonthStr } from './assetConstants';
 
 const ConfirmSipModal = ({ sip, linkedAsset, onClose, onConfirm }) => {
@@ -55,7 +56,10 @@ const ConfirmSipModal = ({ sip, linkedAsset, onClose, onConfirm }) => {
       if (numUnits) payload.unitsAllotted = numUnits;
       if (numNav) payload.nav = numNav;
       const ok = await onConfirm(sip, payload);
-      if (ok) onClose();
+      if (ok) {
+        Haptics.success();
+        onClose();
+      }
     } finally {
       setSaving(false);
     }
@@ -68,12 +72,21 @@ const ConfirmSipModal = ({ sip, linkedAsset, onClose, onConfirm }) => {
       title="Confirm & Log SIP"
       subtitle={`${sip.title} · ${currentMonthStr}`}
       size="md"
+      footer={
+        <div className="w-full flex items-center gap-2 justify-end">
+          <Button variant="secondary" onClick={onClose} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">Cancel</Button>
+          <Button type="submit" form="confirm-sip-form" loading={saving} leftIcon={CheckCircle2} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">
+            Confirm &amp; Log SIP
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="confirm-sip-form" onSubmit={handleSubmit} className="space-y-4">
         <Input
           label="SIP Amount (₹)"
           required
           type="number"
+          inputMode="decimal"
           min="1"
           step="any"
           value={amount}
@@ -101,6 +114,7 @@ const ConfirmSipModal = ({ sip, linkedAsset, onClose, onConfirm }) => {
                 <Input
                   label="Units Allotted (Opt)"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="any"
                   placeholder="Auto from NAV"
@@ -111,6 +125,7 @@ const ConfirmSipModal = ({ sip, linkedAsset, onClose, onConfirm }) => {
                 <Input
                   label="Allotment NAV ₹ (Opt)"
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="any"
                   placeholder="Keep current"
@@ -126,13 +141,6 @@ const ConfirmSipModal = ({ sip, linkedAsset, onClose, onConfirm }) => {
         <p className="num text-[12px] text-ink-secondary bg-subtle/70 border border-line rounded-xl p-3">
           {previewNote}
         </p>
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-line">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={saving} leftIcon={CheckCircle2}>
-            Confirm &amp; Log SIP
-          </Button>
-        </div>
       </form>
     </ResponsiveModal>
   );

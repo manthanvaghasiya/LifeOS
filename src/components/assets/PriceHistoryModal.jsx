@@ -90,7 +90,7 @@ const PriceHistoryModal = ({ asset, onClose }) => {
 
           {chartData.length > 0 ? (
             <>
-              <div className="w-full h-64 rounded-2xl border border-line bg-subtle/30 p-3">
+              <div className="w-full h-52 lg:h-64 rounded-2xl border border-line bg-subtle/30 p-2.5 lg:p-3">
                 <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                   <AreaChart data={chartData} margin={{ top: 10, right: 16, left: 4, bottom: 2 }}>
                     <defs>
@@ -142,7 +142,7 @@ const PriceHistoryModal = ({ asset, onClose }) => {
                   <span>Recorded Entries ({tableRows.length})</span>
                   <span>Newest first</span>
                 </div>
-                <div className="max-h-52 overflow-y-auto">
+                <div className="max-h-52 overflow-y-auto overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead className="sticky top-0 bg-surface/95 backdrop-blur-sm border-b border-line">
                       <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">

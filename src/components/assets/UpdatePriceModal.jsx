@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { ResponsiveModal, Button } from '../ui/ds';
 import { formatCurrency } from '../../utils/helpers';
+import { Haptics } from '../../utils/haptics';
 import { formatQty, getHoldingMetrics } from './assetConstants';
 
 const UpdatePriceModal = ({ asset, onClose, onSave }) => {
@@ -33,7 +34,10 @@ const UpdatePriceModal = ({ asset, onClose, onSave }) => {
         ? { unitPrice: numeric, newPrice: previewValue }
         : { newPrice: numeric };
       const ok = await onSave(asset._id, payload);
-      if (ok) onClose();
+      if (ok) {
+        Haptics.success();
+        onClose();
+      }
     } finally {
       setSaving(false);
     }
@@ -46,8 +50,16 @@ const UpdatePriceModal = ({ asset, onClose, onSave }) => {
       title="Update Price / NAV"
       subtitle={`${asset.assetName} · ${formatQty(metrics.qty, asset.unitType || 'units')}`}
       size="sm"
+      footer={
+        <div className="w-full flex items-center gap-2 justify-end">
+          <Button variant="secondary" onClick={onClose} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">Cancel</Button>
+          <Button type="submit" form="update-price-form" loading={saving} leftIcon={TrendingUp} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">
+            Log New Price
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="update-price-form" onSubmit={handleSubmit} className="space-y-4">
         {metrics.qty > 0 && (
           <div className="inline-flex items-center gap-1 p-1 bg-subtle rounded-xl border border-line">
             <button
@@ -90,12 +102,11 @@ const UpdatePriceModal = ({ asset, onClose, onSave }) => {
             <input
               autoFocus
               required
-              type="number"
-              step="any"
-              min="0"
+              type="text"
+              inputMode="decimal"
               value={value}
-              onChange={(e) => setValue(e.target.value)}
-              className="num w-full bg-surface border border-line rounded-xl pl-9 pr-4 py-3 text-[24px] font-bold text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
+              onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ''))}
+              className="num w-full bg-surface border border-line rounded-2xl lg:rounded-xl pl-9 pr-4 py-3 text-[28px] lg:text-[24px] font-bold text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
             />
           </div>
         </div>
@@ -113,13 +124,6 @@ const UpdatePriceModal = ({ asset, onClose, onSave }) => {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-line">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={saving} leftIcon={TrendingUp}>
-            Log New Price
-          </Button>
         </div>
       </form>
     </ResponsiveModal>

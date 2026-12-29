@@ -1,6 +1,7 @@
 import React from 'react';
-import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, Scale, PiggyBank } from 'lucide-react';
+import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, Scale, PiggyBank, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { Card } from '../ui/ds';
+import InkWell from '../ui/InkWell';
 import { formatCurrency } from '../../utils/helpers';
 
 const formatBreakdown = (breakdown) => {
@@ -43,7 +44,122 @@ const FinancialSummary = ({
   const savingsRate = monthlyIncome > 0 ? Math.round((netCashflow / monthlyIncome) * 100) : null;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+    <>
+      {/* Mobile Hero Balance & Cashflow Card (< lg) — Apple Wallet / Jupiter style */}
+      <div className="lg:hidden space-y-3">
+        <div className="rounded-[26px] bg-[#2563EB] text-white p-5 shadow-[0_14px_32px_rgba(37,99,235,0.28)] relative overflow-hidden">
+          <div className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full bg-white/10" />
+          <div className="pointer-events-none absolute -bottom-14 -left-10 w-32 h-32 rounded-full bg-sky-300/15" />
+
+          <div className="relative z-10 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
+                Available Balance · {monthLabel}
+              </div>
+              <div className="num text-[30px] font-bold tracking-[-0.03em] leading-tight mt-1 truncate">
+                {formatCurrency(totalAvailable)}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                <span className="num inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">
+                  Net {netCashflow >= 0 ? '+' : '−'}{formatCurrency(Math.abs(netCashflow))}
+                </span>
+                {savingsRate !== null && (
+                  <span
+                    className={`num inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      savingsRate >= 0
+                        ? 'bg-[#2DD4BF]/25 text-[#99F6E4]'
+                        : 'bg-[#FB7185]/25 text-[#FECDD3]'
+                    }`}
+                  >
+                    {savingsRate}% saved
+                  </span>
+                )}
+              </div>
+            </div>
+            <span className="w-10 h-10 rounded-2xl bg-white/15 inline-flex items-center justify-center shrink-0">
+              <Wallet className="w-[18px] h-[18px]" />
+            </span>
+          </div>
+
+          {/* Side-by-side Inflow & Outflow Sub-Pills */}
+          <div className="relative z-10 grid grid-cols-2 gap-2.5 mt-4">
+            <div className="rounded-2xl bg-white/14 backdrop-blur-sm border border-white/15 px-3.5 py-2.5 flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-[#2DD4BF]/20 text-[#5EEAD4] inline-flex items-center justify-center shrink-0">
+                <ArrowDownLeft className="w-4 h-4" strokeWidth={2.5} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[10.5px] font-medium text-white/75">Inflow</div>
+                <div className="num text-[14.5px] font-bold truncate">
+                  {formatCurrency(monthlyIncome)}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/14 backdrop-blur-sm border border-white/15 px-3.5 py-2.5 flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-[#FB7185]/20 text-[#FDA4AF] inline-flex items-center justify-center shrink-0">
+                <ArrowUpRight className="w-4 h-4" strokeWidth={2.5} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[10.5px] font-medium text-white/75">Outflow</div>
+                <div className="num text-[14.5px] font-bold truncate">
+                  {formatCurrency(monthlyExpenses)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Scrollable Wallet Source Chips */}
+        <div className="-mx-4 px-4 overflow-x-auto no-scrollbar">
+          <div className="inline-flex items-center gap-2 min-w-max pb-0.5">
+            {bankList.length > 0 ? (
+              bankList.map((b) => (
+                <InkWell
+                  key={b.name}
+                  haptic="light"
+                  onClick={() => onSelectSource?.(`bank:${b.name}`)}
+                  className="min-h-[44px] px-3.5 rounded-2xl bg-surface border border-line shadow-xs inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink"
+                >
+                  <Landmark className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <span>{b.name}</span>
+                  <span className="num text-ink-secondary">{formatCurrency(b.amount)}</span>
+                </InkWell>
+              ))
+            ) : (
+              <InkWell
+                haptic="light"
+                onClick={() => onSelectSource?.('mode:Bank')}
+                className="min-h-[44px] px-3.5 rounded-2xl bg-surface border border-line shadow-xs inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink"
+              >
+                <Landmark className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span>Bank</span>
+                <span className="num text-ink-secondary">{formatCurrency(bankBalance)}</span>
+              </InkWell>
+            )}
+
+            <InkWell
+              haptic="light"
+              onClick={() => onSelectSource?.('mode:Cash')}
+              className="min-h-[44px] px-3.5 rounded-2xl bg-surface border border-line shadow-xs inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink"
+            >
+              <Banknote className="w-3.5 h-3.5 text-positive shrink-0" />
+              <span>Cash</span>
+              <span className="num text-ink-secondary">{formatCurrency(cashBalance)}</span>
+            </InkWell>
+
+            {investmentBalance > 0 && (
+              <div className="min-h-[44px] px-3.5 rounded-2xl bg-subtle border border-line inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink-secondary">
+                <PiggyBank className="w-3.5 h-3.5 text-warning shrink-0" />
+                <span>Invested</span>
+                <span className="num text-ink">{formatCurrency(investmentBalance)}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop 4-Column Executive KPI Strip (lg+) — UNTOUCHED */}
+      <div className="hidden lg:grid lg:grid-cols-4 gap-4 items-stretch">
       {/* 1. Income */}
       <Card padding="md" className="h-full flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">
@@ -184,6 +300,7 @@ const FinancialSummary = ({
         </div>
       </Card>
     </div>
+    </>
   );
 };
 

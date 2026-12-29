@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ChevronLeft, ChevronRight, Pencil, Trash2, Check, Plus, FileText,
   Flame, CheckCircle2, TrendingUp, TrendingDown
 } from 'lucide-react';
 import { Card, Badge, Button, ProgressBar, EmptyState } from '../ui/ds';
+import ModalBottomSheet from '../ui/ModalBottomSheet';
+import { Haptics } from '../../utils/haptics';
 import {
   getHabitTrackingType,
   getHabitDailySummary,
@@ -31,6 +33,8 @@ const HabitGrid = ({
   deleteHabit,
   onNewHabit,
 }) => {
+  const [actionHabit, setActionHabit] = useState(null);
+
   const formatHeaderDate = (dateStr) => {
     const d = new Date(`${dateStr}T00:00:00`);
     return {
@@ -117,54 +121,6 @@ const HabitGrid = ({
           )}
         </button>
       </div>
-    );
-  };
-
-  const renderMobileDayCell = (habit, date) => {
-    const type = getHabitTrackingType(habit);
-    const summary = getHabitDailySummary(habit, date);
-    const isFuture = date > today;
-
-    if (type === 'boolean') {
-      const isCompleted = summary.status === 'completed';
-      return (
-        <button
-          type="button"
-          onClick={() => !isFuture && toggleHabitDate(habit._id, date)}
-          disabled={isFuture}
-          title={summary.tooltip}
-          className={`w-9 h-9 rounded-full flex items-center justify-center transition-all mx-auto active:scale-95 ${
-            isFuture
-              ? 'bg-subtle/60 opacity-35 cursor-not-allowed'
-              : isCompleted
-              ? 'bg-emerald-500 text-white shadow-sm'
-              : 'bg-subtle text-transparent hover:bg-accent-soft'
-          }`}
-        >
-          <Check className="w-3.5 h-3.5" strokeWidth={3.5} />
-        </button>
-      );
-    }
-
-    let cellStyle = 'bg-subtle text-ink-muted hover:bg-accent-soft hover:text-accent';
-    if (isFuture) cellStyle = 'bg-subtle/60 opacity-35 cursor-not-allowed';
-    else if (summary.status === 'completed') cellStyle = 'bg-emerald-500 text-white shadow-sm';
-    else if (summary.status === 'partial') cellStyle = 'bg-accent-soft text-accent border border-accent/30';
-    else if (summary.status === 'over') cellStyle = 'bg-negative-soft text-negative border border-negative/30';
-
-    return (
-      <button
-        type="button"
-        onClick={() => !isFuture && openLogModal(habit, date)}
-        disabled={isFuture}
-        className={`h-9 min-w-[2.1rem] num px-1.5 rounded-xl flex items-center justify-center mx-auto text-[10.5px] font-semibold active:scale-95 ${cellStyle}`}
-      >
-        {summary.status === 'empty' ? (
-          type === 'text' ? <FileText className="w-3.5 h-3.5 opacity-70" /> : <Plus className="w-3.5 h-3.5 opacity-70" />
-        ) : (
-          <span className="truncate max-w-[48px]">{summary.shortLabel || '✓'}</span>
-        )}
-      </button>
     );
   };
 
@@ -351,71 +307,153 @@ const HabitGrid = ({
             })}
           </div>
 
-          {/* MOBILE & TABLET VIEW (UNCHANGED UX) */}
-          <Card padding="none" className="lg:hidden overflow-hidden divide-y divide-line">
+          {/* MOBILE TACTILE HABITKIT CARDS (< lg) — 1-Thumb Logging + Action Sheet */}
+          <div className="lg:hidden space-y-2.5">
             {habits.map((habit) => {
+              const type = getHabitTrackingType(habit);
+              const meta = TYPE_META[type] || TYPE_META.boolean;
+              const Icon = meta.icon;
               const stats = getMonthlyStats(habit);
-              const badgeLabel = getHabitBadgeLabel(habit);
-              const todayLog = getHabitLog(habit, today);
+              const todaySummary = getHabitDailySummary(habit, today);
+              const isTodayDone = todaySummary.status === 'completed';
 
               return (
-                <div key={habit._id} className="p-4 flex flex-col gap-3.5">
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="min-w-0">
-                      <h4 className="font-semibold text-ink text-[14.5px] truncate">{habit.title}</h4>
-                      <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <span className="num text-[11px] text-ink-secondary font-medium bg-subtle px-2 py-0.5 rounded-md">
-                          Target: {stats.target}/mo
-                        </span>
-                        <span className="num text-[11px] text-accent font-semibold">
-                          {stats.count} done
-                        </span>
-                        {badgeLabel && (
-                          <Badge tone="accent" className="text-[10px]">{badgeLabel}</Badge>
-                        )}
-                      </div>
-                      {todayLog?.text && (
-                        <p className="text-[11px] text-ink-muted italic truncate mt-1">&ldquo;{todayLog.text}&rdquo;</p>
-                      )}
-                    </div>
-                    <div className="flex gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(habit)}
-                        aria-label={`Edit ${habit.title}`}
-                        className="w-9 h-9 flex items-center justify-center text-ink-muted hover:text-accent bg-subtle rounded-xl"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteHabit(habit._id)}
-                        aria-label={`Delete ${habit.title}`}
-                        className="w-9 h-9 flex items-center justify-center text-ink-muted hover:text-negative bg-subtle rounded-xl"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                <div
+                  key={habit._id}
+                  className={`rounded-2xl bg-surface border p-3.5 shadow-xs flex items-center gap-3 transition-colors ${
+                    isTodayDone ? 'border-positive/30 bg-positive-soft/15' : 'border-line'
+                  }`}
+                >
+                  {/* Leading Icon Badge */}
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.bg}`}>
+                    <Icon className="w-[18px] h-[18px]" />
                   </div>
 
-                  <div className="grid grid-cols-7 gap-1">
-                    {weekDays.map((date) => {
-                      const { day } = formatHeaderDate(date);
-                      const isToday = date === today;
-                      return (
-                        <div key={date} className="flex flex-col items-center gap-1.5">
-                          <span className={`text-[10px] font-semibold uppercase ${isToday ? 'text-accent' : 'text-ink-muted'}`}>
-                            {day.charAt(0)}
-                          </span>
-                          {renderMobileDayCell(habit, date)}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {/* Title + 7-Day Consistency Dot Strip (tap opens action sheet) */}
+                  <button
+                    type="button"
+                    onClick={() => { Haptics.light(); setActionHabit(habit); }}
+                    className="flex-1 min-w-0 text-left space-y-1.5"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className={`text-[14.5px] font-bold truncate ${isTodayDone ? 'text-ink' : 'text-ink'}`}>
+                        {habit.title}
+                      </span>
+                      {(habit.streak || 0) > 0 && (
+                        <span className="num shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-warning-soft text-warning text-[10px] font-bold">
+                          <Flame className="w-2.5 h-2.5" />
+                          {habit.streak}d
+                        </span>
+                      )}
+                    </div>
+
+                    {/* HabitKit 7-Day Mini Squares */}
+                    <div className="flex items-center gap-1.5">
+                      {weekDays.map((date) => {
+                        const s = getHabitDailySummary(habit, date);
+                        const isFut = date > today;
+                        const isTdy = date === today;
+                        let bg = 'bg-subtle';
+                        if (isFut) bg = 'bg-subtle/40';
+                        else if (s.status === 'completed') bg = 'bg-emerald-500';
+                        else if (s.status === 'partial') bg = 'bg-accent/55';
+                        else if (s.status === 'over') bg = 'bg-negative/70';
+                        return (
+                          <span
+                            key={date}
+                            className={`w-3.5 h-3.5 rounded-[4px] transition-colors ${bg} ${
+                              isTdy ? 'ring-1 ring-accent ring-offset-1 ring-offset-surface' : ''
+                            }`}
+                          />
+                        );
+                      })}
+                      <span className="num text-[10.5px] font-semibold text-ink-muted ml-1">
+                        {stats.percentage}%
+                      </span>
+                    </div>
+                  </button>
+
+                  {/* Prominent 48×48 Tactile 1-Thumb Check / Log Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (type === 'boolean') {
+                        if (!isTodayDone) Haptics.success();
+                        else Haptics.light();
+                        toggleHabitDate(habit._id, today);
+                      } else {
+                        Haptics.light();
+                        openLogModal(habit, today);
+                      }
+                    }}
+                    aria-label={isTodayDone ? `${habit.title} completed` : `Log ${habit.title}`}
+                    className={`w-12 h-12 rounded-2xl inline-flex items-center justify-center shrink-0 active:scale-90 transition-all duration-150 ${
+                      isTodayDone
+                        ? 'bg-positive text-white shadow-sm'
+                        : 'bg-accent-soft text-accent border border-accent/25'
+                    }`}
+                  >
+                    {isTodayDone ? (
+                      <Check className="w-6 h-6" strokeWidth={2.75} />
+                    ) : type === 'boolean' ? (
+                      <Check className="w-5 h-5 opacity-45" strokeWidth={2.5} />
+                    ) : (
+                      <Plus className="w-5 h-5" strokeWidth={2.5} />
+                    )}
+                  </button>
                 </div>
               );
             })}
-          </Card>
+          </div>
+
+          {/* Mobile Habit Action Bottom Sheet */}
+          <ModalBottomSheet
+            isOpen={Boolean(actionHabit)}
+            onClose={() => setActionHabit(null)}
+            title={actionHabit?.title || 'Habit'}
+            subtitle={actionHabit ? `${actionHabit.streak || 0}d active streak · ${getMonthlyStats(actionHabit).count}/${getMonthlyStats(actionHabit).target} this month` : ''}
+          >
+            {actionHabit && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = actionHabit;
+                    setActionHabit(null);
+                    openLogModal(target, today);
+                  }}
+                  className="w-full min-h-[48px] px-4 rounded-2xl bg-accent text-white text-[14px] font-semibold flex items-center gap-3 active:scale-[0.985]"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Log Value / Daily Note</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = actionHabit;
+                    setActionHabit(null);
+                    handleEdit(target);
+                  }}
+                  className="w-full min-h-[48px] px-4 rounded-2xl bg-subtle border border-line text-ink text-[14px] font-semibold flex items-center gap-3 active:scale-[0.985]"
+                >
+                  <Pencil className="w-4 h-4 text-ink-secondary" />
+                  <span>Edit Habit</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = actionHabit._id;
+                    setActionHabit(null);
+                    deleteHabit(id);
+                  }}
+                  className="w-full min-h-[48px] px-4 rounded-2xl bg-negative-soft border border-negative/25 text-negative text-[14px] font-semibold flex items-center gap-3 active:scale-[0.985]"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete Habit</span>
+                </button>
+              </div>
+            )}
+          </ModalBottomSheet>
         </>
       )}
     </div>

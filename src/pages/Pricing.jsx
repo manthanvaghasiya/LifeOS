@@ -88,7 +88,7 @@ const Pricing = () => {
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent mb-3">
               Pricing
             </p>
-            <h1 className="text-[42px] md:text-[58px] font-bold tracking-[-0.03em] leading-[1.05] mb-4">
+            <h1 className="text-[36px] sm:text-[42px] md:text-[58px] font-bold tracking-[-0.03em] leading-[1.06] mb-4">
               Invest in <span className="text-ink-muted">yourself.</span>
             </h1>
             <p className="text-[16px] text-ink-secondary">
@@ -160,7 +160,7 @@ const Pricing = () => {
               Compare plans
             </h2>
             <div className="bg-surface border border-line rounded-2xl overflow-hidden shadow-card">
-              <div className="grid grid-cols-3 gap-4 px-6 py-3.5 bg-subtle/60 border-b border-line text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 px-4 sm:px-6 py-3.5 bg-subtle/60 border-b border-line text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                 <span>Feature</span>
                 <span className="text-center">Free</span>
                 <span className="text-center text-accent">Pro</span>
@@ -168,7 +168,7 @@ const Pricing = () => {
               {comparisonRows.map((row, idx) => (
                 <div
                   key={row.feature}
-                  className={`grid grid-cols-3 gap-4 px-6 py-3.5 text-[13.5px] ${
+                  className={`grid grid-cols-3 gap-2 sm:gap-4 px-4 sm:px-6 py-3.5 text-[12.5px] sm:text-[13.5px] ${
                     idx < comparisonRows.length - 1 ? 'border-b border-line' : ''
                   }`}
                 >

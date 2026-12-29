@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
 } from 'recharts';
 import { Card, SectionHeader, ChartTooltip, CHART_AXIS_TICK, CHART_GRID_PROPS } from '../ui/ds';
+import { Haptics } from '../../utils/haptics';
 import { buildHeatmapWeeks } from './reviewUtils';
 
 const HEAT_CLASSES = [
@@ -18,31 +19,47 @@ const HEAT_CLASSES = [
  */
 const HabitHeatmapCard = ({ habits = [], chartData = [] }) => {
   const weeks = useMemo(() => buildHeatmapWeeks(habits, 10), [habits]);
+  const [selectedCell, setSelectedCell] = useState(null);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       {/* 10-week Habit Consistency Heatmap */}
-      <Card className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4">
+      <Card className="lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between gap-4">
         <SectionHeader
           title="Habit Consistency Heatmap"
           subtitle="Last 10 weeks across all active habits"
         />
 
-        <div className="overflow-x-auto no-scrollbar py-2 flex justify-center lg:justify-start">
-          <div className="inline-flex gap-2">
+        <div className="overflow-x-auto no-scrollbar py-1 flex justify-center lg:justify-start">
+          <div className="inline-flex gap-1.5 sm:gap-2">
             {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-2">
-                {week.map((cell) => (
-                  <div
-                    key={cell.key}
-                    title={`${cell.dateLabel}: ${cell.done}/${cell.total} habits`}
-                    className={`w-[18px] h-[18px] sm:w-5 sm:h-5 rounded-[5px] transition-transform hover:scale-110 hover:ring-2 hover:ring-accent/35 cursor-default ${HEAT_CLASSES[cell.level]}`}
-                  />
-                ))}
+              <div key={wIdx} className="flex flex-col gap-1.5 sm:gap-2">
+                {week.map((cell) => {
+                  const isPicked = selectedCell?.key === cell.key;
+                  return (
+                    <button
+                      type="button"
+                      key={cell.key}
+                      onClick={() => { Haptics.selection(); setSelectedCell(cell); }}
+                      title={`${cell.dateLabel}: ${cell.done}/${cell.total} habits`}
+                      aria-label={`${cell.dateLabel}: ${cell.done} of ${cell.total} habits`}
+                      className={`w-[18px] h-[18px] sm:w-5 sm:h-5 rounded-[5px] transition-transform hover:scale-110 active:scale-95 ${
+                        isPicked ? 'ring-2 ring-accent scale-110' : 'hover:ring-2 hover:ring-accent/35'
+                      } ${HEAT_CLASSES[cell.level]}`}
+                    />
+                  );
+                })}
               </div>
             ))}
           </div>
         </div>
+
+        {/* Tap Tooltip Banner on mobile */}
+        {selectedCell && (
+          <div className="lg:hidden text-center text-[11.5px] font-semibold text-accent bg-accent-soft/60 rounded-xl py-1.5 px-3 num">
+            {selectedCell.dateLabel}: {selectedCell.done}/{selectedCell.total} habits done
+          </div>
+        )}
 
         <div className="flex items-center justify-between text-[11px] text-ink-muted pt-2 border-t border-line">
           <span>Less</span>
@@ -71,7 +88,7 @@ const HabitHeatmapCard = ({ habits = [], chartData = [] }) => {
             </div>
           }
         />
-        <div className="w-full h-56 min-w-0 flex-1">
+        <div className="w-full h-48 lg:h-56 min-w-0 flex-1">
           <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
             <BarChart data={chartData} margin={{ top: 6, right: 6, left: -20, bottom: 0 }} barGap={5}>
               <CartesianGrid {...CHART_GRID_PROPS} />

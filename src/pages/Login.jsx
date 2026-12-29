@@ -85,11 +85,11 @@ const Login = () => {
       </div>
 
       {/* Right: Optically Centered Crisp Sign In Form */}
-      <div className="flex flex-col justify-center items-center px-5 py-10 sm:p-12 pt-safe pb-safe">
+      <div className="flex flex-col justify-center items-center px-5 py-8 sm:p-12 pt-safe pb-safe overflow-y-auto">
         <div className="w-full max-w-[400px] space-y-6">
-          <Link to="/" className="lg:hidden inline-flex items-center gap-2.5 justify-center w-full">
-            <img src={logoSrc} alt="LifeOS" className="w-8 h-8 object-contain" />
-            <span className="text-[18px] font-semibold tracking-[-0.025em] text-ink">LifeOS</span>
+          <Link to="/" className="lg:hidden inline-flex flex-col items-center gap-2 justify-center w-full">
+            <img src={logoSrc} alt="LifeOS" className="w-11 h-11 object-contain" />
+            <span className="text-[20px] font-bold tracking-[-0.025em] text-ink">LifeOS</span>
           </Link>
 
           <div className="space-y-1 text-center lg:text-left">

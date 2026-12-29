@@ -69,7 +69,7 @@ const HabitForm = ({
                 type="button"
                 onClick={() => handleSelectType(item.id)}
                 aria-pressed={isActive}
-                className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-all duration-150 active:scale-[0.98] ${
+                className={`min-h-[52px] lg:min-h-0 flex items-start gap-2.5 p-2.5 rounded-2xl lg:rounded-xl border text-left transition-all duration-150 active:scale-[0.98] ${
                   isActive
                     ? 'bg-accent-soft border-accent/45 text-accent shadow-xs'
                     : 'bg-subtle border-line text-ink-secondary hover:border-accent/30 hover:text-ink'
@@ -136,6 +136,7 @@ const HabitForm = ({
               <input
                 id="habit-daily-target"
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="0"
                 className="ds-input num font-medium"
@@ -172,7 +173,7 @@ const HabitForm = ({
                   key={chip}
                   type="button"
                   onClick={() => setUnit(chip)}
-                  className={`text-[11px] font-medium px-2.5 py-1 rounded-full border transition-all duration-150 ${
+                  className={`min-h-[38px] lg:min-h-0 text-[12px] lg:text-[11px] font-medium px-3 lg:px-2.5 py-1 rounded-full border transition-all duration-150 active:scale-95 ${
                     selected
                       ? 'bg-accent text-white border-accent shadow-xs'
                       : 'bg-subtle text-ink-secondary border-line hover:border-accent/40 hover:text-accent'
@@ -210,7 +211,7 @@ const HabitForm = ({
                 key={preset.label}
                 type="button"
                 onClick={() => setNewTarget(preset.days)}
-                className={`num px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                className={`num min-h-[38px] lg:min-h-0 px-3 lg:px-2.5 py-1 rounded-full text-[12px] lg:text-[11px] font-medium border transition-colors active:scale-95 ${
                   active
                     ? 'bg-ink text-surface border-ink'
                     : 'bg-subtle text-ink-secondary border-line hover:text-ink hover:border-accent/40'
@@ -226,6 +227,7 @@ const HabitForm = ({
           <input
             id="habit-monthly-goal"
             type="number"
+            inputMode="numeric"
             min="1"
             max="31"
             className="w-full bg-transparent text-[14px] num font-medium text-ink outline-none placeholder:text-ink-muted"
@@ -244,7 +246,7 @@ const HabitForm = ({
         <button
           type="submit"
           disabled={submitting}
-          className="ds-btn-primary flex-1 rounded-xl font-semibold shadow-[0_6px_16px_rgba(37,99,235,0.22)]"
+          className="ds-btn-primary flex-1 min-h-[48px] lg:min-h-0 rounded-2xl lg:rounded-xl font-semibold shadow-[0_6px_16px_rgba(37,99,235,0.22)]"
         >
           {submitting ? (
             <>

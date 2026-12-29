@@ -308,26 +308,27 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
             placeholder="Search client or vendor..."
             className="sm:max-w-xs"
           />
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {[
-              { id: 'all', label: 'All' },
-              { id: 'get', label: 'Receivable' },
-              { id: 'give', label: 'Payable' },
-              { id: 'client', label: 'Clients' },
-              { id: 'vendor', label: 'Vendors' },
-              { id: 'settled', label: 'Settled' },
+              { id: 'all', label: 'All', mobileLabel: 'All' },
+              { id: 'get', label: 'Receivable', mobileLabel: 'Get' },
+              { id: 'give', label: 'Payable', mobileLabel: 'Give' },
+              { id: 'client', label: 'Clients', mobileLabel: 'Clients' },
+              { id: 'vendor', label: 'Vendors', mobileLabel: 'Vendors' },
+              { id: 'settled', label: 'Settled', mobileLabel: 'Settled' },
             ].map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setFilterMode(f.id)}
-                className={`h-8 px-3 rounded-full text-[12px] font-medium border whitespace-nowrap transition-colors ${
+                className={`min-h-[38px] lg:min-h-0 lg:h-8 px-3.5 lg:px-3 rounded-full text-[12.5px] lg:text-[12px] font-semibold lg:font-medium border whitespace-nowrap transition-colors active:scale-95 ${
                   filterMode === f.id
                     ? 'bg-ink text-surface border-ink'
                     : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'
                 }`}
               >
-                {f.label}
+                <span className="lg:hidden">{f.mobileLabel}</span>
+                <span className="hidden lg:inline">{f.label}</span>
               </button>
             ))}
           </div>
@@ -386,8 +387,8 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
             </Card>
           </div>
 
-          {/* MOBILE & TABLET CARD GRID */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden">
+          {/* MOBILE & TABLET GROUPED PASSBOOK LIST */}
+          <div className="lg:hidden rounded-2xl bg-surface border border-line overflow-hidden divide-y divide-line shadow-xs">
             {filteredParties.map((party) => (
               <PartyCard
                 key={party._id}

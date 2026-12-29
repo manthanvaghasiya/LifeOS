@@ -11,7 +11,29 @@ import API from '../../services/api';
 import { queryClient } from '../../lib/queryClient';
 import { formatCurrency } from '../../utils/helpers';
 import { useTheme } from '../../context/ThemeContext';
+import { Haptics } from '../../utils/haptics';
+import { useKeyboardViewport } from '../../hooks/useKeyboardViewport';
 import QuickCaptureBar from './QuickCaptureBar';
+
+const MOBILE_AI_EXAMPLES = [
+  '250 fuel UPI',
+  'call client 5pm',
+  '15000 payment HDFC',
+  'gym done',
+];
+
+const useIsDesktop = () => {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handler = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return isDesktop;
+};
 
 const STATIC_COMMANDS = [
   { id: 'act-expense', group: 'Quick Actions', title: 'New Expense / Income', subtitle: 'Open Quick Add composer', icon: Plus, action: 'quick-add', tab: 'expense' },
@@ -49,11 +71,14 @@ const Keycap = ({ children }) => (
 const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
+  const isDesktop = useIsDesktop();
+  const { keyboardHeight, isKeyboardOpen } = useKeyboardViewport();
   const inputRef = useRef(null);
   const activeItemRef = useRef(null);
 
   const [query, setQuery] = useState('');
   const [aiMode, setAiMode] = useState(false);
+  const [aiInitialQuery, setAiInitialQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loadingData, setLoadingData] = useState(false);
   const [dataCache, setDataCache] = useState({
@@ -66,10 +91,19 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
   });
 
   useEffect(() => {
+    if (!isOpen || isDesktop) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen, isDesktop]);
+
+  useEffect(() => {
     if (!isOpen) return undefined;
-    const timer = setTimeout(() => inputRef.current?.focus(), 25);
+    const timer = setTimeout(() => inputRef.current?.focus(), isDesktop ? 25 : 120);
     return () => clearTimeout(timer);
-  }, [isOpen, aiMode]);
+  }, [isOpen, aiMode, isDesktop]);
 
   useEffect(() => {
     if (!isOpen || dataCache.loaded) return undefined;
@@ -104,6 +138,7 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
   const closePalette = () => {
     setQuery('');
     setAiMode(false);
+    setAiInitialQuery('');
     setSelectedIndex(0);
     onClose?.();
   };
@@ -236,6 +271,235 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   });
+
+  if (!isDesktop) {
+    return (
+      <AnimatePresence>
+        {isOpen && (
+          <div
+            className="fixed inset-0 z-[100] flex flex-col justify-end"
+            style={{ paddingBottom: isKeyboardOpen ? `${keyboardHeight}px` : undefined }}
+          >
+            {/* Scrim */}
+            <Motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="fixed inset-0 bg-[#0E121B]/55 backdrop-blur-[3px] -z-10"
+              onClick={() => {
+                Haptics.light();
+                closePalette();
+              }}
+            />
+
+            {/* Draggable Tall Native Sheet */}
+            <Motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Search and AI Natural Capture"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 36, mass: 0.85 }}
+              drag="y"
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0.04, bottom: 0.45 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 95 || info.velocity.y > 500) {
+                  Haptics.light();
+                  closePalette();
+                }
+              }}
+              className="w-full h-[90dvh] max-h-[92dvh] bg-surface border-t border-line rounded-t-[28px] shadow-[0_-10px_40px_rgba(15,23,42,0.18)] flex flex-col overflow-hidden relative z-10 will-change-transform"
+            >
+              {/* Grab Handle */}
+              <div className="w-full flex justify-center pt-2.5 pb-1.5 cursor-grab active:cursor-grabbing select-none shrink-0">
+                <div className="w-10 h-1 rounded-full bg-line dark:bg-[#3A465F]" />
+              </div>
+
+              {/* Instant-Focus Pill Search Header */}
+              <div className="px-4 pt-1 pb-3 border-b border-line space-y-3 shrink-0">
+                <div className="flex items-center gap-2">
+                  {aiMode ? (
+                    <div className="flex-1 h-12 px-4 rounded-full bg-accent-soft border border-accent/30 flex items-center gap-2 min-w-0">
+                      <Sparkles className="w-[18px] h-[18px] text-accent shrink-0" />
+                      <span className="text-[15px] font-semibold text-accent truncate">AI Natural Capture</span>
+                    </div>
+                  ) : (
+                    <div className="flex-1 h-12 px-4 rounded-full bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 flex items-center gap-2.5 min-w-0 transition-all">
+                      <Search className="w-[18px] h-[18px] text-ink-muted shrink-0" />
+                      <input
+                        ref={inputRef}
+                        type="text"
+                        value={query}
+                        onChange={(e) => {
+                          setQuery(e.target.value);
+                          setSelectedIndex(0);
+                        }}
+                        placeholder="Search expenses, notes, pages..."
+                        className="flex-1 min-w-0 bg-transparent text-[15px] text-ink placeholder:text-ink-muted outline-none"
+                      />
+                      {loadingData && <Loader2 className="w-4 h-4 text-ink-muted animate-spin shrink-0" />}
+                      {query && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            Haptics.light();
+                            setQuery('');
+                            inputRef.current?.focus();
+                          }}
+                          aria-label="Clear search"
+                          className="w-7 h-7 rounded-full bg-surface border border-line inline-flex items-center justify-center text-ink-muted shrink-0 active:scale-90"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      Haptics.selection();
+                      setAiInitialQuery('');
+                      setAiMode((prev) => !prev);
+                    }}
+                    className={`min-h-[44px] px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-all active:scale-95 ${
+                      aiMode
+                        ? 'bg-subtle text-ink border border-line'
+                        : 'bg-accent text-white shadow-xs'
+                    }`}
+                  >
+                    {aiMode ? <Search className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+                    <span>{aiMode ? 'Search' : 'AI'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      Haptics.light();
+                      closePalette();
+                    }}
+                    aria-label="Close search"
+                    className="w-11 h-11 rounded-full bg-subtle border border-line inline-flex items-center justify-center text-ink-muted shrink-0 active:scale-90"
+                  >
+                    <X className="w-[18px] h-[18px]" />
+                  </button>
+                </div>
+
+                {/* Quick-Example AI Chips (empty query) */}
+                {!aiMode && !query.trim() && (
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+                    {MOBILE_AI_EXAMPLES.map((sample) => (
+                      <button
+                        key={sample}
+                        type="button"
+                        onClick={() => {
+                          Haptics.light();
+                          setAiInitialQuery(sample);
+                          setAiMode(true);
+                        }}
+                        className="shrink-0 min-h-[44px] px-3.5 rounded-full bg-accent-soft/75 border border-accent/20 text-[12.5px] font-medium text-accent inline-flex items-center gap-1.5 active:scale-95 transition-all"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>“{sample}”</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Scrollable Sheet Body */}
+              <div
+                className="flex-1 overflow-y-auto overscroll-contain no-scrollbar [-webkit-overflow-scrolling:touch]"
+                style={{
+                  paddingBottom: isKeyboardOpen
+                    ? '1rem'
+                    : 'max(env(safe-area-inset-bottom, 0px), 1.25rem)',
+                }}
+              >
+                {aiMode ? (
+                  <div className="p-4">
+                    <QuickCaptureBar
+                      key={aiInitialQuery || 'mobile-ai-empty'}
+                      compact
+                      mobileNative
+                      autoFocus={!aiInitialQuery}
+                      initialQuery={aiInitialQuery}
+                      onSaved={({ entityType, data }) => {
+                        Haptics.success();
+                        queryClient.invalidateQueries();
+                        window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType, data } }));
+                        closePalette();
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="p-3 space-y-1">
+                    {results.length > 0 ? (
+                      results.map((item, index) => {
+                        const IconComp = item.icon;
+                        const showGroupHeader = index === 0 || results[index - 1].group !== item.group;
+                        return (
+                          <React.Fragment key={item.id}>
+                            {showGroupHeader && (
+                              <div className="px-2.5 pt-3 pb-1 text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted">
+                                {item.group}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                Haptics.light();
+                                executeItem(item);
+                              }}
+                              className="w-full min-h-[54px] flex items-center justify-between gap-3 px-3 py-2.5 rounded-2xl text-left text-ink hover:bg-subtle active:bg-subtle active:scale-[0.985] transition-all"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span className="w-10 h-10 rounded-xl bg-subtle border border-line/60 text-ink-secondary flex items-center justify-center shrink-0">
+                                  <IconComp className="w-[18px] h-[18px]" strokeWidth={2} />
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="text-[14.5px] font-semibold truncate">{item.title}</div>
+                                  {item.subtitle && (
+                                    <div className="text-[12.5px] text-ink-muted truncate">
+                                      {item.subtitle}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <ArrowRight className="w-4 h-4 text-ink-muted/70 shrink-0" />
+                            </button>
+                          </React.Fragment>
+                        );
+                      })
+                    ) : (
+                      <div className="py-12 px-4 text-center space-y-4">
+                        <p className="text-[14px] text-ink-muted">No matches for “{query}”</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            Haptics.medium();
+                            setAiInitialQuery(query.trim());
+                            setAiMode(true);
+                          }}
+                          className="w-full h-12 px-4 rounded-2xl bg-accent text-white text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-all"
+                        >
+                          <Sparkles className="w-[18px] h-[18px]" />
+                          <span>Capture “{query}” with AI</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    );
+  }
 
   return (
     <AnimatePresence>

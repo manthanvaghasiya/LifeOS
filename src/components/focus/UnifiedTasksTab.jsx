@@ -247,8 +247,41 @@ const UnifiedTasksTab = ({
 
   return (
     <div className="space-y-4">
-      {/* Sleek Inline Quick-Add Input Bar */}
-      <Card padding="sm">
+      {/* MOBILE 1-TAP QUICK-ADD PILL BAR (< lg) */}
+      <form onSubmit={handleQuickAdd} className="lg:hidden flex items-center gap-2">
+        <div className="flex-1 h-12 px-4 rounded-full bg-surface border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 flex items-center gap-2 shadow-xs min-w-0 transition-all">
+          <Plus className="w-4 h-4 text-ink-muted shrink-0" />
+          <input
+            type="text"
+            placeholder="Quick add task..."
+            value={draftTitle}
+            onChange={(e) => setDraftTitle(e.target.value)}
+            className="flex-1 min-w-0 bg-transparent text-[14.5px] text-ink placeholder:text-ink-muted outline-none"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={!draftTitle.trim() || adding}
+          aria-label="Add task"
+          className="w-12 h-12 rounded-full bg-accent text-white inline-flex items-center justify-center shrink-0 disabled:opacity-45 shadow-xs active:scale-90 transition-all"
+        >
+          <Plus className="w-5 h-5" strokeWidth={2.5} />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            Haptics.light();
+            window.dispatchEvent(new CustomEvent('lifeos-open-quick-add', { detail: { tab: 'ai' } }));
+          }}
+          aria-label="Open AI Quick-Capture"
+          className="w-12 h-12 rounded-full bg-accent-soft text-accent inline-flex items-center justify-center shrink-0 active:scale-90 transition-all"
+        >
+          <Sparkles className="w-[18px] h-[18px]" />
+        </button>
+      </form>
+
+      {/* Sleek Inline Quick-Add Input Bar (lg+) — UNTOUCHED */}
+      <Card padding="sm" className="hidden lg:block">
         <form onSubmit={handleQuickAdd} className="flex flex-col sm:flex-row sm:items-center gap-2">
           <div className="flex items-center gap-2 flex-1 min-w-0 px-3 h-10 rounded-[10px] bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
             <Plus className="w-4 h-4 text-ink-muted shrink-0" />
@@ -337,7 +370,7 @@ const UnifiedTasksTab = ({
             key={chip.id}
             type="button"
             onClick={() => setFilter(chip.id)}
-            className={`num h-8 px-3 rounded-full text-[12px] font-medium whitespace-nowrap border inline-flex items-center gap-1.5 transition-colors ${
+            className={`num min-h-[38px] lg:min-h-0 lg:h-8 px-3.5 lg:px-3 rounded-full text-[12.5px] lg:text-[12px] font-semibold lg:font-medium whitespace-nowrap border inline-flex items-center gap-1.5 transition-colors active:scale-95 ${
               filter === chip.id
                 ? 'bg-ink text-surface border-ink'
                 : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'
@@ -355,8 +388,95 @@ const UnifiedTasksTab = ({
         ))}
       </div>
 
-      {/* Linear-Style Clean Task Rows */}
-      <Card padding="none" className="overflow-hidden">
+      {/* MOBILE THINGS 3-STYLE TASK ROWS (< lg) */}
+      <Card padding="none" className="lg:hidden overflow-hidden">
+        {normalizedRows.length > 0 ? (
+          <div className="divide-y divide-line">
+            {normalizedRows.map((row) => {
+              const isOverdue = row.dueKey && row.dueKey < todayStr && !row.done;
+              return (
+                <div
+                  key={`m-${row.kind}-${row._id}`}
+                  className={`flex items-center gap-1 px-2 py-1.5 min-h-[56px] transition-colors ${
+                    row.done ? 'bg-subtle/25' : ''
+                  }`}
+                >
+                  {/* 44px Hit-Area Animated Circular Checkbox */}
+                  <button
+                    type="button"
+                    onClick={() => handleToggle(row)}
+                    aria-label={`Toggle ${row.title}`}
+                    className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 active:scale-90 transition-transform"
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all duration-150 ${
+                        row.done
+                          ? 'bg-positive border-positive text-white'
+                          : 'border-line bg-surface'
+                      }`}
+                    >
+                      {row.done && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                    </span>
+                  </button>
+
+                  {/* Tap-to-Edit Content */}
+                  <button
+                    type="button"
+                    onClick={() => { Haptics.light(); setEditRow(row); setModalOpen(true); }}
+                    className="flex-1 min-w-0 py-1.5 pr-3 text-left"
+                  >
+                    <div
+                      className={`text-[14.5px] leading-snug truncate transition-all ${
+                        row.done ? 'line-through text-ink-muted' : 'font-semibold text-ink'
+                      }`}
+                    >
+                      {row.title}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          row.done ? 'bg-ink-muted/30' : (PRIORITY_DOT[row.priority] || PRIORITY_DOT.Medium)
+                        }`}
+                      />
+                      {row.tagLabel && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold leading-none truncate max-w-[140px] ${
+                            row.kind === 'business'
+                              ? 'bg-warning-soft text-warning'
+                              : 'bg-accent-soft text-accent'
+                          }`}
+                        >
+                          {row.tagLabel}
+                        </span>
+                      )}
+                      {row.dueDate && (
+                        <span
+                          className={`num text-[11px] font-medium ${
+                            isOverdue
+                              ? 'px-2 py-0.5 rounded-full bg-negative-soft text-negative font-semibold'
+                              : 'text-ink-muted'
+                          }`}
+                        >
+                          {new Date(row.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            icon={CheckSquare}
+            title="No tasks in this view"
+            description="Tap above to capture a personal, goal, or business task."
+          />
+        )}
+      </Card>
+
+      {/* DESKTOP Linear-Style Clean Task Rows (lg+) — UNTOUCHED */}
+      <Card padding="none" className="hidden lg:block overflow-hidden">
         {normalizedRows.length > 0 ? (
           <div className="divide-y divide-line">
             {normalizedRows.map((row) => {
@@ -464,6 +584,7 @@ const UnifiedTasksTab = ({
         initialData={editRow}
         shortTermGoals={shortTermGoals}
         onSaveTask={handleModalSave}
+        onDeleteTask={handleDelete}
       />
     </div>
   );

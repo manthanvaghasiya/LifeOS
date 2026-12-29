@@ -136,7 +136,7 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
             variant="secondary"
             onClick={onClose}
             disabled={submitting}
-            className="rounded-xl"
+            className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0 rounded-2xl lg:rounded-xl"
           >
             Cancel
           </Button>
@@ -146,7 +146,7 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
             loading={submitting}
             disabled={submitting}
             leftIcon={!submitting ? Check : undefined}
-            className="rounded-xl font-semibold min-w-[140px] shadow-[0_6px_16px_rgba(37,99,235,0.22)]"
+            className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0 rounded-2xl lg:rounded-xl font-semibold min-w-[140px] shadow-[0_6px_16px_rgba(37,99,235,0.22)]"
           >
             {submitting ? 'Saving...' : isEditing ? 'Update Goal' : 'Launch Goal'}
           </Button>

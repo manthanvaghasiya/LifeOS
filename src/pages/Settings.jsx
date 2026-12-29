@@ -12,7 +12,19 @@ import DataBackupTab from '../components/settings/DataBackupTab';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import useCategories from '../hooks/useCategories';
+import MaterialSwitch from '../components/ui/MaterialSwitch';
+import { Haptics } from '../utils/haptics';
 import { PageContainer, PageHeader, Card, Button, Input, ProgressBar, Badge } from '../components/ui/ds';
+
+const MOBILE_LABELS = {
+  profile: 'Profile',
+  appearance: 'Appearance',
+  categories: 'Categories',
+  reminders: 'Reminders',
+  data: 'Backup',
+  security: 'Security',
+  danger: 'Danger',
+};
 
 const SETTINGS_GROUPS = [
   {
@@ -154,19 +166,20 @@ const Settings = () => {
                     <button
                       key={t.id}
                       type="button"
-                      onClick={() => setActiveTab(t.id)}
-                      className={`flex items-center gap-2.5 h-9 px-3 rounded-[10px] text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 lg:w-full text-left ${
+                      onClick={() => { Haptics.selection(); setActiveTab(t.id); }}
+                      className={`flex items-center gap-2 lg:gap-2.5 min-h-[40px] lg:min-h-0 lg:h-9 px-3.5 lg:px-3 rounded-full lg:rounded-[10px] text-[13px] font-semibold lg:font-medium whitespace-nowrap transition-colors shrink-0 lg:w-full text-left border lg:border-0 active:scale-95 ${
                         active
                           ? t.danger
-                            ? 'bg-negative-soft text-negative'
-                            : 'bg-accent-soft text-accent'
+                            ? 'bg-negative-soft text-negative border-negative/30'
+                            : 'bg-accent text-white border-accent lg:bg-accent-soft lg:text-accent'
                           : t.danger
-                          ? 'text-negative/80 hover:bg-negative-soft/60'
-                          : 'text-ink-secondary hover:text-ink hover:bg-subtle'
+                          ? 'bg-surface lg:bg-transparent border-line text-negative/80 hover:bg-negative-soft/60'
+                          : 'bg-surface lg:bg-transparent border-line text-ink-secondary hover:text-ink hover:bg-subtle'
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span>{t.label}</span>
+                      <span className="lg:hidden">{MOBILE_LABELS[t.id] || t.label}</span>
+                      <span className="hidden lg:inline">{t.label}</span>
                     </button>
                   );
                 })}
@@ -252,7 +265,10 @@ const Settings = () => {
                 title="Theme Mode"
                 description="Switch between Soft Blue Bento light and midnight dark surfaces."
               >
-                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-subtle border border-line">
+                <div className="lg:hidden">
+                  <MaterialSwitch checked={theme === 'dark'} onChange={toggleTheme} />
+                </div>
+                <div className="hidden lg:inline-flex items-center gap-1 p-1 rounded-xl bg-subtle border border-line">
                   {[
                     { id: 'light', label: 'Light', icon: Sun },
                     { id: 'dark', label: 'Dark', icon: Moon },

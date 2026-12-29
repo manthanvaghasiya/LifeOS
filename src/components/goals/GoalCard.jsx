@@ -109,13 +109,17 @@ const GoalCard = ({ goal, linkedStats = null, handleEdit, handleDelete, handleTo
             onClick={() => handleToggle(goal._id)}
             aria-label={isCompleted ? `Mark "${goal.title}" incomplete` : `Complete "${goal.title}"`}
             aria-pressed={isCompleted}
-            className={`mt-0.5 w-6 h-6 rounded-full border-2 inline-flex items-center justify-center shrink-0 transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              isCompleted
-                ? 'bg-positive border-positive text-white shadow-xs'
-                : 'bg-surface border-line hover:border-accent text-transparent hover:text-accent/50'
-            }`}
+            className="w-10 h-10 -my-2 -ml-2 lg:w-6 lg:h-6 lg:m-0 lg:mt-0.5 inline-flex items-center justify-center shrink-0 active:scale-90 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-full"
           >
-            <Check className="w-3.5 h-3.5" strokeWidth={3} />
+            <span
+              className={`w-6 h-6 rounded-full border-2 inline-flex items-center justify-center transition-all duration-150 ${
+                isCompleted
+                  ? 'bg-positive border-positive text-white shadow-xs'
+                  : 'bg-surface border-line hover:border-accent text-transparent hover:text-accent/50'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5" strokeWidth={3} />
+            </span>
           </button>
 
           <h3
@@ -156,13 +160,13 @@ const GoalCard = ({ goal, linkedStats = null, handleEdit, handleDelete, handleTo
           <button
             type="button"
             onClick={() => handleToggle(goal._id)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all duration-150 active:scale-95 ${
+            className={`min-h-[38px] lg:min-h-0 inline-flex items-center gap-1.5 px-3.5 lg:px-3 py-1.5 lg:py-1 rounded-full text-[12px] lg:text-[11.5px] font-semibold transition-all duration-150 active:scale-95 ${
               isCompleted
                 ? 'bg-surface border border-line text-ink-secondary hover:text-ink'
                 : 'bg-accent hover:bg-accent-hover text-white shadow-xs'
             }`}
           >
-            <Check className="w-3 h-3" strokeWidth={2.75} />
+            <Check className="w-3.5 h-3.5 lg:w-3 lg:h-3" strokeWidth={2.75} />
             <span>{isCompleted ? 'Undo' : 'Mark Done'}</span>
           </button>
         </div>

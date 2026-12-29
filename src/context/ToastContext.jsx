@@ -55,13 +55,13 @@ export const ToastProvider = ({ children }) => {
     <ToastContext.Provider value={toast}>
       {children}
       
-      {/* ✨ NOTIFICATION CONTAINER POSITIONING 
-         - Mobile/Tablet: Top Center (top-2 left-2 right-2)
-         - Desktop: Top Right (md:top-6 md:right-6)
-      */}
-      <div className="fixed z-[9999] pointer-events-none flex flex-col gap-2 
-                      top-2 left-2 right-2 items-center 
-                      md:top-6 md:right-6 md:left-auto md:items-end">
+      {/* Notification container: floating safely above bottom dock on mobile, top-right on lg+ */}
+      <div
+        className="fixed z-[9999] pointer-events-none flex flex-col gap-2 left-3 right-3 items-center lg:bottom-auto lg:top-16 lg:right-6 lg:left-auto lg:items-end"
+        style={{
+          bottom: 'calc(4.9rem + env(safe-area-inset-bottom, 0px))',
+        }}
+      >
         <AnimatePresence mode="popLayout">
           {toasts.map((t) => (
             <Toast key={t.id} {...t} onClose={() => removeToast(t.id)} />

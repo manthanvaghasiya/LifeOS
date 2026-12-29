@@ -5,7 +5,7 @@ import { ArrowRight } from 'lucide-react';
 const FinalCTA = () => (
   <section className="py-20 lg:py-24 px-5 sm:px-6 lg:px-8 border-t border-line bg-surface/60">
     <div className="max-w-3xl mx-auto text-center">
-      <h2 className="text-[36px] md:text-[52px] font-bold text-ink tracking-[-0.03em] leading-[1.06] mb-5">
+      <h2 className="text-[30px] sm:text-[42px] md:text-[52px] font-bold text-ink tracking-[-0.03em] leading-[1.08] md:leading-[1.06] mb-5">
         Stop juggling apps.
         <br />
         <span className="text-accent">Start executing.</span>

@@ -88,11 +88,12 @@ const LoginForm = () => {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
-            className="text-ink-muted hover:text-ink p-1"
+            className="text-ink-muted hover:text-ink w-10 h-10 -mr-1.5 inline-flex items-center justify-center rounded-full"
           >
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         }
+        inputClassName="text-[15px] lg:text-[14px]"
       />
 
       <label className="inline-flex items-center gap-2 text-[12.5px] text-ink-secondary cursor-pointer select-none">
@@ -110,7 +111,7 @@ const LoginForm = () => {
         loading={isLoading}
         disabled={!isFormValid}
         rightIcon={ArrowRight}
-        className="w-full"
+        className="w-full min-h-[48px] lg:min-h-0"
       >
         Sign In
       </Button>

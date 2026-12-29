@@ -81,6 +81,97 @@ const HabitMonthlyOverview = ({
         </div>
       </div>
 
+      {/* MOBILE HORIZONTALLY SCROLLABLE MATRIX (Sticky Left Column, Zero Page Overflow) */}
+      <div className="lg:hidden border border-line rounded-2xl overflow-hidden bg-surface">
+        <div className="overflow-x-auto no-scrollbar">
+          <table className="w-full border-collapse text-center">
+            <thead>
+              <tr className="border-b border-line bg-subtle/50 text-[9.5px] font-semibold uppercase text-ink-muted">
+                <th className="sticky left-0 z-20 min-w-[126px] max-w-[136px] text-left py-2 px-3 bg-subtle border-r border-line">
+                  Habit
+                </th>
+                {dayMetaList.map((d) => (
+                  <th
+                    key={d.date}
+                    className={`min-w-[32px] py-1.5 px-0.5 ${
+                      d.isToday ? 'bg-accent-soft text-accent' : ''
+                    }`}
+                  >
+                    <div className="flex flex-col items-center leading-tight">
+                      <span className="text-[8px] opacity-75">{d.weekdayShort}</span>
+                      <span className="num text-[10.5px] font-bold">{d.day}</span>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line/80">
+              {habits.map((habit) => {
+                const type = getHabitTrackingType(habit);
+                const doneInMonth = dayMetaList.filter(
+                  (d) => !d.isFuture && habit.completedDates?.includes(d.date)
+                ).length;
+                const pct = Math.round((doneInMonth / validDayCount) * 100);
+
+                return (
+                  <tr key={habit._id}>
+                    <td className="sticky left-0 z-10 text-left py-2 px-3 bg-surface border-r border-line max-w-[136px]">
+                      <div className="text-[12px] font-semibold text-ink truncate">{habit.title}</div>
+                      <div className="num text-[10px] font-medium text-ink-muted">{pct}%</div>
+                    </td>
+                    {dayMetaList.map((d) => {
+                      const summary = getHabitDailySummary(habit, d.date);
+                      const isDone = summary.status === 'completed';
+                      const isPartial = summary.status === 'partial';
+                      const isOver = summary.status === 'over';
+
+                      return (
+                        <td key={d.date} className={`p-1 ${d.isToday ? 'bg-accent-soft/40' : ''}`}>
+                          <button
+                            type="button"
+                            disabled={d.isFuture}
+                            onClick={() => {
+                              if (d.isFuture) return;
+                              if (type === 'boolean' && toggleHabitDate) toggleHabitDate(habit._id, d.date);
+                              else if (openLogModal) openLogModal(habit, d.date);
+                            }}
+                            aria-label={`${habit.title} ${d.date}`}
+                            className={`w-7 h-7 mx-auto rounded-[7px] flex items-center justify-center active:scale-90 transition-transform ${
+                              d.isFuture
+                                ? 'bg-transparent cursor-default'
+                                : isDone
+                                ? 'bg-emerald-500 text-white'
+                                : isPartial
+                                ? 'bg-accent/25 text-accent border border-accent/40'
+                                : isOver
+                                ? 'bg-negative-soft text-negative border border-negative/35'
+                                : 'bg-subtle/90'
+                            }`}
+                          >
+                            {isDone ? (
+                              <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                            ) : isPartial || isOver ? (
+                              <Minus className="w-3 h-3" strokeWidth={3} />
+                            ) : null}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+              {habits.length === 0 && (
+                <tr>
+                  <td colSpan={dayMetaList.length + 1} className="py-8 text-[12.5px] text-ink-muted">
+                    Add habits to view your monthly matrix.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {/* DESKTOP GITHUB / NOTION PRECISION MATRIX (Habit × Days) */}
       <div className="hidden lg:block border border-line rounded-2xl overflow-hidden bg-surface">
         <div className="overflow-x-auto">

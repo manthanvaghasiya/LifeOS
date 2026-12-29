@@ -57,7 +57,7 @@ const PublicFooter = () => {
               Release notes, workflow tips, and product updates. Zero spam.
             </p>
           </div>
-          <form onSubmit={handleSubscribe} className="flex w-full md:w-auto gap-2.5">
+          <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row w-full md:w-auto gap-2.5">
             <input
               type="email"
               value={email}

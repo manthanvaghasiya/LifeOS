@@ -116,6 +116,19 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
       title={initialAsset ? 'Edit Holding' : 'Add Holding'}
       subtitle="Track Groww, ICICI Direct, ETFs, mutual funds, or physical gold."
       size="lg"
+      footer={
+        <div className="w-full flex items-center justify-between gap-3">
+          <span className="hidden lg:inline text-[11.5px] text-ink-muted">
+            Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-subtle border border-line text-[10px] font-semibold">⌘↵</kbd> to save
+          </span>
+          <div className="flex items-center gap-2 w-full lg:w-auto lg:ml-auto">
+            <Button variant="secondary" onClick={onClose} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">Cancel</Button>
+            <Button type="button" onClick={submitForm} loading={saving} leftIcon={Save} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">
+              {initialAsset ? 'Save Changes' : 'Add Holding'}
+            </Button>
+          </div>
+        </div>
+      }
     >
       <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="space-y-5">
         {/* Crisp 2-Column Desktop Dialog Body */}
@@ -205,6 +218,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
               <Input
                 label={`Quantity (${form.unitType})`}
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="0"
                 value={form.quantity}
@@ -224,6 +238,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
                 <Input
                   label="Live Unit / NAV (₹)"
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min="0"
                   placeholder="0"
@@ -236,6 +251,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
                   label="Current Value (₹)"
                   required
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min="0"
                   placeholder="0"
@@ -247,6 +263,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
               <Input
                 label="Avg Buy Price (₹)"
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="0"
                 placeholder="Optional"
@@ -260,6 +277,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
               <Input
                 label="Invested Total (₹)"
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="0"
                 placeholder={computedInvested > 0 ? `Auto: ${Math.round(computedInvested)}` : 'Optional'}
@@ -270,6 +288,7 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
               <Input
                 label="Target Buy Alert (₹)"
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="0"
                 placeholder="Dip alert / unit"
@@ -316,18 +335,6 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
                 ? '—'
                 : `${computedPnl >= 0 ? '+' : '−'}${formatCurrency(Math.abs(computedPnl))} (${computedPnl >= 0 ? '+' : ''}${computedPnlPct.toFixed(1)}%)`}
             </div>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 pt-2 border-t border-line">
-          <span className="hidden sm:inline text-[11.5px] text-ink-muted">
-            Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-subtle border border-line text-[10px] font-semibold">⌘↵</kbd> to save
-          </span>
-          <div className="flex items-center gap-2 ml-auto">
-            <Button variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button type="submit" loading={saving} leftIcon={Save}>
-              {initialAsset ? 'Save Changes' : 'Add Holding'}
-            </Button>
           </div>
         </div>
       </form>

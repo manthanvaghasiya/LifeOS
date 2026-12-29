@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Phone, MessageCircle, Trash2, AlertCircle, BookText, Check } from 'lucide-react';
 import { Card, Badge, SectionHeader, EmptyState } from '../ui/ds';
 import { formatDate } from '../../utils/helpers';
+import { Haptics } from '../../utils/haptics';
 import { LEAD_STAGES, toLocalKey } from './reviewUtils';
 
 const STORAGE_KEY = 'lifeos_weekly_reflections_v1';
@@ -36,6 +37,7 @@ const ReflectionNotesCard = ({
   onDeleteLead,
 }) => {
   const [notes, setNotes] = useState(() => loadReflection(weekStartKey));
+  const [activePrompt, setActivePrompt] = useState('wins');
   const [savedFlag, setSavedFlag] = useState(false);
   const timerRef = useRef(null);
 
@@ -73,7 +75,46 @@ const ReflectionNotesCard = ({
           }
         />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:divide-x lg:divide-line">
+        {/* MOBILE SERENE PROMPT-SWITCHED JOURNAL (< lg) */}
+        <div className="lg:hidden space-y-3">
+          <div className="flex items-center gap-1.5">
+            {[
+              { key: 'wins', label: 'Wins' },
+              { key: 'improve', label: 'Friction' },
+              { key: 'focus', label: 'Next Focus' },
+            ].map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => { Haptics.selection(); setActivePrompt(p.key); }}
+                className={`min-h-[38px] px-3.5 rounded-full text-[12.5px] font-semibold border transition-all active:scale-95 ${
+                  activePrompt === p.key
+                    ? 'bg-accent text-white border-accent shadow-xs'
+                    : 'bg-subtle text-ink-secondary border-line'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <textarea
+            rows={6}
+            placeholder={
+              activePrompt === 'wins'
+                ? 'What compounded or shipped really well this week?'
+                : activePrompt === 'improve'
+                ? 'Where did focus slip or energy leak?'
+                : 'The 1–2 priorities that make next week a win...'
+            }
+            value={notes[activePrompt] || ''}
+            onChange={(e) => updateField(activePrompt, e.target.value)}
+            className="w-full px-4 py-3.5 rounded-2xl bg-subtle/45 border border-line focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/15 text-[15px] leading-relaxed text-ink placeholder:text-ink-muted outline-none resize-none transition-all"
+          />
+        </div>
+
+        {/* DESKTOP 3-COLUMN EDITORIAL WRITING SURFACE (lg+) — UNTOUCHED */}
+        <div className="hidden lg:grid grid-cols-3 gap-5 divide-x divide-line">
           {[
             { key: 'wins', label: 'Wins', placeholder: 'What compounded or shipped really well this week?' },
             { key: 'improve', label: 'Friction', placeholder: 'Where did focus slip or energy leak?' },

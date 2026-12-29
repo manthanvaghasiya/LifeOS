@@ -25,6 +25,18 @@ const SettlePartyModal = ({
       title={party ? `Settle ${party.name}` : 'Settle Party'}
       subtitle="Records settlement in Khata and logs it directly into Finance."
       size="sm"
+      footer={
+        party ? (
+          <div className="w-full flex items-center gap-2 justify-end">
+            <Button variant="secondary" onClick={onClose} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">
+              Cancel
+            </Button>
+            <Button loading={settling} leftIcon={CheckCircle2} onClick={onConfirmSettle} className="flex-1 lg:flex-none min-h-[44px] lg:min-h-0">
+              Settle &amp; Log
+            </Button>
+          </div>
+        ) : null
+      }
     >
       {party && (
         <div className="space-y-4">
@@ -69,13 +81,6 @@ const SettlePartyModal = ({
               options={bankAccounts.map((b) => ({ value: b, label: b }))}
             />
           )}
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-line">
-            <Button variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button loading={settling} leftIcon={CheckCircle2} onClick={onConfirmSettle}>
-              Settle &amp; Log
-            </Button>
-          </div>
         </div>
       )}
     </ResponsiveModal>

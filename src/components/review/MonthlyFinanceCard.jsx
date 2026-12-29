@@ -45,13 +45,18 @@ const MonthlyFinanceCard = ({
         }
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {stats.map((s) => (
-          <div key={s.label} className="p-3.5 rounded-xl bg-subtle/65 border border-line/60">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
+        {stats.map((s, idx) => (
+          <div
+            key={s.label}
+            className={`p-3.5 rounded-2xl lg:rounded-xl bg-subtle/65 border border-line/60 ${
+              idx === stats.length - 1 ? 'col-span-2 lg:col-span-1' : ''
+            }`}
+          >
             <div className="text-[10.5px] font-medium uppercase tracking-wide text-ink-muted">
               {s.label}
             </div>
-            <div className={`num text-[17px] sm:text-[18px] font-semibold mt-1 truncate ${s.tone}`}>
+            <div className={`num text-[17px] sm:text-[18px] font-bold lg:font-semibold mt-1 truncate ${s.tone}`}>
               {s.value}
             </div>
           </div>

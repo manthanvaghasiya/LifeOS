@@ -20,15 +20,30 @@ export const getPlatformName = () => {
 };
 
 /**
- * Sync native Android/iOS status bar icons & color to match LifeOS light/dark theme.
+ * Sync native Android/iOS StatusBar icons, background, and browser theme-color meta tag
+ * strictly with LifeOS Light (#F4F7FB) / Dark (#0E121B) design tokens.
  */
 export const syncStatusBar = async (theme = 'light') => {
+  const isDark = theme === 'dark';
+  const bgHex = isDark ? '#0E121B' : '#F4F7FB';
+
+  // Keep PWA / Android Chrome address bar synced on web too
+  if (typeof document !== 'undefined') {
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', bgHex);
+  }
+
   if (!isNativeApp()) return;
   try {
-    const isDark = theme === 'dark';
     await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
     if (getPlatformName() === 'android') {
-      await StatusBar.setBackgroundColor({ color: isDark ? '#0E121B' : '#F4F7FB' });
+      await StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+      await StatusBar.setBackgroundColor({ color: bgHex });
     }
   } catch {
     // Ignore on unsupported webviews
@@ -49,7 +64,7 @@ export const hideSplashScreen = async () => {
 
 /**
  * Register Android hardware back button handling (similar to Flutter PopScope).
- * Returns an async cleanup function.
+ * Returns a cleanup function.
  */
 export const registerHardwareBackButton = (navigate, getPathname, onExitAttempt) => {
   if (!isNativeApp()) return () => {};

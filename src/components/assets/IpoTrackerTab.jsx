@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   TrendingUp, Plus, Pencil, Trash2, Save, X,
   Landmark, ArrowUpRight, Lock, UserCheck, CheckCircle2, Layers
@@ -7,6 +7,8 @@ import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatDate } from '../../utils/helpers';
 import { Card, KpiCard, Badge, Button, Input, Select, EmptyState } from '../ui/ds';
+import ModalBottomSheet from '../ui/ModalBottomSheet';
+import { Haptics } from '../../utils/haptics';
 import {
   APPLICANT_PRESETS,
   BROKER_BADGE_STYLES,
@@ -17,6 +19,19 @@ import {
   MANDATE_STATUS_STYLES,
   toDateInput,
 } from './assetConstants';
+
+const useIsDesktop = () => {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handler = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return isDesktop;
+};
 
 const createEmptyForm = (defaultBank) => ({
   companyName: '',
@@ -41,6 +56,7 @@ const createEmptyForm = (defaultBank) => ({
 
 const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
   const toast = useToast();
+  const isDesktop = useIsDesktop();
   const defaultBank = bankAccounts[0] || '';
 
   const [statusFilter, setStatusFilter] = useState('All');
@@ -180,8 +196,26 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
 
   return (
     <div className="space-y-4">
-      {/* 3-Card Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+      {/* Mobile Compact 3-Pill Summary Strip (< lg) */}
+      <div className="lg:hidden grid grid-cols-3 gap-2">
+        <div className="rounded-2xl bg-surface border border-line p-3 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase text-ink-muted">UPI Locked</div>
+          <div className="num text-[14px] font-bold text-warning mt-0.5 truncate">{formatCurrency(stats.locked)}</div>
+        </div>
+        <div className="rounded-2xl bg-surface border border-line p-3 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase text-ink-muted">Allotted</div>
+          <div className="num text-[15px] font-bold text-accent mt-0.5">{stats.allottedCount}</div>
+        </div>
+        <div className="rounded-2xl bg-surface border border-line p-3 text-center shadow-xs">
+          <div className="text-[10px] font-semibold uppercase text-ink-muted">Realized</div>
+          <div className={`num text-[14px] font-bold mt-0.5 truncate ${stats.totalGain >= 0 ? 'text-positive' : 'text-negative'}`}>
+            {stats.totalGain >= 0 ? '+' : '−'}{formatCurrency(Math.abs(stats.totalGain))}
+          </div>
+        </div>
+      </div>
+
+      {/* 3-Card Summary Strip (lg+) — UNTOUCHED */}
+      <div className="hidden lg:grid lg:grid-cols-3 gap-4">
         <KpiCard
           label="UPI Mandate Locked"
           value={formatCurrency(stats.locked)}
@@ -238,11 +272,11 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
             </Button>
           </div>
 
-          {/* Add/Edit Form */}
+          {/* Add/Edit Form (Desktop Inline) */}
           {showForm && (
             <form
               onSubmit={handleSave}
-              className="p-4 rounded-2xl bg-subtle/50 border border-line space-y-3.5"
+              className="hidden lg:block p-4 rounded-2xl bg-subtle/50 border border-line space-y-3.5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div className="sm:col-span-2">
@@ -589,93 +623,113 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
               </table>
             </div>
 
-            {/* Mobile & Tablet Cards */}
-            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden">
+            {/* Mobile & Tablet Cards (< lg) */}
+            <div className="p-3.5 space-y-3 lg:hidden">
               {filteredIpos.map((ipo) => {
                 const stStyle = IPO_STATUS_STYLES[ipo.status] || IPO_STATUS_STYLES.Watchlist;
                 const mStyle = MANDATE_STATUS_STYLES[ipo.mandateStatus] || MANDATE_STATUS_STYLES.Pending;
                 const bStyle = BROKER_BADGE_STYLES[ipo.broker] || BROKER_BADGE_STYLES.Other;
                 const hasGain = ipo.realizedGainLoss !== null && ipo.realizedGainLoss !== undefined;
+                const curMandateIdx = MANDATE_STATUSES.indexOf(ipo.mandateStatus || 'Pending');
+                const nextMandate = MANDATE_STATUSES[(curMandateIdx + 1) % MANDATE_STATUSES.length];
 
                 return (
                   <div
                     key={ipo._id}
-                    className="p-4 rounded-2xl bg-subtle/40 border border-line space-y-3"
+                    className="p-4 rounded-2xl bg-surface border border-line shadow-xs space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h4 className="font-semibold text-[15px] text-ink">{ipo.companyName}</h4>
+                          <h4 className="font-bold text-[15px] text-ink truncate">{ipo.companyName}</h4>
                           <Badge tone="neutral" className="text-[9.5px] uppercase">{ipo.issueType}</Badge>
-                          <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-medium ${bStyle}`}>
+                          <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold leading-none ${bStyle}`}>
                             {ipo.broker || 'Groww'}
                           </span>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11.5px] text-ink-secondary">
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[12px] text-ink-secondary">
                           {ipo.amountBlocked > 0 && (
-                            <span className="num font-semibold text-ink">{formatCurrency(ipo.amountBlocked)}</span>
+                            <span className="num font-bold text-ink">{formatCurrency(ipo.amountBlocked)}</span>
                           )}
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface border border-line text-[10px] font-medium">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-subtle border border-line text-[10.5px] font-medium">
                             <UserCheck className="w-3 h-3 text-accent" /> {ipo.applicantName || 'Self'}
                           </span>
                           {ipo.upiBank && (
-                            <span className="inline-flex items-center gap-1 text-[10.5px]">
-                              <Landmark className="w-3 h-3 text-accent" /> {ipo.upiBank}
+                            <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                              <Landmark className="w-3 h-3" /> {ipo.upiBank}
                             </span>
                           )}
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <button type="button" onClick={() => startEdit(ipo)} className="p-1.5 text-ink-muted hover:text-accent rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => { Haptics.light(); startEdit(ipo); }}
+                          aria-label={`Edit ${ipo.companyName}`}
+                          className="w-9 h-9 rounded-full bg-subtle text-ink-secondary inline-flex items-center justify-center active:scale-90"
+                        >
                           <Pencil size={14} />
                         </button>
-                        <button type="button" onClick={() => handleDelete(ipo._id)} className="p-1.5 text-ink-muted hover:text-negative rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(ipo._id)}
+                          aria-label={`Delete ${ipo.companyName}`}
+                          className="w-9 h-9 rounded-full bg-subtle text-ink-muted hover:text-negative inline-flex items-center justify-center active:scale-90"
+                        >
                           <Trash2 size={14} />
                         </button>
                       </div>
                     </div>
 
-                    <div className="num flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-ink-muted">
-                      {ipo.openDate && <span>Open: {formatDate(ipo.openDate)}</span>}
-                      {ipo.closeDate && <span>Close: {formatDate(ipo.closeDate)}</span>}
-                      {ipo.allotmentDate && <span className="text-accent font-medium">Allotment: {formatDate(ipo.allotmentDate)}</span>}
-                      {ipo.listingDate && <span className="text-warning font-medium">Listing: {formatDate(ipo.listingDate)}</span>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* 1-tap interactive UPI Mandate pill */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          Haptics.selection();
+                          handleQuickUpdate(ipo, { mandateStatus: nextMandate });
+                        }}
+                        className={`min-h-[36px] px-3 rounded-full border text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition-transform ${mStyle}`}
+                        title="Tap to cycle mandate status"
+                      >
+                        <Lock className="w-3 h-3" />
+                        <span>{ipo.mandateStatus === 'Approved / Locked' ? 'UPI Locked' : (ipo.mandateStatus || 'Pending')}</span>
+                      </button>
+
+                      <select
+                        value={ipo.status}
+                        onChange={(e) => { Haptics.selection(); handleQuickUpdate(ipo, { status: e.target.value }); }}
+                        aria-label={`Status for ${ipo.companyName}`}
+                        className={`min-h-[36px] px-3 rounded-full border text-[11px] font-bold outline-none ${stStyle}`}
+                      >
+                        {IPO_STATUSES.map((s) => <option key={s} value={s} className="bg-surface text-ink">{s}</option>)}
+                      </select>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <select
-                          value={ipo.status}
-                          onChange={(e) => handleQuickUpdate(ipo, { status: e.target.value })}
-                          className={`px-2 py-1 rounded-lg border text-[10.5px] font-semibold outline-none ${stStyle}`}
-                        >
-                          {IPO_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                        <select
-                          value={ipo.mandateStatus || 'Pending'}
-                          onChange={(e) => handleQuickUpdate(ipo, { mandateStatus: e.target.value })}
-                          className={`px-2 py-1 rounded-lg border text-[10.5px] font-semibold outline-none ${mStyle}`}
-                        >
-                          {MANDATE_STATUSES.map((m) => <option key={m} value={m}>{m}</option>)}
-                        </select>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {hasGain && (
-                          <span className={`num text-[12px] font-semibold ${ipo.realizedGainLoss >= 0 ? 'text-positive' : 'text-negative'}`}>
-                            {ipo.realizedGainLoss >= 0 ? '+' : '−'}{formatCurrency(Math.abs(ipo.realizedGainLoss))}
+                    {(hasGain || ipo.linkedTransactionId) && (
+                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-line">
+                        {hasGain ? (
+                          <span className={`num text-[14px] font-bold ${ipo.realizedGainLoss >= 0 ? 'text-positive' : 'text-negative'}`}>
+                            Listing {ipo.realizedGainLoss >= 0 ? '+' : '−'}{formatCurrency(Math.abs(ipo.realizedGainLoss))}
                           </span>
-                        )}
+                        ) : <span />}
+
                         {hasGain && ipo.realizedGainLoss !== 0 && !ipo.linkedTransactionId && (
-                          <Button size="sm" loading={loggingId === ipo._id} leftIcon={ArrowUpRight} onClick={() => handleLogGain(ipo)}>
-                            Log Gain
-                          </Button>
+                          <button
+                            type="button"
+                            onClick={() => { Haptics.light(); handleLogGain(ipo); }}
+                            disabled={loggingId === ipo._id}
+                            className="min-h-[38px] px-4 rounded-full bg-accent text-white text-[12px] font-semibold inline-flex items-center gap-1 active:scale-95"
+                          >
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                            <span>Log Gain</span>
+                          </button>
                         )}
                         {ipo.linkedTransactionId && (
                           <Badge tone="success"><CheckCircle2 className="w-3 h-3" /> Synced</Badge>
                         )}
                       </div>
-                    </div>
+                    )}
                   </div>
                 );
               })}
@@ -694,6 +748,104 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
           />
         )}
       </Card>
+
+      {/* Mobile Add/Edit IPO Bottom Sheet (< lg only) */}
+      {!isDesktop && (
+        <ModalBottomSheet
+          isOpen={showForm}
+          onClose={resetForm}
+          title={editId ? 'Edit IPO Application' : 'Add IPO Application'}
+          subtitle="Track UPI mandates, allotment & listing gains"
+          maxHeight="max-h-[92dvh]"
+          footer={
+            <div className="w-full flex items-center gap-2">
+              <Button variant="secondary" onClick={resetForm} className="flex-1 min-h-[44px]">Cancel</Button>
+              <Button type="submit" form="mobile-ipo-form" loading={saving} leftIcon={Save} className="flex-1 min-h-[44px]">
+                {editId ? 'Update' : 'Save IPO'}
+              </Button>
+            </div>
+          }
+        >
+          <form id="mobile-ipo-form" onSubmit={handleSave} className="space-y-3.5">
+            <Input
+              label="Company Name"
+              required
+              placeholder="e.g. NTPC Green Energy"
+              value={form.companyName}
+              onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              <Select
+                label="Broker"
+                value={form.broker}
+                onChange={(e) => setForm({ ...form, broker: e.target.value })}
+                options={IPO_BROKERS.map((b) => ({ value: b, label: b }))}
+              />
+              <Input
+                label="Applicant"
+                list="mobile-applicant-presets"
+                placeholder="Self, Father..."
+                value={form.applicantName}
+                onChange={(e) => setForm({ ...form, applicantName: e.target.value })}
+              />
+              <datalist id="mobile-applicant-presets">
+                {APPLICANT_PRESETS.map((p) => <option key={p} value={p} />)}
+              </datalist>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Select
+                label="Status"
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+                options={IPO_STATUSES.map((s) => ({ value: s, label: s }))}
+              />
+              <Select
+                label="UPI Mandate"
+                value={form.mandateStatus}
+                onChange={(e) => setForm({ ...form, mandateStatus: e.target.value })}
+                options={MANDATE_STATUSES.map((m) => ({ value: m, label: m }))}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Input
+                label="Blocked Amt (₹)"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder={autoCalcBlocked ? `Auto: ₹${autoCalcBlocked}` : 'Amount'}
+                value={form.amountBlocked}
+                onChange={(e) => setForm({ ...form, amountBlocked: e.target.value })}
+                inputClassName="num"
+              />
+              <Input
+                label="Listing Price (₹)"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={form.listingPrice}
+                onChange={(e) => setForm({ ...form, listingPrice: e.target.value })}
+                inputClassName="num"
+              />
+            </div>
+            {bankAccounts.length > 0 && (
+              <Select
+                label="UPI Bank"
+                value={form.upiBank || defaultBank}
+                onChange={(e) => setForm({ ...form, upiBank: e.target.value })}
+                options={bankAccounts.map((b) => ({ value: b, label: b }))}
+              />
+            )}
+            <Input
+              label="Notes"
+              placeholder="GMP, registrar link, strategy..."
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+          </form>
+        </ModalBottomSheet>
+      )}
     </div>
   );
 };

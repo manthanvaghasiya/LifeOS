@@ -8,6 +8,9 @@ import { formatCurrency } from '../../utils/helpers';
 import { useToast } from '../../context/ToastContext';
 import { isInvestmentTransaction, getTransactionScope } from '../../utils/transactionFilters';
 import { Card, Badge, Button, EmptyState } from '../ui/ds';
+import InkWell from '../ui/InkWell';
+import ModalBottomSheet from '../ui/ModalBottomSheet';
+import { Haptics } from '../../utils/haptics';
 
 const getMonthTiming = (monthLabel) => {
   const now = new Date();
@@ -43,6 +46,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
   const [monthlyLimit, setMonthlyLimit] = useState('');
   const [scope, setScope] = useState('all');
   const [saving, setSaving] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const fetchBudgets = useCallback(async () => {
     try {
@@ -134,6 +138,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
     setCategory(categoryOptions[0] || 'Food');
     setMonthlyLimit('');
     setScope('all');
+    setMobileSheetOpen(false);
   };
 
   const handleSave = async (e) => {
@@ -204,8 +209,257 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* TOP CONTROL ROOM: OVERVIEW + INLINE COMPOSER */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+      {/* MOBILE HERO BUDGET CARD (< lg) — Fold Money aesthetic */}
+      <div className="lg:hidden space-y-3.5">
+        <div className="rounded-[26px] bg-[#2563EB] text-white p-5 shadow-[0_14px_32px_rgba(37,99,235,0.28)] relative overflow-hidden space-y-4">
+          <div className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-white/10" />
+          <div className="relative z-10 flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
+                Monthly Budget · {monthLabel}
+              </div>
+              <div className="flex items-baseline gap-2 mt-1 flex-wrap">
+                <span className="num text-[30px] font-bold tracking-[-0.03em] leading-none">
+                  {formatCurrency(overview.totalSpent)}
+                </span>
+                <span className="num text-[13px] text-white/75">
+                  / {formatCurrency(overview.totalLimit)}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                Haptics.light();
+                resetForm();
+                setMobileSheetOpen(true);
+              }}
+              className="min-h-[38px] px-3.5 rounded-full bg-white/18 hover:bg-white/25 text-white text-[12.5px] font-semibold inline-flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add</span>
+            </button>
+          </div>
+
+          <div className="relative z-10 space-y-2">
+            <div className="relative w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  overview.pct >= 100 ? 'bg-[#FB7185]' : overview.pct >= 80 ? 'bg-[#FBBF24]' : 'bg-[#2DD4BF]'
+                }`}
+                style={{ width: `${Math.min(overview.pct, 100)}%` }}
+              />
+              <div className="absolute top-0 bottom-0 w-px bg-white/60" style={{ left: '80%' }} />
+            </div>
+            <div className="flex items-center justify-between text-[11.5px] text-white/85 num">
+              <span>{overview.pct}% used</span>
+              <span>
+                {overview.totalRemaining < 0
+                  ? `${formatCurrency(Math.abs(overview.totalRemaining))} over`
+                  : `${formatCurrency(overview.totalRemaining)} left`}
+              </span>
+            </div>
+          </div>
+
+          <div className="relative z-10 grid grid-cols-2 gap-2.5 pt-1">
+            <div className="rounded-2xl bg-white/14 border border-white/15 px-3.5 py-2.5">
+              <div className="text-[10.5px] text-white/75">Days Remaining</div>
+              <div className="num text-[16px] font-bold mt-0.5">
+                {monthTiming.status === 'current'
+                  ? `${monthTiming.daysLeft}d`
+                  : monthTiming.status === 'future'
+                  ? `${monthTiming.daysInMonth}d`
+                  : 'Closed'}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white/14 border border-white/15 px-3.5 py-2.5">
+              <div className="text-[10.5px] text-white/75">Safe Daily Spend</div>
+              <div className="num text-[16px] font-bold mt-0.5">
+                {overview.safeDailySpend === null
+                  ? '—'
+                  : overview.totalRemaining <= 0
+                  ? '₹0/d'
+                  : `${formatCurrency(Math.round(overview.safeDailySpend))}/d`}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Stacked Mobile Category Budget Cards (1-tap edit sheet) */}
+        {budgetRows.length > 0 ? (
+          <div className="space-y-2.5">
+            {budgetRows.map((row) => {
+              const barColor =
+                row.status === 'exceeded'
+                  ? 'bg-negative'
+                  : row.status === 'warning'
+                  ? 'bg-warning'
+                  : 'bg-accent';
+              return (
+                <InkWell
+                  key={row._id}
+                  haptic="light"
+                  onClick={() => {
+                    startEdit(row);
+                    setMobileSheetOpen(true);
+                  }}
+                  className={`w-full rounded-2xl bg-surface border p-4 text-left shadow-xs space-y-2.5 ${
+                    row.status === 'exceeded'
+                      ? 'border-negative/35'
+                      : row.status === 'warning'
+                      ? 'border-warning/35'
+                      : 'border-line'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[14.5px] font-bold text-ink truncate">{row.category}</span>
+                        {row.scope !== 'all' && (
+                          <Badge tone="neutral" className="uppercase text-[9.5px]">{row.scope}</Badge>
+                        )}
+                      </div>
+                      <p className="num text-[12px] text-ink-muted mt-0.5">
+                        {formatCurrency(row.spent)} of {formatCurrency(row.monthlyLimit)}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div
+                        className={`num text-[14.5px] font-bold ${
+                          row.status === 'exceeded'
+                            ? 'text-negative'
+                            : row.status === 'warning'
+                            ? 'text-warning'
+                            : 'text-positive'
+                        }`}
+                      >
+                        {row.status === 'exceeded'
+                          ? `−${formatCurrency(Math.abs(row.remaining))}`
+                          : formatCurrency(row.remaining)}
+                      </div>
+                      <div className="num text-[10.5px] font-semibold text-ink-muted">
+                        {row.status === 'exceeded' ? 'over' : 'left'} · {row.percent}%
+                      </div>
+                    </div>
+                  </div>
+                  <div className="relative w-full h-2 bg-subtle rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                      style={{ width: `${Math.min(row.percent, 100)}%` }}
+                    />
+                    <div className="absolute top-0 bottom-0 w-px bg-ink-muted/40" style={{ left: '80%' }} />
+                  </div>
+                </InkWell>
+              );
+            })}
+          </div>
+        ) : (
+          <Card>
+            <EmptyState
+              icon={Target}
+              title="No category budgets yet"
+              description="Tap Add to set a monthly limit for Food, Travel, or Business Bills."
+              action={
+                <Button leftIcon={Plus} onClick={() => { resetForm(); setMobileSheetOpen(true); }}>
+                  Add Budget
+                </Button>
+              }
+            />
+          </Card>
+        )}
+
+        {/* 1-Tap Mobile Add/Edit Budget Bottom Sheet */}
+        <ModalBottomSheet
+          isOpen={mobileSheetOpen}
+          onClose={resetForm}
+          title={editId ? 'Edit Budget Limit' : 'Set Category Budget'}
+          subtitle="Alerts trigger at 80% and 100% spend"
+          footer={
+            <div className="w-full flex items-center gap-2">
+              {editId && (
+                <button
+                  type="button"
+                  onClick={() => handleDelete(editId)}
+                  aria-label="Delete budget"
+                  className="w-12 h-12 rounded-2xl bg-negative-soft text-negative inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                >
+                  <Trash2 className="w-5 h-5" />
+                </button>
+              )}
+              <button
+                type="submit"
+                form="mobile-budget-form"
+                disabled={!monthlyLimit || Number(monthlyLimit) <= 0 || saving}
+                className="flex-1 h-12 rounded-2xl bg-accent text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45 active:scale-[0.985] transition-all"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>{editId ? 'Update Budget' : 'Save Budget'}</span>
+              </button>
+            </div>
+          }
+        >
+          <form id="mobile-budget-form" onSubmit={handleSave} className="space-y-4">
+            <div className="rounded-3xl bg-subtle/80 border border-line focus-within:border-accent px-4 py-4 flex items-center justify-center gap-1">
+              <span className="text-[28px] font-bold text-ink-muted">₹</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                autoFocus
+                required
+                placeholder="0"
+                value={monthlyLimit}
+                onChange={(e) => setMonthlyLimit(e.target.value.replace(/[^0-9.]/g, ''))}
+                className="w-44 bg-transparent text-center text-[36px] leading-none font-bold num text-ink outline-none placeholder:text-ink-muted/40"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink-muted">
+                Category
+              </span>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                aria-label="Budget category"
+                className="w-full h-12 px-4 rounded-2xl bg-surface border border-line text-[15px] font-medium text-ink outline-none focus:border-accent"
+              >
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink-muted">
+                Scope
+              </span>
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-subtle border border-line">
+                {[
+                  { value: 'all', label: 'All' },
+                  { value: 'personal', label: 'Personal' },
+                  { value: 'business', label: 'Business' },
+                ].map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    onClick={() => { Haptics.selection(); setScope(s.value); }}
+                    className={`min-h-[42px] rounded-xl text-[13px] font-semibold transition-all ${
+                      scope === s.value
+                        ? 'bg-surface text-ink shadow-xs border border-line'
+                        : 'text-ink-muted'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </form>
+        </ModalBottomSheet>
+      </div>
+
+      {/* DESKTOP TOP CONTROL ROOM (lg+) — UNTOUCHED */}
+      <div className="hidden lg:grid grid-cols-12 gap-5 items-stretch">
         <Card padding="lg" className="lg:col-span-8 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -393,7 +647,8 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
         </Card>
       </div>
 
-      {/* CATEGORY BUDGET CARDS */}
+      {/* DESKTOP CATEGORY BUDGET CARDS (lg+) — UNTOUCHED */}
+      <div className="hidden lg:block">
       {budgetRows.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {budgetRows.map((row) => {
@@ -518,6 +773,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
           />
         </Card>
       )}
+      </div>
     </div>
   );
 };

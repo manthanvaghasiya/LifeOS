@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { motion as Motion } from 'framer-motion';
 import { LayoutGrid, Repeat, Coins, TrendingUp, Plus } from 'lucide-react';
 import API from '../services/api';
 import useAssets from '../hooks/useAssets';
 import useCategories from '../hooks/useCategories';
 import { useToast } from '../context/ToastContext';
-import { PageContainer, PageHeader, SegmentedTabs, Button } from '../components/ui/ds';
+import { Haptics } from '../utils/haptics';
+import { PageContainer, PageHeader, Button } from '../components/ui/ds';
 import AssetSkeleton from '../components/assets/AssetSkeleton';
 import InvestorKpiStrip from '../components/assets/InvestorKpiStrip';
 import HoldingsTab from '../components/assets/HoldingsTab';
@@ -17,10 +19,10 @@ import UpdatePriceModal from '../components/assets/UpdatePriceModal';
 import PriceHistoryModal from '../components/assets/PriceHistoryModal';
 
 const TABS = [
-  { id: 'holdings', label: 'Holdings', icon: LayoutGrid },
-  { id: 'sips', label: 'SIP Schedules', icon: Repeat },
-  { id: 'metals', label: 'Gold & Silver', icon: Coins },
-  { id: 'ipos', label: 'Mainboard IPOs', icon: TrendingUp },
+  { id: 'holdings', label: 'Holdings', mobileLabel: 'Holdings', icon: LayoutGrid },
+  { id: 'sips', label: 'SIP Schedules', mobileLabel: 'SIPs', icon: Repeat },
+  { id: 'metals', label: 'Gold & Silver', mobileLabel: 'Gold & Silver', icon: Coins },
+  { id: 'ipos', label: 'Mainboard IPOs', mobileLabel: 'IPOs', icon: TrendingUp },
 ];
 
 const AssetWatcher = () => {
@@ -94,14 +96,40 @@ const AssetWatcher = () => {
 
       <InvestorKpiStrip assets={assets} sips={sips} ipos={ipos} />
 
-      <div className="lg:hidden">
-        <SegmentedTabs
-          tabs={TABS}
-          activeTab={activeTab}
-          onChange={setActiveTab}
-          layoutId="assets-section-tabs"
-          ariaLabel="Investments views"
-        />
+      <div className="lg:hidden -mx-4 px-4 overflow-x-auto no-scrollbar snap-x snap-mandatory">
+        <div role="tablist" aria-label="Investments views" className="inline-flex items-center gap-1.5 min-w-max pb-0.5">
+          {TABS.map((t) => {
+            const IconComp = t.icon;
+            const isActive = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  if (!isActive) {
+                    Haptics.selection();
+                    setActiveTab(t.id);
+                  }
+                }}
+                className={`relative snap-start min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors active:scale-95 ${
+                  isActive ? 'text-white' : 'bg-surface border border-line text-ink-secondary'
+                }`}
+              >
+                {isActive && (
+                  <Motion.span
+                    layoutId="mobile-assets-tab-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-accent shadow-xs"
+                  />
+                )}
+                <IconComp className="relative z-10 w-4 h-4 shrink-0" strokeWidth={2.2} />
+                <span className="relative z-10">{t.mobileLabel}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {activeTab === 'holdings' && (

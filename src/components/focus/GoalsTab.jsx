@@ -135,7 +135,7 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
                 key={chip.id}
                 type="button"
                 onClick={() => setFilter(chip.id)}
-                className={`num h-8 px-3 rounded-full text-[12px] font-medium whitespace-nowrap border inline-flex items-center gap-1.5 transition-colors ${
+                className={`num min-h-[38px] lg:min-h-0 lg:h-8 px-3.5 lg:px-3 rounded-full text-[12.5px] lg:text-[12px] font-semibold lg:font-medium whitespace-nowrap border inline-flex items-center gap-1.5 transition-colors active:scale-95 ${
                   filter === chip.id
                     ? 'bg-ink text-surface border-ink'
                     : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'

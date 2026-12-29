@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { motion as Motion } from 'framer-motion';
 import API from '../services/api';
 import {
   CalendarDays, Plus, Flame, LayoutGrid, Grid3x3, BarChart3,
   CheckCircle2, Activity, Layers
 } from 'lucide-react';
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { Haptics } from '../utils/haptics';
 import {
   PageContainer, PageHeader, Card, KpiCard, Badge, SectionHeader,
   Button, SegmentedTabs, ResponsiveModal
@@ -33,10 +33,10 @@ const VIEW_TABS = [
 const Habits = () => {
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { theme } = useTheme();
   const toast = useToast();
 
   const [desktopView, setDesktopView] = useState('grid');
+  const [mobileView, setMobileView] = useState('today');
   const [showHabitModal, setShowHabitModal] = useState(false);
 
   const [newHabit, setNewHabit] = useState('');
@@ -242,11 +242,6 @@ const Habits = () => {
     [habits]
   );
 
-  const donutData = [
-    { name: 'Done', value: completedToday, color: '#2563EB' },
-    { name: 'Left', value: Math.max(0, habits.length - completedToday), color: theme === 'dark' ? '#1B202C' : '#F1F4F8' },
-  ];
-
   const trendData = weekDays.map((date) => ({
     name: new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' }),
     completed: habits.filter((h) => h.completedDates.includes(date)).length,
@@ -334,8 +329,8 @@ const Habits = () => {
         }
       />
 
-      {/* Sharp 4-Column KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* Sharp 4-Column KPI Strip (lg+ only) */}
+      <div className="hidden lg:grid lg:grid-cols-4 gap-4">
         <KpiCard
           label="Today's Progress"
           value={`${completedToday}/${habits.length}`}
@@ -465,61 +460,137 @@ const Habits = () => {
         )}
       </div>
 
-      {/* MOBILE & TABLET STACKED VIEW (PRESERVED) */}
-      <div className="lg:hidden space-y-5">
-        <div className="grid grid-cols-1 gap-4">
-          <Card className="p-5 flex flex-col items-center justify-center">
-            <div className="text-[13px] font-semibold text-ink mb-2">Today&apos;s Progress</div>
-            <div className="relative w-36 h-36">
-              <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                <PieChart>
-                  <Pie data={donutData} innerRadius={50} outerRadius={68} dataKey="value" startAngle={90} endAngle={-270} stroke="none">
-                    {donutData.map((entry, idx) => (
-                      <Cell key={idx} fill={entry.color} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="num text-[26px] font-semibold text-ink leading-none">{completionRate}%</span>
-                <span className="text-[10.5px] font-medium text-ink-muted mt-1">Today</span>
+      {/* MOBILE & TABLET — APPLE FITNESS / STREAKS / HABITKIT EXPERIENCE (< lg) */}
+      <div className="lg:hidden space-y-4">
+        {/* Compact Today's Ring Banner */}
+        <div className="rounded-[26px] bg-surface border border-line shadow-card p-4 flex items-center gap-4">
+          <div className="relative w-[76px] h-[76px] shrink-0 flex items-center justify-center">
+            <svg width="76" height="76" viewBox="0 0 76 76" className="-rotate-90">
+              <circle cx="38" cy="38" r="31" fill="none" stroke="var(--bg-subtle)" strokeWidth="7.5" />
+              <circle
+                cx="38"
+                cy="38"
+                r="31"
+                fill="none"
+                stroke={completionRate === 100 && habits.length > 0 ? 'var(--positive)' : 'var(--accent)'}
+                strokeWidth="7.5"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 31}
+                strokeDashoffset={2 * Math.PI * 31 * (1 - completionRate / 100)}
+                style={{ transition: 'stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+              />
+            </svg>
+            <span className="num absolute text-[17px] font-bold text-ink">{completionRate}%</span>
+          </div>
+
+          <div className="flex-1 min-w-0 space-y-2">
+            <div>
+              <div className="num text-[18px] font-bold text-ink leading-tight">
+                {completedToday}/{habits.length} Done Today
+              </div>
+              <div className="text-[12px] text-ink-muted mt-0.5">
+                {habits.length - completedToday > 0
+                  ? `${habits.length - completedToday} remaining today`
+                  : habits.length > 0
+                  ? 'All habits complete!'
+                  : 'Create your first habit'}
               </div>
             </div>
-          </Card>
-
-          <HabitStats trendData={trendData} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="num inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-soft text-warning text-[11px] font-bold">
+                <Flame className="w-3 h-3" />
+                {bestStreak}d best
+              </span>
+              <span className="num inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-accent-soft text-accent text-[11px] font-bold">
+                <Activity className="w-3 h-3" />
+                {elapsedMonthlyConsistency}% mo
+              </span>
+            </div>
+          </div>
         </div>
 
-        <HabitGrid
-          habits={habits}
-          weekDays={weekDays}
-          today={today}
-          handlePrevWeek={handlePrevWeek}
-          handleNextWeek={handleNextWeek}
-          toggleHabitDate={toggleHabitDate}
-          openLogModal={(habit, date) => setActiveLog({ habit, date })}
-          handleEdit={handleEdit}
-          deleteHabit={deleteHabit}
-          onNewHabit={openNewHabitModal}
-        />
+        {/* Crisp 3-Segment Switcher: Today | Monthly | Stats */}
+        <div
+          role="tablist"
+          aria-label="Habits mobile views"
+          className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-subtle border border-line"
+        >
+          {[
+            { id: 'today', label: 'Today', icon: CheckCircle2 },
+            { id: 'monthly', label: 'Monthly', icon: Grid3x3 },
+            { id: 'stats', label: 'Stats', icon: BarChart3 },
+          ].map((t) => {
+            const IconComp = t.icon;
+            const active = mobileView === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  if (!active) {
+                    Haptics.selection();
+                    setMobileView(t.id);
+                  }
+                }}
+                className={`relative min-h-[44px] rounded-xl inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors ${
+                  active ? 'text-ink' : 'text-ink-muted'
+                }`}
+              >
+                {active && (
+                  <Motion.span
+                    layoutId="mobile-habits-tab-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-xl bg-surface border border-line shadow-xs"
+                  />
+                )}
+                <IconComp className="relative z-10 w-4 h-4 shrink-0" strokeWidth={2.2} />
+                <span className="relative z-10">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
-        <HabitMonthlyOverview
-          leaderboardMonth={leaderboardMonth}
-          setLeaderboardMonth={setLeaderboardMonth}
-          monthlyStats={monthlyStats}
-          habits={habits}
-          activeHabitsCount={habits.length}
-          toggleHabitDate={toggleHabitDate}
-          openLogModal={(habit, date) => setActiveLog({ habit, date })}
-        />
+        {mobileView === 'today' && (
+          <HabitGrid
+            habits={habits}
+            weekDays={weekDays}
+            today={today}
+            handlePrevWeek={handlePrevWeek}
+            handleNextWeek={handleNextWeek}
+            toggleHabitDate={toggleHabitDate}
+            openLogModal={(habit, date) => setActiveLog({ habit, date })}
+            handleEdit={handleEdit}
+            deleteHabit={deleteHabit}
+            onNewHabit={openNewHabitModal}
+          />
+        )}
 
-        <HabitAnalysis
-          topHabitsMonthly={topHabitsMonthly}
-          auditData={auditData}
-          daysInLeaderboardMonth={selectedMonthDays.length}
-          monthlyStats={monthlyStats}
-          habits={habits}
-        />
+        {mobileView === 'monthly' && (
+          <HabitMonthlyOverview
+            leaderboardMonth={leaderboardMonth}
+            setLeaderboardMonth={setLeaderboardMonth}
+            monthlyStats={monthlyStats}
+            habits={habits}
+            activeHabitsCount={habits.length}
+            toggleHabitDate={toggleHabitDate}
+            openLogModal={(habit, date) => setActiveLog({ habit, date })}
+          />
+        )}
+
+        {mobileView === 'stats' && (
+          <div className="space-y-4">
+            <HabitStats trendData={trendData} />
+            <HabitAnalysis
+              topHabitsMonthly={topHabitsMonthly}
+              auditData={auditData}
+              daysInLeaderboardMonth={selectedMonthDays.length}
+              monthlyStats={monthlyStats}
+              habits={habits}
+            />
+          </div>
+        )}
       </div>
 
       {/* Create / Edit Habit Dialog */}

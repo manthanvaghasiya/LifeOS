@@ -1,6 +1,7 @@
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import { ResponsiveModal, Button, Select, Input } from '../../ui/ds';
+import { Haptics } from '../../../utils/haptics';
 
 const FilterPopover = ({
   isOpen,
@@ -42,12 +43,14 @@ const FilterPopover = ({
       <div className="w-full flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={onReset}
-          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-secondary hover:text-ink"
+          onClick={() => { Haptics.light(); onReset?.(); }}
+          className="min-h-[40px] lg:min-h-0 inline-flex items-center gap-1.5 text-[12.5px] lg:text-[12px] font-semibold lg:font-medium text-ink-secondary hover:text-ink"
         >
           <RotateCcw className="w-3.5 h-3.5" /> Reset all
         </button>
-        <Button size="sm" onClick={onClose}>Apply Filters</Button>
+        <Button size="sm" onClick={() => { Haptics.light(); onClose?.(); }} className="min-h-[44px] lg:min-h-0 px-5 lg:px-3">
+          Apply Filters
+        </Button>
       </div>
     }
   >
@@ -165,8 +168,8 @@ const FilterPopover = ({
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => toggleCategory(cat)}
-                  className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium border transition-colors ${
+                  onClick={() => { Haptics.selection(); toggleCategory(cat); }}
+                  className={`min-h-[40px] lg:min-h-0 lg:h-7 px-3.5 lg:px-2.5 rounded-full text-[12.5px] lg:text-[11.5px] font-medium border transition-colors active:scale-95 ${
                     active
                       ? 'bg-accent text-white border-accent'
                       : 'bg-surface text-ink-secondary border-line hover:text-ink'

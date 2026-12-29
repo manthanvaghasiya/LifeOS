@@ -26,7 +26,7 @@ const FieldShell = ({ id, label, hint, error, required, children, className = ''
 );
 
 const controlBoxClass = (error) =>
-  `flex items-center gap-2 w-full h-11 md:h-10 px-3 rounded-[10px] bg-surface border transition-all duration-150 ${
+  `flex items-center gap-2 w-full h-12 md:h-10 px-3 rounded-[10px] bg-surface border transition-all duration-150 ${
     error
       ? 'border-negative focus-within:ring-2 focus-within:ring-negative/15'
       : 'border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15'

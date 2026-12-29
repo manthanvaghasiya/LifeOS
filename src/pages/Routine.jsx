@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { motion as Motion } from 'framer-motion';
 import { ClipboardList, CheckSquare, Target, Loader2, Plus } from 'lucide-react';
 import API from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { PageContainer, PageHeader, SegmentedTabs, Badge, Button } from '../components/ui/ds';
+import { Haptics } from '../utils/haptics';
+import { PageContainer, PageHeader, Badge, Button } from '../components/ui/ds';
 import { getLocalDateStr } from '../components/routines/routineConstants';
 import DailyRoutineTab from '../components/focus/DailyRoutineTab';
 import UnifiedTasksTab from '../components/focus/UnifiedTasksTab';
@@ -121,14 +123,76 @@ const Routine = () => {
         }
       />
 
-      <div className="lg:hidden">
-        <SegmentedTabs
-          tabs={tabs}
-          activeTab={activeTab}
-          onChange={setActiveTab}
-          layoutId="routine-focus-tabs"
-          ariaLabel="Routine and Focus views"
-        />
+      <div className="lg:hidden space-y-3">
+        {/* Compact Focus Progress Strip */}
+        <div className="rounded-2xl bg-surface border border-line p-3.5 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="num text-[14px] font-bold text-ink leading-tight">
+                {routineDoneCount} of {dailyItems.length} done today
+              </div>
+              <div className="num text-[11.5px] text-ink-muted mt-0.5">
+                {pendingTaskCount} open tasks · {activeGoalCount} active goals
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => { Haptics.light(); primaryCtaConfig.onClick(); }}
+              className="min-h-[40px] px-3.5 rounded-full bg-accent text-white text-[12.5px] font-semibold inline-flex items-center gap-1 shrink-0 shadow-xs active:scale-95 transition-transform"
+            >
+              <Plus className="w-4 h-4" strokeWidth={2.5} />
+              <span>Add</span>
+            </button>
+          </div>
+          <div className="w-full h-2 bg-subtle rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                dailyItems.length > 0 && routineDoneCount === dailyItems.length ? 'bg-positive' : 'bg-accent'
+              }`}
+              style={{ width: `${dailyItems.length > 0 ? Math.round((routineDoneCount / dailyItems.length) * 100) : 0}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Full-width 3-Segment Pill Toggle */}
+        <div
+          role="tablist"
+          aria-label="Routine and Focus views"
+          className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-subtle border border-line"
+        >
+          {tabs.map((t) => {
+            const IconComp = t.icon;
+            const isActive = activeTab === t.id;
+            const shortLabel = t.id === 'routine' ? 'Routine' : t.id === 'tasks' ? 'Tasks' : 'Goals';
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  if (!isActive) {
+                    Haptics.selection();
+                    setActiveTab(t.id);
+                  }
+                }}
+                className={`relative min-h-[44px] rounded-xl inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors ${
+                  isActive ? 'text-ink' : 'text-ink-muted'
+                }`}
+              >
+                {isActive && (
+                  <Motion.span
+                    layoutId="mobile-focus-tab-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-xl bg-surface border border-line shadow-xs"
+                  />
+                )}
+                <IconComp className="relative z-10 w-4 h-4 shrink-0" strokeWidth={2.2} />
+                <span className="relative z-10">{shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {activeTab === 'routine' && (

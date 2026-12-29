@@ -1,29 +1,34 @@
 // File: src/components/ui/PullToRefresh.jsx
 import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ArrowDown } from 'lucide-react';
 import { Haptics } from '../../utils/haptics';
 
+const MotionDiv = motion.div;
+
 /**
- * PullToRefresh Container
- * Replicates Flutter's RefreshIndicator widget with elastic pull physics,
- * visual rotation, and haptic trigger threshold.
+ * PullToRefresh — Material 3 RefreshIndicator with smooth elastic resistance curve
+ * and reliable threshold-lock haptic tick (no stale closure).
  */
 export const PullToRefresh = ({ onRefresh, children, className = '' }) => {
   const [pullY, setPullY] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [locked, setLocked] = useState(false);
+
   const startYRef = useRef(0);
   const isPullingRef = useRef(false);
+  const hasTickedRef = useRef(false);
   const containerRef = useRef(null);
 
-  const TRIGGER_THRESHOLD = 70;
-  const MAX_PULL = 110;
+  const TRIGGER_THRESHOLD = 68;
+  const MAX_PULL = 112;
 
   const handleTouchStart = (e) => {
-    // Only allow pull-to-refresh if we're at the very top of the scroll container
+    if (isRefreshing) return;
     if (containerRef.current && containerRef.current.scrollTop <= 0) {
       startYRef.current = e.touches[0].clientY;
       isPullingRef.current = true;
+      hasTickedRef.current = false;
     }
   };
 
@@ -34,15 +39,22 @@ export const PullToRefresh = ({ onRefresh, children, className = '' }) => {
     const rawDiff = currentY - startYRef.current;
 
     if (rawDiff > 0 && containerRef.current && containerRef.current.scrollTop <= 0) {
-      // Elastic dampening curve
-      const dampened = Math.min(rawDiff * 0.45, MAX_PULL);
+      // Smooth asymptotic resistance curve feels genuinely native
+      const dampened = Math.min(MAX_PULL * (1 - Math.exp(-rawDiff / 160)), MAX_PULL);
       setPullY(dampened);
 
-      if (dampened >= TRIGGER_THRESHOLD && pullY < TRIGGER_THRESHOLD) {
+      if (dampened >= TRIGGER_THRESHOLD && !hasTickedRef.current) {
+        hasTickedRef.current = true;
+        setLocked(true);
         Haptics.light();
+      } else if (dampened < TRIGGER_THRESHOLD && hasTickedRef.current) {
+        hasTickedRef.current = false;
+        setLocked(false);
       }
     } else {
       setPullY(0);
+      setLocked(false);
+      hasTickedRef.current = false;
     }
   };
 
@@ -50,7 +62,7 @@ export const PullToRefresh = ({ onRefresh, children, className = '' }) => {
     if (!isPullingRef.current) return;
     isPullingRef.current = false;
 
-    if (pullY >= TRIGGER_THRESHOLD && !isRefreshing && onRefresh) {
+    if (hasTickedRef.current && !isRefreshing && onRefresh) {
       setIsRefreshing(true);
       setPullY(TRIGGER_THRESHOLD);
       Haptics.medium();
@@ -61,13 +73,19 @@ export const PullToRefresh = ({ onRefresh, children, className = '' }) => {
         console.error('Refresh error:', err);
       } finally {
         setIsRefreshing(false);
+        setLocked(false);
+        hasTickedRef.current = false;
         setPullY(0);
         Haptics.light();
       }
     } else {
       setPullY(0);
+      setLocked(false);
+      hasTickedRef.current = false;
     }
   };
+
+  const progress = Math.min(1, pullY / TRIGGER_THRESHOLD);
 
   return (
     <div
@@ -75,36 +93,43 @@ export const PullToRefresh = ({ onRefresh, children, className = '' }) => {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className={`relative overflow-y-auto overscroll-contain no-scrollbar ${className}`}
+      className={`relative overflow-y-auto overscroll-y-contain no-scrollbar ${className}`}
     >
-      {/* Floating Refresh Indicator (Flutter Style) */}
-      <motion.div
+      {/* Elevated Material 3 Circular Refresh Indicator */}
+      <MotionDiv
         animate={{
-          y: pullY > 0 || isRefreshing ? pullY - 35 : -50,
-          scale: pullY > 15 || isRefreshing ? 1 : 0.6,
-          opacity: pullY > 15 || isRefreshing ? 1 : 0,
+          y: pullY > 0 || isRefreshing ? pullY - 34 : -56,
+          scale: pullY > 12 || isRefreshing ? 0.8 + progress * 0.2 : 0.6,
+          opacity: pullY > 10 || isRefreshing ? 1 : 0,
         }}
-        transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-        className="absolute top-2 left-1/2 -translate-x-1/2 z-40 pointer-events-none"
+        transition={{ type: 'spring', damping: 28, stiffness: 380 }}
+        className="absolute top-2 left-1/2 -translate-x-1/2 z-40 pointer-events-none will-change-transform"
       >
-        <div className="w-10 h-10 rounded-full bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-blue-600 dark:text-blue-400">
-          <Loader2
-            size={20}
-            className={`${isRefreshing ? 'animate-spin' : ''}`}
-            style={{
-              transform: isRefreshing ? undefined : `rotate(${pullY * 4}deg)`,
-            }}
-          />
+        <div
+          className={`w-10 h-10 rounded-full bg-surface border shadow-elevated flex items-center justify-center transition-colors ${
+            locked || isRefreshing ? 'border-accent/40 text-accent' : 'border-line text-ink-secondary'
+          }`}
+        >
+          {isRefreshing ? (
+            <Loader2 className="w-[18px] h-[18px] animate-spin" />
+          ) : (
+            <ArrowDown
+              className="w-[18px] h-[18px] transition-transform duration-150"
+              style={{
+                transform: `rotate(${locked ? 180 : Math.round(progress * 140)}deg)`,
+              }}
+            />
+          )}
         </div>
-      </motion.div>
+      </MotionDiv>
 
-      {/* Main Content with dynamic push */}
-      <motion.div
-        animate={{ y: pullY > 0 ? pullY * 0.35 : 0 }}
-        transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+      <MotionDiv
+        animate={{ y: pullY > 0 ? pullY * 0.28 : 0 }}
+        transition={{ type: 'spring', damping: 32, stiffness: 360 }}
+        className="will-change-transform"
       >
         {children}
-      </motion.div>
+      </MotionDiv>
     </div>
   );
 };

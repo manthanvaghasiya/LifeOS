@@ -66,7 +66,7 @@ const HabitAnalysis = ({
               </div>
               <Badge tone="accent" className="num">{trendSeries.length} days</Badge>
             </div>
-            <div className="w-full h-52">
+            <div className="w-full h-44 lg:h-52">
               <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                 <AreaChart data={trendSeries} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
                   <defs>
@@ -107,7 +107,7 @@ const HabitAnalysis = ({
                 {weakest && <Badge tone="danger">Low: {weakest.day}</Badge>}
               </div>
             </div>
-            <div className="w-full h-52">
+            <div className="w-full h-44 lg:h-52">
               <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                 <BarChart data={weekdayData.rows} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
                   <CartesianGrid {...CHART_GRID_PROPS} />

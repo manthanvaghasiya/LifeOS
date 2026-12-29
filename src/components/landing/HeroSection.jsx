@@ -6,7 +6,7 @@ const SPARK = [42, 58, 50, 71, 64, 83, 96];
 
 const HeroSection = () => (
   <section
-    className="relative pt-28 pb-20 lg:pt-36 lg:pb-24 px-5 sm:px-6 lg:px-8 overflow-hidden"
+    className="relative pt-24 pb-14 sm:pt-28 sm:pb-20 lg:pt-36 lg:pb-24 px-5 sm:px-6 lg:px-8 overflow-hidden"
     style={{
       backgroundImage: 'radial-gradient(var(--border-subtle) 1px, transparent 1px)',
       backgroundSize: '28px 28px',
@@ -34,7 +34,7 @@ const HeroSection = () => (
 
       {/* Editorial Display Headline */}
       <div className="text-center mb-9">
-        <h1 className="text-[44px] sm:text-[58px] lg:text-[72px] font-bold tracking-[-0.04em] leading-[1.02] text-ink mb-6">
+        <h1 className="text-[36px] sm:text-[58px] lg:text-[72px] font-bold tracking-[-0.04em] leading-[1.04] lg:leading-[1.02] text-ink mb-5 lg:mb-6">
           Your life &amp; wealth,
           <br />
           <span className="text-accent">calmly organized.</span>

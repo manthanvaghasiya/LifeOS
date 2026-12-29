@@ -2,49 +2,45 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
+const MotionDiv = motion.div;
+
 /**
- * NativePageTransition
- * Flutter-grade fluid route transition: clean vertical rise and micro-fade,
- * optimized for 60fps/120fps mobile displays without horizontal scroll jitter.
+ * NativePageTransition — Lightweight GPU-accelerated fade + micro-slide.
+ * Uses strictly `transform` (y) and `opacity` for zero-jank 120fps Android WebView transitions.
  */
 const pageVariants = {
   initial: {
     opacity: 0,
-    y: 10,
-    scale: 0.995,
+    y: 8,
   },
   animate: {
     opacity: 1,
     y: 0,
-    scale: 1,
     transition: {
-      duration: 0.22,
-      ease: [0.22, 1, 0.36, 1], // Flutter cubic standard
+      duration: 0.18,
+      ease: [0.22, 1, 0.36, 1],
     },
   },
   exit: {
     opacity: 0,
-    y: -6,
-    scale: 0.995,
+    y: -4,
     transition: {
-      duration: 0.15,
+      duration: 0.12,
       ease: [0.4, 0, 1, 1],
     },
   },
 };
 
-export const NativePageTransition = ({ children, className = '' }) => {
-  return (
-    <motion.div
-      variants={pageVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      className={`w-full min-h-full ${className}`}
-    >
-      {children}
-    </motion.div>
-  );
-};
+export const NativePageTransition = ({ children, className = '' }) => (
+  <MotionDiv
+    variants={pageVariants}
+    initial="initial"
+    animate="animate"
+    exit="exit"
+    className={`w-full min-h-full will-change-transform ${className}`}
+  >
+    {children}
+  </MotionDiv>
+);
 
 export default NativePageTransition;

@@ -28,19 +28,22 @@ const ENTITY_META = {
 };
 
 const EXAMPLES = {
-  transaction: ['450 petrol UPI personal', '15000 client payment HDFC business'],
-  task: ['client proposal follow-up tomorrow 11am', 'kal 10am GST return urgent'],
+  transaction: ['250 fuel UPI', '15000 client payment HDFC business'],
+  task: ['call client 5pm', 'kal 10am GST return urgent'],
 };
 
 const QuickCaptureBar = ({
   preferredMode = 'any',
   compact = false,
+  mobileNative = false,
+  autoFocus = false,
+  initialQuery = '',
   onApplyToForm,
   onSaved,
-  placeholder = 'Type or speak: "450 petrol UPI" or "follow-up kal 11am"',
+  placeholder = 'Type or speak: "250 fuel UPI" or "call client 5pm"',
 }) => {
   const toast = useToast();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialQuery);
   const [voiceLang, setVoiceLang] = useState('en-IN');
   const [listening, setListening] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -48,6 +51,8 @@ const QuickCaptureBar = ({
   const [parsed, setParsed] = useState(null);
   const [configError, setConfigError] = useState('');
   const recognitionRef = useRef(null);
+  const inputRef = useRef(null);
+  const lastAutoParsedRef = useRef('');
 
   const SpeechRecognition =
     typeof window !== 'undefined'
@@ -63,6 +68,12 @@ const QuickCaptureBar = ({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!autoFocus) return undefined;
+    const t = setTimeout(() => inputRef.current?.focus(), 80);
+    return () => clearTimeout(t);
+  }, [autoFocus]);
 
   const parseInput = async (overrideText) => {
     const query = (overrideText !== undefined ? overrideText : text).trim();
@@ -91,6 +102,21 @@ const QuickCaptureBar = ({
       setParsing(false);
     }
   };
+
+  useEffect(() => {
+    const trimmed = initialQuery.trim();
+    if (!trimmed || lastAutoParsedRef.current === trimmed) return undefined;
+    lastAutoParsedRef.current = trimmed;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        setText(trimmed);
+        parseInput(trimmed);
+      }
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
 
   const toggleVoice = () => {
     if (!SpeechRecognition) {
@@ -223,30 +249,41 @@ const QuickCaptureBar = ({
     Boolean(onApplyToForm && parsed) &&
     ((preferredMode === 'transaction' && parsed.entityType === 'transaction') ||
       (preferredMode === 'task' && parsed.entityType === 'task'));
-  const hints = EXAMPLES[preferredMode] || [...EXAMPLES.transaction.slice(0, 1), ...EXAMPLES.task.slice(0, 1)];
+  const hints = EXAMPLES[preferredMode] || ['250 fuel UPI', 'call client 5pm', '15000 payment HDFC'];
 
   return (
-    <div className={`rounded-2xl border border-blue-200/80 dark:border-blue-800/60 bg-gradient-to-br from-blue-50/80 via-white to-sky-50/60 dark:from-blue-950/30 dark:via-slate-900 dark:to-sky-950/20 ${compact ? 'p-3' : 'p-3.5'} space-y-2.5`}>
+    <div
+      className={`rounded-2xl border border-line bg-subtle/60 ${
+        mobileNative ? 'p-3.5 space-y-3.5' : compact ? 'p-3 space-y-2.5' : 'p-3.5 space-y-2.5'
+      }`}
+    >
       {/* Top label + voice language selector */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-accent">
           <Sparkles size={13} />
-          <span>AI Quick-Capture</span>
-          <span className="hidden sm:inline text-[9px] font-bold text-slate-400 normal-case tracking-normal">
-            EN · HI · Hinglish · ગુજરાતી
-          </span>
+          <span>AI Capture</span>
+          {!mobileNative && (
+            <span className="hidden sm:inline text-[9px] font-semibold text-ink-muted normal-case tracking-normal">
+              EN · HI · Hinglish · ગુજરાતી
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-0.5 bg-white/80 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-lg p-0.5">
+        <div className="flex items-center gap-0.5 bg-surface border border-line rounded-xl p-0.5">
           {VOICE_LANGS.map((l) => (
             <button
               key={l.code}
               type="button"
-              onClick={() => setVoiceLang(l.code)}
-              className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold transition ${
+              onClick={() => {
+                Haptics.selection();
+                setVoiceLang(l.code);
+              }}
+              className={`rounded-[9px] font-semibold transition-all ${
+                mobileNative ? 'px-2.5 h-8 text-[11px]' : 'px-1.5 py-0.5 text-[10px]'
+              } ${
                 voiceLang === l.code
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-accent text-white shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
               }`}
               title={`Voice language: ${l.code}`}
             >
@@ -257,51 +294,79 @@ const QuickCaptureBar = ({
       </div>
 
       {/* Input Row */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         <input
+          ref={inputRef}
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500/30"
+          className={`flex-1 min-w-0 bg-surface border border-line text-ink placeholder:text-ink-muted outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all ${
+            mobileNative
+              ? 'h-12 px-4 rounded-2xl text-[15px] font-medium'
+              : 'px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold'
+          }`}
         />
         <button
           type="button"
           onClick={toggleVoice}
-          className={`p-2 rounded-xl border transition shrink-0 ${
+          className={`border transition-all shrink-0 inline-flex items-center justify-center active:scale-95 ${
+            mobileNative ? 'w-12 h-12 rounded-2xl' : 'p-2 rounded-xl'
+          } ${
             listening
-              ? 'bg-rose-500 text-white border-rose-500 animate-pulse'
-              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
+              ? 'bg-negative text-white border-negative animate-pulse'
+              : 'bg-surface text-ink-secondary border-line hover:border-accent/50'
           }`}
           title={listening ? 'Stop listening' : `Speak (${voiceLang})`}
           aria-label={listening ? 'Stop voice input' : 'Start voice input'}
         >
-          {listening ? <MicOff size={16} /> : <Mic size={16} />}
+          {listening ? <MicOff size={mobileNative ? 19 : 16} /> : <Mic size={mobileNative ? 19 : 16} />}
         </button>
+        {!mobileNative && (
+          <button
+            type="button"
+            onClick={() => parseInput()}
+            disabled={!text.trim() || parsing}
+            className="px-3 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-white rounded-xl text-xs font-semibold flex items-center gap-1 shrink-0 transition active:scale-95"
+          >
+            {parsing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            <span>Parse</span>
+          </button>
+        )}
+      </div>
+
+      {/* Mobile full-width Parse button for thumb ergonomics */}
+      {mobileNative && !parsed && (
         <button
           type="button"
-          onClick={() => parseInput()}
+          onClick={() => {
+            Haptics.light();
+            parseInput();
+          }}
           disabled={!text.trim() || parsing}
-          className="px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1 shrink-0 transition active:scale-95"
+          className="w-full h-12 bg-accent hover:bg-accent-hover disabled:opacity-45 text-white rounded-2xl text-[14px] font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
         >
-          {parsing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-          <span>Parse</span>
+          {parsing ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}
+          <span>{parsing ? 'Understanding...' : 'Parse with AI'}</span>
         </button>
-      </div>
+      )}
 
       {/* Hint Chips */}
       {!parsed && !configError && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className={mobileNative ? 'flex gap-2 overflow-x-auto no-scrollbar pb-0.5' : 'flex flex-wrap gap-1.5'}>
           {hints.map((sample) => (
             <button
               key={sample}
               type="button"
               onClick={() => {
+                Haptics.light();
                 setText(sample);
                 parseInput(sample);
               }}
-              className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:border-blue-400 hover:text-blue-600 transition"
+              className={`shrink-0 rounded-full bg-surface border border-line text-ink-secondary hover:border-accent/60 hover:text-accent transition-all active:scale-95 ${
+                mobileNative ? 'min-h-[44px] px-4 text-[12.5px] font-medium' : 'text-[10.5px] font-medium px-2.5 py-1'
+              }`}
             >
               “{sample}”
             </button>
@@ -311,86 +376,90 @@ const QuickCaptureBar = ({
 
       {/* Missing API Key Banner (Honest, Zero Fake Fallback) */}
       {configError && (
-        <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/60 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-          <AlertCircle size={14} className="shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2 p-3 rounded-2xl bg-warning-soft border border-warning/30 text-[12px] font-medium text-warning">
+          <AlertCircle size={15} className="shrink-0 mt-0.5" />
           <span>{configError}</span>
         </div>
       )}
 
       {/* Strict Structured Preview Card + 1-Tap Confirm */}
       {parsed && meta && (
-        <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/70 shadow-sm space-y-2.5">
+        <div className="p-3.5 rounded-2xl bg-surface border border-accent/35 shadow-sm space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${meta.badge}`}>
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold uppercase ${meta.badge}`}>
                 <MetaIcon size={11} /> {meta.label}
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[9px] font-bold uppercase text-slate-500">
+              <span className="px-2 py-0.5 rounded-full bg-subtle text-[10px] font-semibold uppercase text-ink-muted">
                 {parsed.detectedLanguage}
               </span>
-              <span className="text-[10px] font-semibold text-slate-400">
+              <span className="text-[10.5px] font-semibold text-ink-muted num">
                 {Math.round((parsed.confidence || 0) * 100)}%
               </span>
             </div>
             <button
               type="button"
               onClick={() => setParsed(null)}
-              className="p-1 text-slate-400 hover:text-slate-600 rounded"
+              className="w-8 h-8 -mt-1 -mr-1 inline-flex items-center justify-center text-ink-muted hover:text-ink rounded-full hover:bg-subtle transition"
               aria-label="Clear preview"
             >
-              <X size={13} />
+              <X size={15} />
             </button>
           </div>
 
           {/* Payload Detail Chips */}
           {parsed.entityType === 'transaction' && parsed.transaction && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-slate-800 dark:text-slate-100">
-              <span className={parsed.transaction.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}>
-                {parsed.transaction.type === 'income' ? '+' : '-'}{formatCurrency(parsed.transaction.amount)}
-              </span>
-              <span>{parsed.transaction.title}</span>
-              <span className="text-[11px] text-slate-500 font-semibold">
+            <div className="space-y-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[15px] font-semibold text-ink truncate">{parsed.transaction.title}</span>
+                <span className={`text-[18px] font-bold num shrink-0 ${parsed.transaction.type === 'income' ? 'text-positive' : 'text-negative'}`}>
+                  {parsed.transaction.type === 'income' ? '+' : '-'}{formatCurrency(parsed.transaction.amount)}
+                </span>
+              </div>
+              <div className="text-[12px] text-ink-secondary">
                 {parsed.transaction.category} · {parsed.transaction.scope} · {parsed.transaction.paymentMode}
                 {parsed.transaction.bankAccountName ? ` (${parsed.transaction.bankAccountName})` : ''} · {parsed.transaction.date}
-              </span>
+              </div>
             </div>
           )}
 
           {parsed.entityType === 'task' && parsed.task && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-slate-800 dark:text-slate-100">
-              <span>{parsed.task.title}</span>
-              <span className="text-[11px] text-slate-500 font-semibold">
+            <div className="space-y-1">
+              <div className="text-[15px] font-semibold text-ink">{parsed.task.title}</div>
+              <div className="text-[12px] text-ink-secondary">
                 {parsed.task.priority}{parsed.task.isUrgent ? ' · Urgent' : ''} · Due {parsed.task.dueDate}
                 {parsed.task.dueTime ? ` (${parsed.task.dueTime})` : ''}
-              </span>
+              </div>
             </div>
           )}
 
           {parsed.entityType === 'habit' && parsed.habit && (
-            <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
-              {parsed.habit.habitTitle}
-              <span className="ml-2 text-[11px] text-slate-500 font-semibold">
+            <div className="space-y-1">
+              <div className="text-[15px] font-semibold text-ink">{parsed.habit.habitTitle}</div>
+              <div className="text-[12px] text-ink-secondary">
                 {parsed.habit.value != null ? `Value: ${parsed.habit.value}` : parsed.habit.completed ? 'Done' : 'Not done'} · {parsed.habit.date}
                 {!parsed.habit.habitId ? ' (no matching habit — saves as note)' : ''}
-              </span>
+              </div>
             </div>
           )}
 
           {parsed.entityType === 'note' && parsed.note && (
-            <div className="text-xs">
-              <div className="font-bold text-slate-900 dark:text-white">{parsed.note.title}</div>
-              <div className="text-[11px] text-slate-500 line-clamp-2">{parsed.note.content}</div>
+            <div className="space-y-0.5">
+              <div className="text-[15px] font-semibold text-ink">{parsed.note.title}</div>
+              <div className="text-[12.5px] text-ink-secondary line-clamp-2">{parsed.note.content}</div>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className={`flex items-center gap-2 pt-1 ${mobileNative ? 'flex-col' : 'flex-wrap'}`}>
             <button
               type="button"
               onClick={handleConfirmSave}
               disabled={confirming}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-xs font-bold shadow-sm active:scale-95 transition"
+              className={`flex items-center justify-center gap-1.5 bg-positive hover:opacity-95 disabled:opacity-60 text-white font-semibold shadow-sm active:scale-[0.98] transition-all ${
+                mobileNative ? 'w-full h-12 rounded-2xl text-[14px]' : 'px-3.5 py-2 rounded-xl text-xs'
+              }`}
             >
-              {confirming ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+              {confirming ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
               <span>Confirm &amp; Save</span>
             </button>
             {canFillForm && (
@@ -400,9 +469,11 @@ const QuickCaptureBar = ({
                   onApplyToForm(parsed);
                   setParsed(null);
                 }}
-                className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-bold transition"
+                className={`flex items-center justify-center gap-1 bg-subtle hover:bg-line/70 text-ink-secondary font-semibold transition-all ${
+                  mobileNative ? 'w-full h-11 rounded-2xl text-[13px]' : 'px-3 py-2 rounded-xl text-xs'
+                }`}
               >
-                <ArrowDownToLine size={12} />
+                <ArrowDownToLine size={13} />
                 <span>Fill Form</span>
               </button>
             )}

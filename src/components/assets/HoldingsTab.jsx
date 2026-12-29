@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Plus, TrendingUp, Pencil, Trash2, Briefcase, AlertTriangle, History
+  Plus, TrendingUp, Pencil, Trash2, Briefcase, AlertTriangle, History, ChevronDown, PieChart as PieChartIcon
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid
@@ -10,6 +10,9 @@ import {
   Card, Badge, Button, SearchInput, EmptyState,
   ChartTooltip, CHART_AXIS_TICK, CHART_GRID_PROPS
 } from '../ui/ds';
+import InkWell from '../ui/InkWell';
+import ModalBottomSheet from '../ui/ModalBottomSheet';
+import { Haptics } from '../../utils/haptics';
 import {
   ALLOCATION_COLORS,
   ASSET_CLASSES,
@@ -23,6 +26,8 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
   const [brokerFilter, setBrokerFilter] = useState('All');
   const [classFilter, setClassFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const [showMobileAlloc, setShowMobileAlloc] = useState(false);
+  const [actionAsset, setActionAsset] = useState(null);
 
   const filteredAssets = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -86,9 +91,62 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
 
   return (
     <div className="space-y-4">
-      {/* Compact Balanced Top Analytics Row */}
+      {/* Mobile Collapsible Allocation Toggle (< lg — keeps holdings above the fold) */}
       {assets.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:hidden space-y-2.5">
+          <button
+            type="button"
+            onClick={() => { Haptics.selection(); setShowMobileAlloc((v) => !v); }}
+            className="w-full min-h-[44px] px-4 rounded-2xl bg-surface border border-line flex items-center justify-between gap-2 text-[13px] font-semibold text-ink shadow-xs active:scale-[0.99] transition-transform"
+          >
+            <span className="inline-flex items-center gap-2">
+              <PieChartIcon className="w-4 h-4 text-accent" />
+              <span>Allocation Breakdown</span>
+              <span className="num text-[11px] font-semibold text-ink-muted">
+                ({allocationData.length} buckets)
+              </span>
+            </span>
+            <ChevronDown className={`w-4 h-4 text-ink-muted transition-transform ${showMobileAlloc ? 'rotate-180' : ''}`} />
+          </button>
+
+          {showMobileAlloc && allocationData.length > 0 && (
+            <Card padding="md" className="space-y-3">
+              <div className="w-full h-2.5 rounded-full overflow-hidden flex gap-0.5 bg-subtle">
+                {allocationData.map((entry, idx) => (
+                  <div
+                    key={entry.name}
+                    className="h-full"
+                    style={{
+                      width: `${(entry.value / allocationTotal) * 100}%`,
+                      backgroundColor: ALLOCATION_COLORS[idx % ALLOCATION_COLORS.length],
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {allocationData.slice(0, 6).map((item, idx) => (
+                  <div key={item.name} className="flex items-center justify-between gap-1.5 text-[12px] min-w-0">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: ALLOCATION_COLORS[idx % ALLOCATION_COLORS.length] }}
+                      />
+                      <span className="truncate text-ink-secondary font-medium">{item.name}</span>
+                    </span>
+                    <span className="num font-bold text-ink shrink-0">
+                      {((item.value / allocationTotal) * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* Compact Balanced Top Analytics Row (lg+) — UNTOUCHED */}
+      {assets.length > 0 && (
+        <div className="hidden lg:grid grid-cols-12 gap-4 items-stretch">
           {/* Allocation Donut */}
           <Card padding="md" className="lg:col-span-6 flex flex-col justify-between">
             <div className="flex items-start justify-between gap-2 mb-3">
@@ -222,15 +280,15 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
         </div>
       )}
 
-      {/* Single-Row Desktop Filter Bar */}
+      {/* Single-Row Desktop Filter Bar / Snap-Scroll Mobile Broker Chips */}
       <Card padding="sm" className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x snap-mandatory -mx-0.5 px-0.5">
           {['All', ...BROKERS].map((b) => (
             <button
               key={b}
               type="button"
-              onClick={() => setBrokerFilter(b)}
-              className={`h-8 px-3 rounded-full text-[12px] font-medium border whitespace-nowrap transition-colors ${
+              onClick={() => { Haptics.selection(); setBrokerFilter(b); }}
+              className={`snap-start min-h-[40px] lg:min-h-0 lg:h-8 px-3.5 lg:px-3 rounded-full text-[12.5px] lg:text-[12px] font-semibold lg:font-medium border whitespace-nowrap transition-colors active:scale-95 ${
                 brokerFilter === b
                   ? 'bg-ink text-surface border-ink'
                   : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'
@@ -458,105 +516,145 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
             </div>
           </Card>
 
-          {/* MOBILE & TABLET CARD GRID (UNCHANGED UX) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden">
+          {/* MOBILE GROWW-STYLE NATIVE HOLDING LIST (< lg) */}
+          <div className="lg:hidden rounded-2xl bg-surface border border-line overflow-hidden divide-y divide-line shadow-xs">
             {filteredAssets.map((asset) => {
               const m = getHoldingMetrics(asset);
               const brokerStyle = BROKER_BADGE_STYLES[asset.broker] || BROKER_BADGE_STYLES.Other;
               const isGain = m.pnl >= 0;
+              const subLabel = asset.subCategory && asset.subCategory !== 'Other'
+                ? asset.subCategory
+                : (asset.assetClass || asset.category || 'Other');
 
               return (
-                <Card
+                <InkWell
                   key={asset._id}
-                  variant="interactive"
-                  padding="md"
-                  onClick={() => onViewHistory(asset)}
-                  className="flex flex-col justify-between gap-4"
+                  haptic="light"
+                  onClick={() => setActionAsset(asset)}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                        <span className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${brokerStyle}`}>
-                          {asset.broker || 'Other'}
-                        </span>
-                        <Badge tone="neutral">
-                          {asset.subCategory && asset.subCategory !== 'Other'
-                            ? asset.subCategory
-                            : (asset.assetClass || asset.category || 'Other')}
-                        </Badge>
-                        {m.hitTarget && (
-                          <Badge tone="success">
-                            <AlertTriangle className="w-3 h-3" /> Buy Zone
-                          </Badge>
-                        )}
-                      </div>
-                      <h4 className="font-semibold text-[15px] text-ink truncate">{asset.assetName}</h4>
-                      <p className="num text-[11.5px] text-ink-muted mt-0.5">
-                        {asset.tickerOrIsin ? `${asset.tickerOrIsin} · ` : ''}
-                        {formatQty(m.qty, asset.unitType || 'units')}
-                        {m.unitPrice ? ` × ${formatCurrency(m.unitPrice)}` : ''}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onUpdatePrice(asset); }}
-                        className="p-2 rounded-lg bg-positive-soft text-positive"
-                        title="Update Price / NAV"
-                      >
-                        <TrendingUp size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onEdit(asset); }}
-                        className="p-2 rounded-lg bg-subtle text-ink-secondary hover:text-accent"
-                        title="Edit Holding"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onDelete(asset._id); }}
-                        className="p-2 rounded-lg bg-subtle text-ink-secondary hover:text-negative"
-                        title="Delete Holding"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-line">
-                    <div>
-                      <div className="text-[10px] font-semibold uppercase text-ink-muted">Current</div>
-                      <div className="num text-[14px] font-semibold text-ink">
-                        {formatCurrency(m.currentValue)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-semibold uppercase text-ink-muted">Invested</div>
-                      <div className="num text-[13.5px] font-medium text-ink-secondary">
-                        {m.hasCostBasis ? formatCurrency(m.invested) : '—'}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[10px] font-semibold uppercase text-ink-muted">P&amp;L</div>
-                      {m.hasCostBasis ? (
-                        <div className={`num text-[13.5px] font-semibold ${isGain ? 'text-positive' : 'text-negative'}`}>
-                          {isGain ? '+' : '−'}{formatCurrency(Math.abs(m.pnl))}
-                          <span className="block text-[10px]">
-                            {isGain ? '+' : ''}{m.pnlPct.toFixed(1)}%
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="text-[11px] text-ink-muted">Set avg cost</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[14.5px] font-semibold text-ink truncate">
+                        {asset.assetName}
+                      </span>
+                      {m.hitTarget && (
+                        <span className="w-2 h-2 rounded-full bg-positive shrink-0" title="Buy Zone" />
                       )}
                     </div>
+                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                      <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold leading-none ${brokerStyle}`}>
+                        {asset.broker || 'Other'}
+                      </span>
+                      <span className="text-[11px] font-medium text-ink-muted">{subLabel}</span>
+                    </div>
+                    <p className="num text-[11.5px] text-ink-muted mt-1 truncate">
+                      {formatQty(m.qty, asset.unitType || 'units')}
+                      {m.avgBuyPrice ? ` · Avg ${formatCurrency(m.avgBuyPrice)}` : ''}
+                    </p>
                   </div>
-                </Card>
+
+                  <div className="text-right shrink-0">
+                    <div className="num text-[15px] font-bold text-ink leading-tight">
+                      {formatCurrency(m.currentValue)}
+                    </div>
+                    {m.hasCostBasis ? (
+                      <div className={`num text-[11.5px] font-semibold mt-0.5 ${isGain ? 'text-positive' : 'text-negative'}`}>
+                        {isGain ? '+' : '−'}{formatCurrency(Math.abs(m.pnl))}
+                        <span className="ml-1 opacity-90">({isGain ? '+' : ''}{m.pnlPct.toFixed(1)}%)</span>
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-ink-muted mt-0.5">Set avg cost</div>
+                    )}
+                  </div>
+                </InkWell>
               );
             })}
           </div>
+
+          {/* Mobile Holding Action Bottom Sheet */}
+          <ModalBottomSheet
+            isOpen={Boolean(actionAsset)}
+            onClose={() => setActionAsset(null)}
+            title={actionAsset?.assetName || 'Holding'}
+            subtitle={
+              actionAsset
+                ? `${actionAsset.broker || 'Other'} · ${formatQty(getHoldingMetrics(actionAsset).qty, actionAsset.unitType || 'units')}`
+                : ''
+            }
+          >
+            {actionAsset && (() => {
+              const m = getHoldingMetrics(actionAsset);
+              const isGain = m.pnl >= 0;
+              return (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-subtle/80 border border-line grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase text-ink-muted">Current Value</div>
+                      <div className="num text-[22px] font-bold text-ink mt-0.5">{formatCurrency(m.currentValue)}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[11px] font-semibold uppercase text-ink-muted">Overall P&amp;L</div>
+                      <div className={`num text-[18px] font-bold mt-1 ${!m.hasCostBasis ? 'text-ink-muted' : isGain ? 'text-positive' : 'text-negative'}`}>
+                        {m.hasCostBasis ? `${isGain ? '+' : '−'}${formatCurrency(Math.abs(m.pnl))}` : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = actionAsset;
+                        setActionAsset(null);
+                        onUpdatePrice(target);
+                      }}
+                      className="min-h-[48px] rounded-2xl bg-accent text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                    >
+                      <TrendingUp className="w-4 h-4" />
+                      <span>Update Price</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = actionAsset;
+                        setActionAsset(null);
+                        onViewHistory(target);
+                      }}
+                      className="min-h-[48px] rounded-2xl bg-subtle border border-line text-ink text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                    >
+                      <History className="w-4 h-4" />
+                      <span>Price Chart</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = actionAsset;
+                        setActionAsset(null);
+                        onEdit(target);
+                      }}
+                      className="min-h-[48px] rounded-2xl bg-subtle border border-line text-ink text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                    >
+                      <Pencil className="w-4 h-4" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const id = actionAsset._id;
+                        setActionAsset(null);
+                        onDelete(id);
+                      }}
+                      className="min-h-[48px] rounded-2xl bg-negative-soft border border-negative/25 text-negative text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+          </ModalBottomSheet>
         </>
       )}
     </div>

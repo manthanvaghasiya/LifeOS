@@ -111,7 +111,7 @@
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent !important;
     touch-action: manipulation;
-    overscroll-behavior: none;
+    overscroll-behavior-y: contain;
   }
 
   body {
@@ -121,6 +121,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
+    overscroll-behavior-y: contain;
   }
 
   * {
@@ -265,6 +266,20 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .animate-inkwell {
+    transform: scale(0);
+    opacity: 0.55;
+    animation: inkwell-ripple 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+  }
+}
+
+@keyframes inkwell-ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
   }
 }
 
