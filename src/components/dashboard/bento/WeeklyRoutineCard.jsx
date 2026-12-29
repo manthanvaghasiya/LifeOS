@@ -46,28 +46,44 @@ const WeeklyRoutineCard = ({ routines = [], todayStr, onToggleRoutine }) => {
         </div>
       </div>
 
-      {/* 7-Day Interactive Strip */}
+      {/* 7-Day Interactive Strip with Real Completion Dots */}
       <div className="grid grid-cols-7 gap-1 text-center">
         {weekDays.map((day) => {
           const active = day.key === selectedKey;
           const isToday = day.key === todayStr;
+          const doneCount = routines.filter((r) => r.completedDates?.includes(day.key)).length;
+          const allDone = routines.length > 0 && doneCount >= routines.length;
+          const someDone = doneCount > 0 && !allDone;
           return (
             <button
               key={day.key}
               type="button"
               onClick={() => setSelectedKey(day.key)}
-              className="flex flex-col items-center gap-1.5 py-1 group"
+              aria-label={`${day.label} ${day.num}${doneCount > 0 ? `, ${doneCount} completed` : ''}`}
+              aria-pressed={active}
+              className="flex flex-col items-center gap-1 py-1 group"
             >
-              <span className="text-[10px] font-semibold text-slate-400">{day.label}</span>
-              <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold tabular transition-all ${
-                active
-                  ? 'bg-[#2563EB] text-white shadow-[0_6px_14px_rgba(37,99,235,0.35)]'
-                  : isToday
-                  ? 'bg-[#EEF3FB] dark:bg-[#1D2638] text-[#2563EB]'
-                  : 'text-[#141522] dark:text-slate-300 group-hover:bg-[#EEF3FB] dark:group-hover:bg-[#1D2638]'
-              }`}>
+              <span className="text-[10px] font-semibold text-ink-muted">{day.label}</span>
+              <span
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold tabular transition-all duration-150 ${
+                  active
+                    ? 'bg-[#2563EB] text-white shadow-[0_6px_14px_rgba(37,99,235,0.35)] scale-[1.04]'
+                    : isToday
+                    ? 'bg-[#EEF3FB] dark:bg-[#1D2638] text-[#2563EB]'
+                    : 'text-[#141522] dark:text-slate-300 group-hover:bg-[#EEF3FB] dark:group-hover:bg-[#1D2638]'
+                }`}
+              >
                 {day.num}
               </span>
+              <span
+                className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                  allDone
+                    ? 'bg-[#2DD4BF]'
+                    : someDone
+                    ? 'bg-[#2563EB]/70'
+                    : 'bg-transparent'
+                }`}
+              />
             </button>
           );
         })}

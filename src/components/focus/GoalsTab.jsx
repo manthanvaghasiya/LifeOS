@@ -6,18 +6,33 @@ import { Haptics } from '../../utils/haptics';
 import GoalCard from '../goals/GoalCard';
 import GoalForm from '../goals/GoalForm';
 
+const GOAL_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+const isGoalExpired = (goal) => {
+  if (!goal?.isCompleted) return false;
+  const doneAt = goal.completedAt || goal.updatedAt;
+  if (!doneAt) return false;
+  const ts = new Date(doneAt).getTime();
+  return !Number.isNaN(ts) && Date.now() - ts >= GOAL_RETENTION_MS;
+};
+
 const GoalsTab = ({ goals = [], setGoals, tasks = [] }) => {
   const toast = useToast();
   const [showForm, setShowForm] = useState(false);
   const [editGoal, setEditGoal] = useState(null);
 
-  const shortTermGoals = useMemo(
-    () => goals.filter((g) => g.type === 'Short Term').sort((a, b) => new Date(a.deadline) - new Date(b.deadline)),
+  const visibleGoals = useMemo(
+    () => goals.filter((g) => !isGoalExpired(g)),
     [goals]
   );
+
+  const shortTermGoals = useMemo(
+    () => visibleGoals.filter((g) => g.type === 'Short Term').sort((a, b) => new Date(a.deadline) - new Date(b.deadline)),
+    [visibleGoals]
+  );
   const longTermGoals = useMemo(
-    () => goals.filter((g) => g.type === 'Long Term').sort((a, b) => new Date(a.deadline) - new Date(b.deadline)),
-    [goals]
+    () => visibleGoals.filter((g) => g.type === 'Long Term').sort((a, b) => new Date(a.deadline) - new Date(b.deadline)),
+    [visibleGoals]
   );
 
   const handleSubmit = async (goalData) => {
@@ -42,13 +57,25 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [] }) => {
     const target = goals.find((g) => g._id === id);
     if (!target) return;
     const nextState = !target.isCompleted;
-    setGoals((prev) => prev.map((g) => (g._id === id ? { ...g, isCompleted: nextState } : g)));
+    const nextCompletedAt = nextState ? new Date().toISOString() : null;
+    setGoals((prev) =>
+      prev.map((g) =>
+        g._id === id ? { ...g, isCompleted: nextState, completedAt: nextCompletedAt } : g
+      )
+    );
     if (nextState) Haptics.success();
     try {
-      await API.put(`/goals/${id}/toggle`);
-      if (nextState) toast.success('Goal milestone reached!');
+      const res = await API.put(`/goals/${id}/toggle`);
+      if (res?.data?._id) {
+        setGoals((prev) => prev.map((g) => (g._id === id ? res.data : g)));
+      }
+      if (nextState) toast.success('Goal completed! Auto-removes in 24 hours.');
     } catch {
-      setGoals((prev) => prev.map((g) => (g._id === id ? { ...g, isCompleted: !nextState } : g)));
+      setGoals((prev) =>
+        prev.map((g) =>
+          g._id === id ? { ...g, isCompleted: !nextState, completedAt: target.completedAt || null } : g
+        )
+      );
       toast.error('Failed to toggle goal.');
     }
   };
@@ -117,7 +144,7 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [] }) => {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs sm:text-sm font-semibold text-slate-500">
-          {goals.filter((g) => !g.isCompleted).length} active goals aligned with your tasks
+          {visibleGoals.filter((g) => !g.isCompleted).length} active goals · Completed goals auto-remove after 24h
         </p>
         <button
           type="button"

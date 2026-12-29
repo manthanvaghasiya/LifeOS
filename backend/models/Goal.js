@@ -22,15 +22,20 @@ const GoalSchema = new mongoose.Schema({
     type: Date,
     required: [true, 'Please add a deadline']
   },
-  // Tracks completion without deleting
+  // Tracks completion and auto-removal after 24 hours
   isCompleted: {
     type: Boolean,
     default: false
+  },
+  completedAt: {
+    type: Date,
+    default: null
   }
 }, {
   timestamps: true
 });
 
 GoalSchema.index({ user: 1, isCompleted: 1, deadline: 1 });
+GoalSchema.index({ user: 1, isCompleted: 1, completedAt: 1 });
 
 module.exports = mongoose.model('Goal', GoalSchema);

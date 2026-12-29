@@ -7,7 +7,6 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 // Layout & Global Chrome
 import Navbar from './components/layout/Navbar';
-import Footer from './components/layout/Footer';
 import LevelUpModal from './components/gamification/LevelUpModal';
 import { ToastProvider, useToast } from './context/ToastContext';
 import NativePageTransition from './components/navigation/NativePageTransition';
@@ -107,13 +106,8 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
 const ShellContainer = ({ isAuthenticated, children }) => (
   <div
     className={`flex flex-col min-h-[100dvh] bg-canvas text-ink transition-[padding-left,background-color] duration-200 ease-out ${
-      isAuthenticated ? 'lg:pl-[96px]' : ''
+      isAuthenticated ? 'lg:pl-[96px] pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0' : ''
     }`}
-    style={{
-      paddingBottom: isAuthenticated
-        ? 'calc(4.75rem + env(safe-area-inset-bottom, 0px))'
-        : undefined,
-    }}
   >
     {children}
   </div>
@@ -204,8 +198,6 @@ const App = () => {
                     <AnimatedRoutes isAuthenticated={isAuthenticated} />
                   </Suspense>
                 </main>
-
-                {isAuthenticated && <Footer />}
               </ShellContainer>
             </Router>
           </ToastProvider>

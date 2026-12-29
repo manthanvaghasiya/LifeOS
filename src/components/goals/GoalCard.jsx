@@ -1,91 +1,143 @@
 import React from 'react';
-import { Target, Calendar, Pencil, Trash2, Clock, CheckCircle, AlertCircle } from 'lucide-react';
+import { Target, Calendar, Pencil, Trash2, Clock, Check, AlertCircle } from 'lucide-react';
 import { formatDate } from '../../utils/helpers';
 
-const GoalCard = ({ goal, handleEdit, handleDelete, handleToggle }) => {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const dueDate = new Date(goal.deadline); dueDate.setHours(0, 0, 0, 0);
-  
-  const diffTime = dueDate - today;
-  const daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  
-  const isOverdue = daysLeft < 0;
-  const isCompleted = goal.isCompleted;
-  const isLongTerm = goal.type === 'Long Term';
+const GOAL_RETENTION_MS = 24 * 60 * 60 * 1000;
 
-  let containerClasses = "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800";
-  let iconBg = "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400";
-  let statusBadge = null;
+const getRemovalLabel = (goal) => {
+  if (!goal?.isCompleted) return null;
+  const doneAt = goal.completedAt || goal.updatedAt;
+  if (!doneAt) return 'Removes in 24h';
+  const remainingMs = GOAL_RETENTION_MS - (Date.now() - new Date(doneAt).getTime());
+  if (remainingMs <= 0) return 'Removing soon';
+  const hours = Math.floor(remainingMs / (1000 * 60 * 60));
+  if (hours >= 1) return `Removes in ${hours}h`;
+  const mins = Math.max(1, Math.floor(remainingMs / (1000 * 60)));
+  return `Removes in ${mins}m`;
+};
+
+const GoalCard = ({ goal, handleEdit, handleDelete, handleToggle }) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dueDate = new Date(goal.deadline);
+  dueDate.setHours(0, 0, 0, 0);
+
+  const daysLeft = Math.ceil((dueDate - today) / (1000 * 60 * 60 * 24));
+  const isOverdue = daysLeft < 0;
+  const isCompleted = Boolean(goal.isCompleted);
+  const isLongTerm = goal.type === 'Long Term';
+  const removalLabel = getRemovalLabel(goal);
+
+  let containerClasses = 'bg-surface border-line';
+  let iconBg = isLongTerm ? 'bg-accent-soft text-accent' : 'bg-warning-soft text-warning';
+  let statusBadge = (
+    <span
+      className={`num inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold ${
+        daysLeft <= 3 ? 'bg-warning-soft text-warning' : 'bg-subtle text-ink-secondary'
+      }`}
+    >
+      <Clock className="w-3 h-3" /> {daysLeft === 0 ? 'Today' : `${daysLeft}d left`}
+    </span>
+  );
 
   if (isCompleted) {
-    containerClasses = "bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800/30";
-    iconBg = "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400";
+    containerClasses = 'bg-positive-soft/45 border-positive/25';
+    iconBg = 'bg-positive-soft text-positive';
     statusBadge = (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">
-        <CheckCircle className="w-3 h-3" /> Completed
+      <span className="num inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-positive-soft text-positive">
+        <Check className="w-3 h-3" strokeWidth={2.75} />
+        Completed{removalLabel ? ` · ${removalLabel}` : ''}
       </span>
     );
   } else if (isOverdue) {
-    containerClasses = "bg-white dark:bg-slate-900 border-rose-200 dark:border-rose-900/30 shadow-lg shadow-rose-500/5";
-    iconBg = "bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400";
+    containerClasses = 'bg-surface border-negative/30';
+    iconBg = 'bg-negative-soft text-negative';
     statusBadge = (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 uppercase tracking-wider">
+      <span className="num inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-negative-soft text-negative">
         <AlertCircle className="w-3 h-3" /> Overdue
-      </span>
-    );
-  } else {
-    iconBg = isLongTerm ? "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400" : "bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400";
-    statusBadge = (
-      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${daysLeft <= 3 ? "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"}`}>
-        <Clock className="w-3 h-3" /> {daysLeft === 0 ? 'Today' : `${daysLeft}d Left`}
       </span>
     );
   }
 
   return (
-    <div className={`group relative p-5 rounded-2xl border shadow-sm transition-all duration-300 hover:shadow-md w-full min-w-0 ${containerClasses}`}>
-      <div className="flex justify-between items-start mb-4 gap-4">
+    <div
+      className={`group relative p-4 sm:p-5 rounded-2xl border shadow-card transition-all duration-150 hover:border-accent/35 w-full min-w-0 ${containerClasses}`}
+    >
+      <div className="flex justify-between items-start gap-3 mb-3.5">
         <div className="flex items-start gap-3 min-w-0">
-            <div className={`p-2.5 rounded-xl shrink-0 ${iconBg}`}>
-                {isLongTerm ? <Target className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+          {/* Direct Tick-Mark Completion Toggle */}
+          <button
+            type="button"
+            onClick={() => handleToggle(goal._id)}
+            aria-label={isCompleted ? `Mark "${goal.title}" incomplete` : `Complete "${goal.title}"`}
+            aria-pressed={isCompleted}
+            className={`mt-0.5 w-7 h-7 rounded-lg border-2 inline-flex items-center justify-center shrink-0 transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              isCompleted
+                ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
+                : 'bg-surface border-line hover:border-accent text-transparent hover:text-accent/50'
+            }`}
+          >
+            <Check className="w-4 h-4" strokeWidth={3} />
+          </button>
+
+          <div className="min-w-0">
+            <h3
+              className={`font-semibold text-[14px] leading-snug break-words ${
+                isCompleted ? 'text-ink-muted line-through' : 'text-ink'
+              }`}
+            >
+              {goal.title}
+            </h3>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {statusBadge}
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold ${iconBg}`}>
+                {isLongTerm ? <Target className="w-2.5 h-2.5" /> : <Clock className="w-2.5 h-2.5" />}
+                {isLongTerm ? 'Long Term' : 'Short Term'}
+              </span>
             </div>
-            <div className="min-w-0">
-                {/* IMPROVEMENT: Removed 'truncate', added 'whitespace-normal' and 'break-words' to show all text */}
-                <h3 className={`font-bold text-sm leading-snug whitespace-normal break-words ${isCompleted ? 'text-slate-500 line-through' : 'text-slate-900 dark:text-white'}`}>
-                  {goal.title}
-                </h3>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {statusBadge}
-                </div>
-            </div>
+          </div>
         </div>
-        
-        {/* Actions (reveal on hover) */}
-        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-            {!isCompleted && (
-              <button onClick={() => handleEdit(goal)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition">
-                <Pencil className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <button onClick={() => handleDelete(goal._id)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition">
-              <Trash2 className="w-3.5 h-3.5" />
+
+        {/* Edit / Delete (visible on touch, hover-reveal on desktop) */}
+        <div className="flex gap-1 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+          {!isCompleted && (
+            <button
+              type="button"
+              onClick={() => handleEdit(goal)}
+              aria-label={`Edit "${goal.title}"`}
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle transition-colors"
+            >
+              <Pencil className="w-3.5 h-3.5" />
             </button>
+          )}
+          <button
+            type="button"
+            onClick={() => handleDelete(goal._id)}
+            aria-label={`Delete "${goal.title}"`}
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/50 mt-auto">
-        <div className="flex items-center gap-1.5 text-xs text-slate-400 font-bold">
-            <Calendar className="w-3.5 h-3.5" /> <span>{formatDate(goal.deadline)}</span>
+      <div className="flex items-center justify-between pt-3 border-t border-line/70">
+        <div className="num flex items-center gap-1.5 text-[11.5px] text-ink-muted font-medium">
+          <Calendar className="w-3.5 h-3.5" />
+          <span>{formatDate(goal.deadline)}</span>
         </div>
-        <button 
-          onClick={() => handleToggle(goal._id)} 
-          className={`px-4 py-1.5 rounded-lg text-xs font-black transition-all ${
-            isCompleted 
-              ? "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50" 
-              : "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-lg shadow-slate-900/10 hover:-translate-y-0.5 active:scale-95"
+
+        <button
+          type="button"
+          onClick={() => handleToggle(goal._id)}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all duration-150 active:scale-95 ${
+            isCompleted
+              ? 'bg-surface border border-line text-ink-secondary hover:text-ink'
+              : 'bg-accent hover:bg-accent-hover text-white shadow-xs'
           }`}
         >
-          {isCompleted ? 'UNDO' : 'DONE'}
+          <Check className="w-3 h-3" strokeWidth={2.75} />
+          <span>{isCompleted ? 'Undo' : 'Done'}</span>
         </button>
       </div>
     </div>

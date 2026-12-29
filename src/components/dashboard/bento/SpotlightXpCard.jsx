@@ -8,38 +8,63 @@ const SpotlightXpCard = ({ user, bestStreak = 0 }) => {
   const requiredXP = Math.max(1, Number(user?.requiredXP) || 100);
   const xpPct = Math.min(100, Math.round((currentXP / requiredXP) * 100));
 
+  const ringSize = 84;
+  const stroke = 7;
+  const r = (ringSize - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (xpPct / 100) * circ;
+
   return (
     <div className="col-span-12 sm:col-span-4 lg:col-span-2 rounded-3xl bg-[#2563EB] text-white p-5 flex flex-col justify-between shadow-[0_14px_34px_rgba(37,99,235,0.28)] relative overflow-hidden min-w-0">
-      {/* Subtle light reflection circle */}
       <div className="pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full bg-white/10" />
+      <div className="pointer-events-none absolute -bottom-12 -left-10 w-24 h-24 rounded-full bg-sky-300/15" />
 
-      <div className="relative z-10 space-y-3">
+      <div className="relative z-10 flex flex-col items-center text-center gap-3">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[10.5px] font-bold tracking-wide uppercase">
           <Sparkles size={11} />
           <span>Level {level}</span>
         </div>
 
-        <div>
-          <div className="text-[11px] font-medium text-white/75">XP Progress</div>
-          <div className="text-[26px] font-bold leading-tight tabular mt-0.5">
-            {currentXP}
-            <span className="text-[12px] font-medium text-white/70"> / {requiredXP}</span>
+        {/* Circular SVG XP Progress Arc */}
+        <div className="relative inline-flex items-center justify-center my-1" style={{ width: ringSize, height: ringSize }}>
+          <svg width={ringSize} height={ringSize} className="-rotate-90" aria-hidden="true">
+            <circle
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={r}
+              fill="none"
+              stroke="rgba(255,255,255,0.22)"
+              strokeWidth={stroke}
+            />
+            <circle
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={r}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              strokeDasharray={circ}
+              strokeDashoffset={offset}
+              style={{ transition: 'stroke-dashoffset 550ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+            />
+          </svg>
+          <div className="absolute flex flex-col items-center leading-none">
+            <span className="num text-[18px] font-bold">{xpPct}%</span>
+            <span className="text-[9.5px] font-medium text-white/75 mt-0.5">XP</span>
           </div>
         </div>
 
-        <div className="w-full h-1.5 rounded-full bg-white/20 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-white transition-all duration-500"
-            style={{ width: `${xpPct}%` }}
-          />
+        <div className="num text-[12px] font-semibold text-white/85">
+          {currentXP} <span className="text-white/60">/ {requiredXP}</span>
         </div>
       </div>
 
-      <div className="relative z-10 pt-4 mt-4 border-t border-white/15 space-y-4">
+      <div className="relative z-10 pt-3.5 mt-3.5 border-t border-white/15 space-y-3.5">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-[10.5px] font-medium text-white/75">Active Streak</div>
-            <div className="text-[20px] font-bold tabular leading-tight mt-0.5">{bestStreak}d</div>
+            <div className="text-[10px] font-medium text-white/75">Best Streak</div>
+            <div className="num text-[19px] font-bold leading-tight mt-0.5">{bestStreak}d</div>
           </div>
           <div className="w-9 h-9 rounded-2xl bg-white/15 flex items-center justify-center">
             <Flame size={17} className="text-[#2DD4BF]" />

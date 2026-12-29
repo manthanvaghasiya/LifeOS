@@ -14,6 +14,7 @@ const Ipo = require('../models/Ipo');
 const RecurringItem = require('../models/RecurringItem');
 const Budget = require('../models/Budget');
 const { formatHabit } = require('../services/habitService');
+const { cleanupExpiredCompletedGoals } = require('./goals');
 const {
   DATE_REGEX,
   getLocalTodayFallback,
@@ -29,8 +30,11 @@ router.get('/summary', protect, async (req, res, next) => {
     const userId = req.user.id || req.user._id;
     const refDate = DATE_REGEX.test(req.query.date) ? req.query.date : getLocalTodayFallback();
 
-    // Ensure default routines exist once for new users (idempotent & fast)
-    await seedDefaultsIfNeeded(userId);
+    // Ensure default routines exist once & prune goals completed 24+ hours ago
+    await Promise.all([
+      seedDefaultsIfNeeded(userId),
+      cleanupExpiredCompletedGoals(userId),
+    ]);
 
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);

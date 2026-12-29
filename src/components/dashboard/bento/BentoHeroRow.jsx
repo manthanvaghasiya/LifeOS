@@ -70,13 +70,13 @@ const BentoHeroRow = ({ user, financialStats, portfolioStats, habitStats, pendin
           <Link
             key={t.label}
             to={t.to}
-            className="bento-card p-5 flex flex-col justify-between group hover:border-[#2563EB]/40 transition-all"
+            className="bento-card p-5 flex flex-col justify-between group hover:border-[#2563EB]/40 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(15,23,42,0.07)] transition-all duration-150 active:translate-y-0"
           >
             <div className="flex items-start justify-between">
               <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${t.iconBg}`}>
                 {React.createElement(t.icon, { size: 18, strokeWidth: 2 })}
               </div>
-              <ArrowUpRight size={15} className="text-slate-300 dark:text-slate-600 group-hover:text-[#2563EB] transition-colors" />
+              <ArrowUpRight size={15} className="text-slate-300 dark:text-slate-600 group-hover:text-[#2563EB] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-150" />
             </div>
             <div className="mt-4">
               <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">{t.label}</div>

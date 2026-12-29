@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, TrendingUp, Briefcase, CalendarCheck,
@@ -71,6 +71,14 @@ const getSimplePageLabel = (pathname) => {
 const DesktopShell = ({ onQuickAdd }) => {
   const location = useLocation();
   const { theme, toggleTheme } = useTheme() || { theme: 'light', toggleTheme: () => {} };
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const currentTab = useMemo(
     () => new URLSearchParams(location.search).get('tab'),
@@ -181,8 +189,14 @@ const DesktopShell = ({ onQuickAdd }) => {
         </div>
       </aside>
 
-      {/* CLEAN 64PX TOP UTILITY BAR */}
-      <header className="hidden lg:flex items-center justify-between gap-4 fixed top-0 left-[96px] right-0 z-30 h-16 px-6 xl:px-8 bg-[#F4F7FB]/85 dark:bg-[#0E121B]/85 backdrop-blur-xl border-b border-transparent transition-colors print:hidden">
+      {/* CLEAN 64PX TOP UTILITY BAR (scroll-aware hairline border) */}
+      <header
+        className={`hidden lg:flex items-center justify-between gap-4 fixed top-0 left-[96px] right-0 z-30 h-16 px-6 xl:px-8 backdrop-blur-xl border-b transition-all duration-150 print:hidden ${
+          scrolled
+            ? 'bg-[#F4F7FB]/92 dark:bg-[#0E121B]/92 border-line/80 shadow-[0_4px_20px_rgba(15,23,42,0.04)]'
+            : 'bg-[#F4F7FB]/75 dark:bg-[#0E121B]/75 border-transparent'
+        }`}
+      >
         {/* Left: Contextual Page Sub-Tabs (no "Finance & Khata" / "Overview" heading clutter) */}
         <div className="flex items-center min-w-0">
           {topbarTabs ? (
