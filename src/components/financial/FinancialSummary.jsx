@@ -1,5 +1,5 @@
 import React from 'react';
-import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, Coins } from 'lucide-react';
+import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, Scale, PiggyBank } from 'lucide-react';
 import { Card } from '../ui/ds';
 import { formatCurrency } from '../../utils/helpers';
 
@@ -19,13 +19,13 @@ const FinancialSummary = ({
   bankBalance,
   bankBalances = [],
   cashBalance,
-  monthlyIncome,
-  monthlyIncomeCash,
-  monthlyIncomeBank,
-  monthlyExpenses,
-  monthlyExpensesCash,
-  monthlyExpensesBank,
-  investmentBalance,
+  monthlyIncome = 0,
+  monthlyIncomeCash = 0,
+  monthlyIncomeBank = 0,
+  monthlyExpenses = 0,
+  monthlyExpensesCash = 0,
+  monthlyExpensesBank = 0,
+  investmentBalance = 0,
   monthLabel,
   customBreakdown,
   onSelectSource,
@@ -39,60 +39,126 @@ const FinancialSummary = ({
       ? bankList.reduce((sum, b) => sum + (Number(b.amount) || 0), 0)
       : Number(bankBalance) || 0) + (Number(cashBalance) || 0);
 
-  const tiles = [
-    {
-      label: 'Income',
-      amount: monthlyIncome,
-      icon: TrendingUp,
-      iconBg: 'bg-positive-soft text-positive',
-      sub: `Bank ${formatCurrency(monthlyIncomeBank)} · Cash ${formatCurrency(monthlyIncomeCash)}`,
-    },
-    {
-      label: 'Expenses',
-      amount: monthlyExpenses,
-      icon: TrendingDown,
-      iconBg: 'bg-negative-soft text-negative',
-      sub: `Bank ${formatCurrency(monthlyExpensesBank)} · Cash ${formatCurrency(monthlyExpensesCash)}`,
-    },
-    {
-      label: 'Total Invested',
-      amount: investmentBalance,
-      icon: Coins,
-      iconBg: 'bg-warning-soft text-warning',
-      sub: `${monthLabel}: ${formatBreakdown(customBreakdown)}`,
-    },
-  ];
+  const netCashflow = monthlyIncome - monthlyExpenses;
+  const savingsRate = monthlyIncome > 0 ? Math.round((netCashflow / monthlyIncome) * 100) : null;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      {/* 1. Net Worth */}
-      <Card padding="md" className="flex flex-col justify-between gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+      {/* 1. Income */}
+      <Card padding="md" className="h-full flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2">
-            <div className="w-8 h-8 rounded-[10px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4" />
-            </div>
-            <span className="text-[12px] font-medium text-ink-secondary">Net Worth</span>
+            <span className="w-8 h-8 rounded-[10px] bg-positive-soft text-positive inline-flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
+            </span>
+            <span className="text-[12px] font-medium text-ink-secondary">Income</span>
           </div>
-          <span className="num text-[10.5px] font-medium px-2 py-0.5 rounded-md bg-subtle text-ink-secondary whitespace-nowrap">
-            Avail {formatCurrency(totalAvailable)}
+          <span className="text-[10.5px] font-medium text-ink-muted truncate">{monthLabel}</span>
+        </div>
+        <div>
+          <div className="num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] text-positive leading-none">
+            {formatCurrency(monthlyIncome)}
+          </div>
+          <p className="num text-[11px] text-ink-muted mt-2 truncate">
+            Bank {formatCurrency(monthlyIncomeBank)} · Cash {formatCurrency(monthlyIncomeCash)}
+          </p>
+        </div>
+      </Card>
+
+      {/* 2. Expense */}
+      <Card padding="md" className="h-full flex flex-col justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2">
+            <span className="w-8 h-8 rounded-[10px] bg-negative-soft text-negative inline-flex items-center justify-center shrink-0">
+              <TrendingDown className="w-4 h-4" />
+            </span>
+            <span className="text-[12px] font-medium text-ink-secondary">Expense</span>
+          </div>
+          <span className="text-[10.5px] font-medium text-ink-muted truncate">{monthLabel}</span>
+        </div>
+        <div>
+          <div className="num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] text-ink leading-none">
+            {formatCurrency(monthlyExpenses)}
+          </div>
+          <p className="num text-[11px] text-ink-muted mt-2 truncate">
+            Bank {formatCurrency(monthlyExpensesBank)} · Cash {formatCurrency(monthlyExpensesCash)}
+          </p>
+        </div>
+      </Card>
+
+      {/* 3. Net Cashflow */}
+      <Card padding="md" className="h-full flex flex-col justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2">
+            <span className={`w-8 h-8 rounded-[10px] inline-flex items-center justify-center shrink-0 ${netCashflow >= 0 ? 'bg-accent-soft text-accent' : 'bg-negative-soft text-negative'}`}>
+              <Scale className="w-4 h-4" />
+            </span>
+            <span className="text-[12px] font-medium text-ink-secondary">Net Cashflow</span>
+          </div>
+          <span
+            className={`num px-2 py-0.5 rounded-md text-[10.5px] font-semibold leading-none ${
+              netCashflow >= 0 ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'
+            }`}
+          >
+            {netCashflow >= 0 ? 'Surplus' : 'Deficit'}
           </span>
+        </div>
+        <div>
+          <div
+            className={`num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] leading-none ${
+              netCashflow >= 0 ? 'text-ink' : 'text-negative'
+            }`}
+          >
+            {netCashflow >= 0 ? '+' : '−'}
+            {formatCurrency(Math.abs(netCashflow))}
+          </div>
+          <p className="num text-[11px] text-ink-muted mt-2 truncate" title={`Invested: ${formatBreakdown(customBreakdown)}`}>
+            Invested {formatCurrency(investmentBalance)} · {monthLabel}
+          </p>
+        </div>
+      </Card>
+
+      {/* 4. Savings Rate / Balance */}
+      <Card padding="md" className="h-full flex flex-col justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2">
+            <span className="w-8 h-8 rounded-[10px] bg-warning-soft text-warning inline-flex items-center justify-center shrink-0">
+              {savingsRate !== null ? <PiggyBank className="w-4 h-4" /> : <Wallet className="w-4 h-4" />}
+            </span>
+            <span className="text-[12px] font-medium text-ink-secondary">Balance &amp; Savings</span>
+          </div>
+          {savingsRate !== null && (
+            <span
+              className={`num px-2 py-0.5 rounded-md text-[10.5px] font-semibold leading-none ${
+                savingsRate >= 20
+                  ? 'bg-positive-soft text-positive'
+                  : savingsRate >= 0
+                  ? 'bg-warning-soft text-warning'
+                  : 'bg-negative-soft text-negative'
+              }`}
+            >
+              {savingsRate}% saved
+            </span>
+          )}
         </div>
 
         <div>
-          <div className="num text-[24px] font-semibold tracking-[-0.025em] text-ink leading-none">
-            {formatCurrency(totalNetWorth)}
+          <div
+            title={`Net worth: ${formatCurrency(totalNetWorth)}`}
+            className="num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] text-ink leading-none"
+          >
+            {formatCurrency(totalAvailable)}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+          <div className="flex flex-wrap items-center gap-1 mt-2">
             {bankList.length > 0 ? (
-              bankList.map((b) => (
+              bankList.slice(0, 3).map((b) => (
                 <button
                   key={b.name}
                   type="button"
                   onClick={() => onSelectSource?.(`bank:${b.name}`)}
-                  className="num inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-subtle hover:bg-accent-soft hover:text-accent text-[11px] font-medium text-ink-secondary transition-colors"
+                  className="num inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-subtle hover:bg-accent-soft hover:text-accent text-[10.5px] font-medium text-ink-secondary transition-colors"
                 >
-                  <Landmark className="w-3 h-3 shrink-0" />
+                  <Landmark className="w-2.5 h-2.5 shrink-0" />
                   <span>{b.name}: {formatCurrency(b.amount)}</span>
                 </button>
               ))
@@ -100,43 +166,23 @@ const FinancialSummary = ({
               <button
                 type="button"
                 onClick={() => onSelectSource?.('mode:Bank')}
-                className="num inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-subtle hover:bg-accent-soft hover:text-accent text-[11px] font-medium text-ink-secondary transition-colors"
+                className="num inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-subtle hover:bg-accent-soft hover:text-accent text-[10.5px] font-medium text-ink-secondary transition-colors"
               >
-                <Landmark className="w-3 h-3 shrink-0" />
+                <Landmark className="w-2.5 h-2.5 shrink-0" />
                 <span>Bank: {formatCurrency(bankBalance)}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => onSelectSource?.('mode:Cash')}
-              className="num inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-subtle hover:bg-accent-soft hover:text-accent text-[11px] font-medium text-ink-secondary transition-colors"
+              className="num inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-subtle hover:bg-accent-soft hover:text-accent text-[10.5px] font-medium text-ink-secondary transition-colors"
             >
-              <Banknote className="w-3 h-3 shrink-0" />
+              <Banknote className="w-2.5 h-2.5 shrink-0" />
               <span>Cash: {formatCurrency(cashBalance)}</span>
             </button>
           </div>
         </div>
       </Card>
-
-      {/* 2–4. Income / Expenses / Total Invested */}
-      {tiles.map(({ label, amount, icon, iconBg, sub }) => (
-        <Card key={label} padding="md" className="flex flex-col justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <div className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${iconBg}`}>
-              {React.createElement(icon, { className: 'w-4 h-4' })}
-            </div>
-            <span className="text-[12px] font-medium text-ink-secondary">{label}</span>
-          </div>
-          <div>
-            <div className="num text-[24px] font-semibold tracking-[-0.025em] text-ink leading-none">
-              {formatCurrency(amount)}
-            </div>
-            <p className="num text-[11px] text-ink-muted mt-2 leading-snug break-words">
-              {sub}
-            </p>
-          </div>
-        </Card>
-      ))}
     </div>
   );
 };

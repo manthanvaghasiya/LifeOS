@@ -103,15 +103,33 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
   );
 };
 
-const ShellContainer = ({ isAuthenticated, children }) => (
-  <div
-    className={`flex flex-col min-h-[100dvh] bg-canvas text-ink transition-[padding-left,background-color] duration-200 ease-out ${
-      isAuthenticated ? 'lg:pl-[96px] pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0' : ''
-    }`}
-  >
-    {children}
-  </div>
-);
+const ShellContainer = ({ isAuthenticated, children }) => {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('lifeos_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const onToggle = (e) => setSidebarCollapsed(Boolean(e?.detail?.collapsed));
+    window.addEventListener('lifeos-sidebar-toggle', onToggle);
+    return () => window.removeEventListener('lifeos-sidebar-toggle', onToggle);
+  }, []);
+
+  return (
+    <div
+      className={`flex flex-col min-h-[100dvh] bg-canvas text-ink transition-[padding-left,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        isAuthenticated
+          ? `${sidebarCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[240px]'} pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0`
+          : ''
+      }`}
+    >
+      {children}
+    </div>
+  );
+};
 
 const App = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('token'));

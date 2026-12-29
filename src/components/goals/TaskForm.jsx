@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
-import { Plus, Link2, Zap, Calendar, Flag, Loader2 } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Plus, Link2, Zap, Calendar, Flag, Save } from 'lucide-react';
+import { ResponsiveModal, Input, Select, Button } from '../ui/ds';
 import QuickCaptureBar from '../ui/QuickCaptureBar';
 import { Haptics } from '../../utils/haptics';
 
@@ -9,8 +10,25 @@ const PRIORITY_OPTIONS = [
   { id: 'Low', label: 'Low', dot: 'bg-positive' },
 ];
 
-const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals = [] }) => {
+const toDateInput = (d) => {
+  if (!d) return '';
+  const dt = new Date(d);
+  if (Number.isNaN(dt.getTime())) return '';
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+
+const TaskForm = ({
+  onAddTask,
+  onSaveTask,
+  onTaskCreated,
+  shortTermGoals = [],
+  isModal = false,
+  isOpen = false,
+  onClose,
+  initialData = null,
+}) => {
   const [newTask, setNewTask] = useState('');
+  const [kind, setKind] = useState('goal');
   const [priority, setPriority] = useState('Medium');
   const [isUrgent, setIsUrgent] = useState(false);
   const [dueDate, setDueDate] = useState('');
@@ -20,13 +38,37 @@ const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals = [] }) => {
   const isSubmittingRef = useRef(false);
   const inputRef = useRef(null);
 
+  useEffect(() => {
+    if (isModal && !isOpen) return;
+    if (initialData) {
+      setNewTask(initialData.title || '');
+      setKind(initialData.kind || 'goal');
+      setPriority(initialData.priority || 'Medium');
+      setIsUrgent(Boolean(initialData.isUrgent || initialData.priority === 'High'));
+      setDueDate(toDateInput(initialData.dueDate));
+      setLinkedGoalId(initialData.linkedGoal?._id || initialData.linkedGoal || '');
+      setError('');
+    } else if (isModal) {
+      setNewTask('');
+      setKind('goal');
+      setPriority('Medium');
+      setIsUrgent(false);
+      setDueDate('');
+      setLinkedGoalId('');
+      setError('');
+    }
+    if (isModal) {
+      setTimeout(() => inputRef.current?.focus(), 60);
+    }
+  }, [isModal, isOpen, initialData]);
+
   const activePriority = PRIORITY_OPTIONS.find((p) => p.id === priority) || PRIORITY_OPTIONS[1];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanTitle = newTask.trim();
     if (!cleanTitle) {
-      setError('Enter a task title to add it.');
+      setError('Enter a task title.');
       inputRef.current?.focus();
       Haptics.error?.();
       return;
@@ -36,24 +78,32 @@ const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals = [] }) => {
     setSubmitting(true);
     setError('');
 
-    try {
-      await onAddTask({
-        title: cleanTitle,
-        priority,
-        isUrgent,
-        dueDate: dueDate || new Date(),
-        linkedGoalId,
-      });
+    const payload = {
+      title: cleanTitle,
+      kind,
+      priority,
+      isUrgent: isUrgent || priority === 'High',
+      dueDate: dueDate || (isModal ? null : new Date()),
+      linkedGoalId,
+    };
 
-      setNewTask('');
-      setPriority('Medium');
-      setIsUrgent(false);
-      setDueDate('');
-      setLinkedGoalId('');
-      Haptics.success?.();
-      inputRef.current?.focus();
+    try {
+      if (isModal && onSaveTask) {
+        await onSaveTask(payload, initialData);
+        Haptics.success?.();
+        onClose?.();
+      } else if (onAddTask) {
+        await onAddTask(payload);
+        setNewTask('');
+        setPriority('Medium');
+        setIsUrgent(false);
+        setDueDate('');
+        setLinkedGoalId('');
+        Haptics.success?.();
+        inputRef.current?.focus();
+      }
     } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to add task. Please retry.');
+      setError(err?.response?.data?.message || 'Unable to save task. Please retry.');
       Haptics.error?.();
     } finally {
       isSubmittingRef.current = false;
@@ -79,6 +129,96 @@ const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals = [] }) => {
     }
   };
 
+  // Well-proportioned 2-column desktop modal mode
+  if (isModal) {
+    return (
+      <ResponsiveModal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={initialData ? 'Edit Task' : 'New Task'}
+        subtitle="Capture action items with priority, due date, and optional goal link."
+        size="lg"
+      >
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="space-y-4">
+              <Input
+                ref={inputRef}
+                label="Task Title"
+                required
+                placeholder="e.g. Send revised proposal to client"
+                value={newTask}
+                onChange={(e) => { setNewTask(e.target.value); if (error) setError(''); }}
+                error={error || undefined}
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <Select
+                  label="Task List"
+                  value={kind}
+                  disabled={Boolean(initialData)}
+                  onChange={(e) => setKind(e.target.value)}
+                  options={[
+                    { value: 'goal', label: 'Personal / Goal' },
+                    { value: 'business', label: 'Business' },
+                  ]}
+                />
+                <Select
+                  label="Priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
+                  options={PRIORITY_OPTIONS.map((p) => ({ value: p.id, label: p.label }))}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-4 lg:pl-5 lg:border-l lg:border-line">
+              <Input
+                label="Due Date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                inputClassName="num"
+              />
+
+              {kind === 'goal' && (
+                <Select
+                  label="Linked Goal (Optional)"
+                  value={linkedGoalId}
+                  onChange={(e) => setLinkedGoalId(e.target.value)}
+                  options={[
+                    { value: '', label: 'No linked goal' },
+                    ...shortTermGoals.map((g) => ({ value: g._id, label: g.title })),
+                  ]}
+                />
+              )}
+
+              <label className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-subtle/70 border border-line cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isUrgent}
+                  onChange={(e) => setIsUrgent(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[var(--negative)]"
+                />
+                <span className="text-[12.5px] font-medium text-ink inline-flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-negative" /> Mark as Urgent
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button type="submit" loading={submitting} leftIcon={initialData ? Save : Plus}>
+              {initialData ? 'Update Task' : 'Create Task'}
+            </Button>
+          </div>
+        </form>
+      </ResponsiveModal>
+    );
+  }
+
+  // Inline composer mode
   return (
     <div className="p-4 sm:p-5 bg-subtle/45 border-b border-line space-y-3.5">
       <QuickCaptureBar
@@ -90,7 +230,6 @@ const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals = [] }) => {
       />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
-        {/* Primary Input Row */}
         <div className="flex items-center gap-2">
           <div
             className={`flex-1 min-w-0 flex items-center bg-surface border rounded-xl h-11 px-3.5 transition-all duration-150 ${
@@ -104,91 +243,49 @@ const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals = [] }) => {
               type="text"
               value={newTask}
               aria-label="New task title"
-              aria-invalid={Boolean(error) || undefined}
-              aria-describedby={error ? 'task-form-error' : undefined}
-              onChange={(e) => {
-                setNewTask(e.target.value);
-                if (error) setError('');
-              }}
+              onChange={(e) => { setNewTask(e.target.value); if (error) setError(''); }}
               placeholder="Add a new task..."
               className="w-full bg-transparent text-[14px] font-medium text-ink outline-none placeholder:text-ink-muted"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            aria-label={submitting ? 'Adding task' : 'Add task'}
-            aria-busy={submitting || undefined}
-            className="h-11 w-11 sm:w-auto sm:px-4 rounded-xl bg-accent hover:bg-accent-hover text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 shadow-[0_6px_16px_rgba(37,99,235,0.22)] transition-all duration-150 active:scale-[0.97] disabled:opacity-55 disabled:pointer-events-none shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
-          >
-            {submitting ? (
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Plus className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
-            )}
+          <Button type="submit" loading={submitting} leftIcon={Plus}>
             <span className="hidden sm:inline">Add</span>
-          </button>
+          </Button>
         </div>
 
-        {/* Metadata Controls Row */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Priority Select */}
-          <div className="relative inline-flex items-center h-9 rounded-[10px] bg-surface border border-line hover:border-accent/35 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
-            <span
-              className={`w-2 h-2 rounded-full ml-3 shrink-0 pointer-events-none ${activePriority.dot}`}
-              aria-hidden="true"
-            />
+          <div className="relative inline-flex items-center h-9 rounded-[10px] bg-surface border border-line">
+            <span className={`w-2 h-2 rounded-full ml-3 shrink-0 pointer-events-none ${activePriority.dot}`} />
             <select
               aria-label="Task priority"
               value={priority}
-              onChange={(e) => {
-                Haptics.selection?.();
-                setPriority(e.target.value);
-              }}
+              onChange={(e) => setPriority(e.target.value)}
               className="appearance-none bg-transparent text-[12px] font-semibold text-ink pl-2 pr-7 h-full outline-none cursor-pointer"
             >
               {PRIORITY_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
+                <option key={opt.id} value={opt.id}>{opt.label}</option>
               ))}
             </select>
-            <Flag
-              className="w-3 h-3 text-ink-muted absolute right-2.5 pointer-events-none"
-              aria-hidden="true"
-            />
+            <Flag className="w-3 h-3 text-ink-muted absolute right-2.5 pointer-events-none" />
           </div>
 
-          {/* Urgency Toggle */}
           <button
             type="button"
             aria-pressed={isUrgent}
-            onClick={() => {
-              Haptics.selection?.();
-              setIsUrgent((prev) => !prev);
-            }}
-            className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border text-[12px] font-semibold transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            onClick={() => setIsUrgent((prev) => !prev)}
+            className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border text-[12px] font-semibold transition-all ${
               isUrgent
                 ? 'bg-negative-soft border-negative/30 text-negative'
-                : 'bg-surface border-line text-ink-secondary hover:border-accent/35 hover:text-ink'
+                : 'bg-surface border-line text-ink-secondary hover:text-ink'
             }`}
           >
-            <Zap
-              className={`w-3.5 h-3.5 transition-transform ${
-                isUrgent ? 'fill-current scale-110' : ''
-              }`}
-              aria-hidden="true"
-            />
+            <Zap className={`w-3.5 h-3.5 ${isUrgent ? 'fill-current' : ''}`} />
             <span>{isUrgent ? 'Urgent' : 'Normal'}</span>
           </button>
 
-          {/* Due Date Input */}
-          <div className="relative inline-flex items-center h-9 rounded-[10px] bg-surface border border-line hover:border-accent/35 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
-            <Calendar
-              className="w-3.5 h-3.5 text-ink-muted ml-2.5 shrink-0 pointer-events-none"
-              aria-hidden="true"
-            />
+          <div className="relative inline-flex items-center h-9 rounded-[10px] bg-surface border border-line">
+            <Calendar className="w-3.5 h-3.5 text-ink-muted ml-2.5 shrink-0 pointer-events-none" />
             <input
               type="date"
               aria-label="Due date"
@@ -198,12 +295,8 @@ const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals = [] }) => {
             />
           </div>
 
-          {/* Linked Goal Select */}
-          <div className="relative flex-1 min-w-[148px] inline-flex items-center h-9 rounded-[10px] bg-surface border border-line hover:border-accent/35 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
-            <Link2
-              className="w-3.5 h-3.5 text-ink-muted ml-2.5 shrink-0 pointer-events-none"
-              aria-hidden="true"
-            />
+          <div className="relative flex-1 min-w-[148px] inline-flex items-center h-9 rounded-[10px] bg-surface border border-line">
+            <Link2 className="w-3.5 h-3.5 text-ink-muted ml-2.5 shrink-0 pointer-events-none" />
             <select
               aria-label="Link to goal"
               value={linkedGoalId}
@@ -212,23 +305,14 @@ const TaskForm = ({ onAddTask, onTaskCreated, shortTermGoals = [] }) => {
             >
               <option value="">Link to goal...</option>
               {shortTermGoals.map((g) => (
-                <option key={g._id} value={g._id}>
-                  {g.title}
-                </option>
+                <option key={g._id} value={g._id}>{g.title}</option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Inline Validation / Server Error */}
         {error && (
-          <p
-            id="task-form-error"
-            role="alert"
-            className="text-[12px] font-medium text-negative animate-fade-in px-0.5"
-          >
-            {error}
-          </p>
+          <p role="alert" className="text-[12px] font-medium text-negative px-0.5">{error}</p>
         )}
       </form>
     </div>

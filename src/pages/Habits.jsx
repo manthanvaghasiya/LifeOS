@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import API from '../services/api';
-import { CalendarDays, Plus, Save, Flame } from 'lucide-react';
+import {
+  CalendarDays, Plus, Flame, LayoutGrid, Grid3x3, BarChart3,
+  CheckCircle2, Activity, Layers
+} from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
-import { PageContainer, PageHeader, Card, Badge, SectionHeader, Button } from '../components/ui/ds';
+import {
+  PageContainer, PageHeader, Card, KpiCard, Badge, SectionHeader,
+  Button, SegmentedTabs, ResponsiveModal
+} from '../components/ui/ds';
 
 import HabitForm from '../components/habits/HabitForm';
 import HabitStats from '../components/habits/HabitStats';
@@ -18,11 +24,20 @@ import { isHabitCompletedOnDate, getTodayStr, formatLocalDate } from '../utils/h
 
 const HEAT_LEVELS = ['bg-subtle', 'bg-accent/20', 'bg-accent/45', 'bg-accent/70', 'bg-accent'];
 
+const VIEW_TABS = [
+  { id: 'grid', label: 'Grid', icon: LayoutGrid },
+  { id: 'matrix', label: 'Monthly Matrix', icon: Grid3x3 },
+  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+];
+
 const Habits = () => {
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
   const { theme } = useTheme();
   const toast = useToast();
+
+  const [desktopView, setDesktopView] = useState('grid');
+  const [showHabitModal, setShowHabitModal] = useState(false);
 
   const [newHabit, setNewHabit] = useState('');
   const [newTarget, setNewTarget] = useState(21);
@@ -81,6 +96,17 @@ const Habits = () => {
     setTrackingType('boolean');
     setDailyTarget('');
     setUnit('');
+    setShowHabitModal(false);
+  };
+
+  const openNewHabitModal = () => {
+    setEditId(null);
+    setNewHabit('');
+    setNewTarget(21);
+    setTrackingType('boolean');
+    setDailyTarget('');
+    setUnit('');
+    setShowHabitModal(true);
   };
 
   const handleSubmit = async (e) => {
@@ -120,7 +146,7 @@ const Habits = () => {
     setDailyTarget(habit.dailyTarget !== null && habit.dailyTarget !== undefined ? String(habit.dailyTarget) : '');
     setUnit(habit.unit || '');
     setEditId(habit._id);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setShowHabitModal(true);
   };
 
   const toggleHabitDate = async (id, date) => {
@@ -211,6 +237,10 @@ const Habits = () => {
   const completedToday = habits.filter((h) => h.completedDates.includes(today)).length;
   const bestStreak = habits.reduce((m, h) => Math.max(m, h.streak || 0), 0);
   const completionRate = habits.length === 0 ? 0 : Math.round((completedToday / habits.length) * 100);
+  const totalLogsAllTime = useMemo(
+    () => habits.reduce((sum, h) => sum + (h.completedDates?.length || 0), 0),
+    [habits]
+  );
 
   const donutData = [
     { name: 'Done', value: completedToday, color: '#2563EB' },
@@ -222,7 +252,7 @@ const Habits = () => {
     completed: habits.filter((h) => h.completedDates.includes(date)).length,
   }));
 
-  const getDaysInSelectedMonth = () => {
+  const selectedMonthDays = useMemo(() => {
     const [year, month] = leaderboardMonth.split('-').map(Number);
     const date = new Date(year, month - 1, 1);
     const days = [];
@@ -231,22 +261,42 @@ const Habits = () => {
       date.setDate(date.getDate() + 1);
     }
     return days;
-  };
-  const selectedMonthDays = getDaysInSelectedMonth();
-  const monthlyStats = selectedMonthDays.map((date) => {
-    const completedCount = habits.filter((h) => h.completedDates.includes(date)).length;
-    const goalCount = habits.length;
-    const percentage = goalCount === 0 ? 0 : Math.round((completedCount / goalCount) * 100);
-    return { date, day: date.split('-')[2], completed: completedCount, goal: goalCount, left: goalCount - completedCount, percent: percentage };
-  });
-  const avgDailyConsistency = monthlyStats.length === 0 ? 0 : Math.round(monthlyStats.reduce((acc, c) => acc + c.percent, 0) / monthlyStats.length);
+  }, [leaderboardMonth]);
 
-  const topHabitsMonthly = habits
-    .map((h) => ({ ...h, monthlyCount: h.completedDates.filter((d) => d.startsWith(leaderboardMonth)).length }))
-    .sort((a, b) => b.monthlyCount - a.monthlyCount)
-    .slice(0, 7);
+  const monthlyStats = useMemo(
+    () =>
+      selectedMonthDays.map((date) => {
+        const completedCount = habits.filter((h) => h.completedDates.includes(date)).length;
+        const goalCount = habits.length;
+        const percentage = goalCount === 0 ? 0 : Math.round((completedCount / goalCount) * 100);
+        return {
+          date,
+          day: date.split('-')[2],
+          completed: completedCount,
+          goal: goalCount,
+          left: goalCount - completedCount,
+          percent: percentage,
+        };
+      }),
+    [selectedMonthDays, habits]
+  );
 
-  const currentMonthStr = getTodayStr().slice(0, 7);
+  const elapsedMonthlyConsistency = useMemo(() => {
+    const valid = monthlyStats.filter((s) => s.date <= today);
+    if (valid.length === 0) return 0;
+    return Math.round(valid.reduce((acc, c) => acc + c.percent, 0) / valid.length);
+  }, [monthlyStats, today]);
+
+  const topHabitsMonthly = useMemo(
+    () =>
+      habits
+        .map((h) => ({ ...h, monthlyCount: h.completedDates.filter((d) => d.startsWith(leaderboardMonth)).length }))
+        .sort((a, b) => b.monthlyCount - a.monthlyCount)
+        .slice(0, 7),
+    [habits, leaderboardMonth]
+  );
+
+  const currentMonthStr = today.slice(0, 7);
   const prevDateObj = new Date();
   prevDateObj.setDate(1);
   prevDateObj.setMonth(prevDateObj.getMonth() - 1);
@@ -270,142 +320,233 @@ const Habits = () => {
       <PageHeader
         eyebrow="Core · Habits"
         title="Habits"
-        subtitle="Targets, limits, streaks, and daily check-ins."
+        subtitle="Targets, daily limits, streaks, and consistency tracking."
         secondaryActions={
-          <div className="flex items-center gap-2">
-            {bestStreak > 0 && (
-              <Badge tone="warning" className="num px-2.5 py-1 text-[12px]">
-                <Flame className="w-3.5 h-3.5" /> {bestStreak}d best
-              </Badge>
-            )}
-            <Badge tone="neutral" className="num px-2.5 py-1 text-[12px] hidden sm:inline-flex">
-              <CalendarDays className="w-3.5 h-3.5" />
-              {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-            </Badge>
-          </div>
+          <Badge tone="neutral" className="num px-2.5 py-1 text-[12px] hidden sm:inline-flex">
+            <CalendarDays className="w-3.5 h-3.5" />
+            {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+          </Badge>
+        }
+        primaryAction={
+          <Button leftIcon={Plus} onClick={openNewHabitModal}>
+            New Habit
+          </Button>
         }
       />
 
-      {/* Top Row: 12-week GitHub/Apple Heatmap + Today's Completion Ring */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <SectionHeader
-            title="Consistency Grid"
-            subtitle="Last 12 weeks across all habits"
-            action={
-              <span className="num text-[12px] font-medium text-ink-secondary">
-                {completedToday}/{habits.length} done today
-              </span>
-            }
-          />
-          <div className="overflow-x-auto no-scrollbar py-1">
-            <div className="inline-flex gap-1.5">
-              {heatmapWeeks.map((week, wIdx) => (
-                <div key={wIdx} className="flex flex-col gap-1.5">
-                  {week.map((cell) => (
-                    <div
-                      key={cell.key}
-                      title={`${cell.label}: ${cell.done}/${habits.length}`}
-                      className={`w-4 h-4 sm:w-[18px] sm:h-[18px] rounded-[4px] ${HEAT_LEVELS[cell.level]}`}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-ink-muted pt-2 border-t border-line">
-            <span>Less</span>
-            <div className="flex items-center gap-1">
-              {HEAT_LEVELS.map((cls, i) => (
-                <span key={i} className={`w-3 h-3 rounded-[3px] ${cls}`} />
-              ))}
-            </div>
-            <span>More</span>
-          </div>
-        </Card>
-
-        <Card className="lg:col-span-4 p-5 flex flex-col items-center justify-center">
-          <div className="text-[13px] font-semibold text-ink mb-2">Today&apos;s Progress</div>
-          <div className="relative w-36 h-36">
-            <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-              <PieChart>
-                <Pie data={donutData} innerRadius={50} outerRadius={68} dataKey="value" startAngle={90} endAngle={-270} stroke="none">
-                  {donutData.map((entry, idx) => (
-                    <Cell key={idx} fill={entry.color} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="num text-[26px] font-semibold text-ink leading-none">{completionRate}%</span>
-              <span className="text-[10.5px] font-medium text-ink-muted mt-1">Today</span>
-            </div>
-          </div>
-        </Card>
+      {/* Sharp 4-Column KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <KpiCard
+          label="Today's Progress"
+          value={`${completedToday}/${habits.length}`}
+          icon={CheckCircle2}
+          iconTone={completionRate === 100 && habits.length > 0 ? 'positive' : 'accent'}
+          delta={{
+            value: `${completionRate}%`,
+            tone: completionRate === 100 && habits.length > 0 ? 'positive' : 'neutral',
+          }}
+          sublabel={habits.length - completedToday > 0 ? `${habits.length - completedToday} remaining` : 'All done today'}
+        />
+        <KpiCard
+          label="Best Active Streak"
+          value={`${bestStreak}d`}
+          icon={Flame}
+          iconTone={bestStreak > 0 ? 'warning' : 'neutral'}
+          sublabel={bestStreak > 0 ? 'Keep momentum going' : 'Complete a day to start'}
+        />
+        <KpiCard
+          label="Monthly Consistency"
+          value={`${elapsedMonthlyConsistency}%`}
+          icon={Activity}
+          iconTone={elapsedMonthlyConsistency >= 80 ? 'positive' : elapsedMonthlyConsistency >= 50 ? 'accent' : 'warning'}
+          sublabel="Month-to-date pace"
+        />
+        <KpiCard
+          label="Total Logs"
+          value={totalLogsAllTime.toLocaleString('en-IN')}
+          icon={Layers}
+          iconTone="accent"
+          sublabel={`${habits.length} active ${habits.length === 1 ? 'habit' : 'habits'}`}
+        />
       </div>
 
-      {/* Main Split: Grid & Trend + Calm Create/Edit Habit Card */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-8 space-y-4">
-          <HabitStats trendData={trendData} />
-          <HabitGrid
+      {/* Desktop View Switcher */}
+      <div className="hidden lg:block">
+        <SegmentedTabs
+          tabs={VIEW_TABS}
+          activeTab={desktopView}
+          onChange={setDesktopView}
+          layoutId="habits-view-tabs"
+          ariaLabel="Habits view modes"
+        />
+      </div>
+
+      {/* DESKTOP TABBED WORKSPACE */}
+      <div className="hidden lg:block space-y-5">
+        {desktopView === 'grid' && (
+          <>
+            <div className="grid grid-cols-12 gap-4 items-stretch">
+              <Card className="col-span-8 p-5 flex flex-col justify-between gap-4">
+                <SectionHeader
+                  title="Consistency Grid"
+                  subtitle="Last 12 weeks across all habits"
+                  action={
+                    <span className="num text-[12px] font-medium text-ink-secondary">
+                      {completedToday}/{habits.length} done today
+                    </span>
+                  }
+                />
+                <div className="overflow-x-auto no-scrollbar py-1">
+                  <div className="inline-flex gap-1.5">
+                    {heatmapWeeks.map((week, wIdx) => (
+                      <div key={wIdx} className="flex flex-col gap-1.5">
+                        {week.map((cell) => (
+                          <div
+                            key={cell.key}
+                            title={`${cell.label}: ${cell.done}/${habits.length}`}
+                            className={`w-[18px] h-[18px] rounded-[4px] transition-transform hover:scale-110 ${HEAT_LEVELS[cell.level]}`}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-ink-muted pt-2 border-t border-line">
+                  <span>Less</span>
+                  <div className="flex items-center gap-1">
+                    {HEAT_LEVELS.map((cls, i) => (
+                      <span key={i} className={`w-3 h-3 rounded-[3px] ${cls}`} />
+                    ))}
+                  </div>
+                  <span>More</span>
+                </div>
+              </Card>
+
+              <div className="col-span-4">
+                <HabitStats trendData={trendData} />
+              </div>
+            </div>
+
+            <HabitGrid
+              habits={habits}
+              weekDays={weekDays}
+              today={today}
+              handlePrevWeek={handlePrevWeek}
+              handleNextWeek={handleNextWeek}
+              toggleHabitDate={toggleHabitDate}
+              openLogModal={(habit, date) => setActiveLog({ habit, date })}
+              handleEdit={handleEdit}
+              deleteHabit={deleteHabit}
+              onNewHabit={openNewHabitModal}
+            />
+          </>
+        )}
+
+        {desktopView === 'matrix' && (
+          <HabitMonthlyOverview
+            leaderboardMonth={leaderboardMonth}
+            setLeaderboardMonth={setLeaderboardMonth}
+            monthlyStats={monthlyStats}
             habits={habits}
-            weekDays={weekDays}
-            today={today}
-            handlePrevWeek={handlePrevWeek}
-            handleNextWeek={handleNextWeek}
+            activeHabitsCount={habits.length}
             toggleHabitDate={toggleHabitDate}
             openLogModal={(habit, date) => setActiveLog({ habit, date })}
-            handleEdit={handleEdit}
-            deleteHabit={deleteHabit}
           />
-        </div>
+        )}
 
-        <Card className="lg:col-span-4 p-5 lg:sticky lg:top-20 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[15px] font-semibold text-ink inline-flex items-center gap-2">
-              {editId ? <Save className="w-4 h-4 text-accent" /> : <Plus className="w-4 h-4 text-accent" />}
-              {editId ? 'Update Habit' : 'New Habit'}
-            </h3>
-            {editId && (
-              <Button variant="ghost" size="sm" onClick={resetForm}>Cancel</Button>
-            )}
-          </div>
-          <HabitForm
-            handleSubmit={handleSubmit}
-            newHabit={newHabit}
-            setNewHabit={setNewHabit}
-            newTarget={newTarget}
-            setNewTarget={setNewTarget}
-            trackingType={trackingType}
-            setTrackingType={setTrackingType}
-            dailyTarget={dailyTarget}
-            setDailyTarget={setDailyTarget}
-            unit={unit}
-            setUnit={setUnit}
-            editId={editId}
-            cancelEdit={resetForm}
-            submitting={submitting}
+        {desktopView === 'analytics' && (
+          <HabitAnalysis
+            topHabitsMonthly={topHabitsMonthly}
+            auditData={auditData}
+            daysInLeaderboardMonth={selectedMonthDays.length}
+            monthlyStats={monthlyStats}
+            habits={habits}
           />
-        </Card>
+        )}
       </div>
 
-      {/* Monthly Performance */}
-      <div className="space-y-4 pt-2">
-        <h2 className="ds-section-title">Monthly Performance</h2>
+      {/* MOBILE & TABLET STACKED VIEW (PRESERVED) */}
+      <div className="lg:hidden space-y-5">
+        <div className="grid grid-cols-1 gap-4">
+          <Card className="p-5 flex flex-col items-center justify-center">
+            <div className="text-[13px] font-semibold text-ink mb-2">Today&apos;s Progress</div>
+            <div className="relative w-36 h-36">
+              <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
+                <PieChart>
+                  <Pie data={donutData} innerRadius={50} outerRadius={68} dataKey="value" startAngle={90} endAngle={-270} stroke="none">
+                    {donutData.map((entry, idx) => (
+                      <Cell key={idx} fill={entry.color} />
+                    ))}
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="num text-[26px] font-semibold text-ink leading-none">{completionRate}%</span>
+                <span className="text-[10.5px] font-medium text-ink-muted mt-1">Today</span>
+              </div>
+            </div>
+          </Card>
+
+          <HabitStats trendData={trendData} />
+        </div>
+
+        <HabitGrid
+          habits={habits}
+          weekDays={weekDays}
+          today={today}
+          handlePrevWeek={handlePrevWeek}
+          handleNextWeek={handleNextWeek}
+          toggleHabitDate={toggleHabitDate}
+          openLogModal={(habit, date) => setActiveLog({ habit, date })}
+          handleEdit={handleEdit}
+          deleteHabit={deleteHabit}
+          onNewHabit={openNewHabitModal}
+        />
+
         <HabitMonthlyOverview
           leaderboardMonth={leaderboardMonth}
           setLeaderboardMonth={setLeaderboardMonth}
           monthlyStats={monthlyStats}
+          habits={habits}
           activeHabitsCount={habits.length}
-          avgDailyConsistency={avgDailyConsistency}
+          toggleHabitDate={toggleHabitDate}
+          openLogModal={(habit, date) => setActiveLog({ habit, date })}
         />
+
         <HabitAnalysis
           topHabitsMonthly={topHabitsMonthly}
           auditData={auditData}
           daysInLeaderboardMonth={selectedMonthDays.length}
+          monthlyStats={monthlyStats}
+          habits={habits}
         />
       </div>
+
+      {/* Create / Edit Habit Dialog */}
+      <ResponsiveModal
+        isOpen={showHabitModal}
+        onClose={resetForm}
+        title={editId ? 'Update Habit' : 'New Habit'}
+        subtitle="Choose a tracking style, daily target or limit, and monthly goal."
+        size="md"
+      >
+        <HabitForm
+          handleSubmit={handleSubmit}
+          newHabit={newHabit}
+          setNewHabit={setNewHabit}
+          newTarget={newTarget}
+          setNewTarget={setNewTarget}
+          trackingType={trackingType}
+          setTrackingType={setTrackingType}
+          dailyTarget={dailyTarget}
+          setDailyTarget={setDailyTarget}
+          unit={unit}
+          setUnit={setUnit}
+          editId={editId}
+          cancelEdit={resetForm}
+          submitting={submitting}
+        />
+      </ResponsiveModal>
 
       <HabitLogModal
         isOpen={Boolean(activeLog)}

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardList, CheckSquare, Target, Loader2 } from 'lucide-react';
+import { ClipboardList, CheckSquare, Target, Loader2, Plus } from 'lucide-react';
 import API from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { PageContainer, PageHeader, SegmentedTabs, Badge } from '../components/ui/ds';
+import { PageContainer, PageHeader, SegmentedTabs, Badge, Button } from '../components/ui/ds';
 import { getLocalDateStr } from '../components/routines/routineConstants';
 import DailyRoutineTab from '../components/focus/DailyRoutineTab';
 import UnifiedTasksTab from '../components/focus/UnifiedTasksTab';
@@ -28,6 +28,11 @@ const Routine = () => {
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Contextual CTA state shared with active tab (no cascading effects)
+  const [showRoutineForm, setShowRoutineForm] = useState(false);
+  const [showGoalForm, setShowGoalForm] = useState(false);
+  const [taskAddSignal, setTaskAddSignal] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -69,12 +74,21 @@ const Routine = () => {
     tasks.filter((t) => !t.isCompleted).length + businessTasks.filter((t) => !t.isCompleted).length;
   const activeGoalCount = goals.filter((g) => !g.isCompleted).length;
   const routineDoneCount = dailyItems.filter((i) => i.completedDates?.includes(selectedDate)).length;
+  const isToday = selectedDate === todayStr;
 
   const tabs = [
     { id: 'routine', label: 'Daily Routine', icon: ClipboardList, count: `${routineDoneCount}/${dailyItems.length}` },
     { id: 'tasks', label: 'Tasks', icon: CheckSquare, count: pendingTaskCount },
     { id: 'goals', label: 'Goals', icon: Target, count: activeGoalCount },
   ];
+
+  const primaryCtaConfig = {
+    routine: { label: 'Add Block', onClick: () => setShowRoutineForm(true) },
+    tasks: { label: 'New Task', onClick: () => setTaskAddSignal((n) => n + 1) },
+    goals: { label: 'New Goal', onClick: () => setShowGoalForm(true) },
+  }[activeTab];
+
+  const liveSubtitle = `${routineDoneCount}/${dailyItems.length} blocks done ${isToday ? 'today' : `on ${selectedDate}`} · ${pendingTaskCount} pending tasks · ${activeGoalCount} active goals`;
 
   if (loading) {
     return (
@@ -89,16 +103,21 @@ const Routine = () => {
       <PageHeader
         eyebrow="Core · Focus"
         title="Routine & Focus"
-        subtitle="Daily business timeline, action tasks, and long-term goals."
+        subtitle={liveSubtitle}
         secondaryActions={
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge tone="success" className="num">
+          <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
+            <Badge tone={routineDoneCount === dailyItems.length && dailyItems.length > 0 ? 'success' : 'accent'} className="num">
               {routineDoneCount}/{dailyItems.length} Done
             </Badge>
-            <Badge tone="accent" className="num">
-              {pendingTaskCount} Pending
+            <Badge tone="neutral" className="num">
+              {pendingTaskCount} Open
             </Badge>
           </div>
+        }
+        primaryAction={
+          <Button leftIcon={Plus} onClick={primaryCtaConfig.onClick}>
+            {primaryCtaConfig.label}
+          </Button>
         }
       />
 
@@ -120,6 +139,8 @@ const Routine = () => {
           setSelectedDate={setSelectedDate}
           todayStr={todayStr}
           onReload={() => setReloadKey((k) => k + 1)}
+          formOpenProp={showRoutineForm}
+          setFormOpenProp={setShowRoutineForm}
         />
       )}
       {activeTab === 'tasks' && (
@@ -130,10 +151,17 @@ const Routine = () => {
           setRoutineItems={setRoutineItems}
           shortTermGoals={shortTermGoals}
           onRefreshUser={refreshUser}
+          addSignal={taskAddSignal}
         />
       )}
       {activeTab === 'goals' && (
-        <GoalsTab goals={goals} setGoals={setGoals} tasks={tasks} />
+        <GoalsTab
+          goals={goals}
+          setGoals={setGoals}
+          tasks={tasks}
+          formOpenProp={showGoalForm}
+          setFormOpenProp={setShowGoalForm}
+        />
       )}
     </PageContainer>
   );

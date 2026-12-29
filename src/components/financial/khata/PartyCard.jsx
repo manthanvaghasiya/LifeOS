@@ -3,7 +3,7 @@ import { Phone, MessageCircle, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Card, Badge, Button } from '../../ui/ds';
 import { formatCurrency, formatDate } from '../../../utils/helpers';
 
-const PartyCard = ({ party, todayKey, onOpenLedger, onSettle }) => {
+const PartyCard = ({ party, todayKey, isSelected = false, onOpenLedger, onSettle }) => {
   const balance = Number(party.balance) || 0;
   const isSettled = Math.abs(balance) <= 0.009;
   const isOverdue =
@@ -21,17 +21,44 @@ const PartyCard = ({ party, todayKey, onOpenLedger, onSettle }) => {
   return (
     <Card
       variant="interactive"
-      padding="md"
-      className="flex flex-col justify-between gap-3.5"
+      padding="sm"
+      className={`relative flex flex-col justify-between gap-2.5 overflow-hidden transition-all duration-150 ${
+        isSelected
+          ? 'lg:border-accent/60 lg:bg-accent-soft/35 lg:shadow-elevated'
+          : ''
+      }`}
       onClick={() => onOpenLedger(party)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpenLedger(party);
+        }
+      }}
+      aria-selected={isSelected || undefined}
     >
+      {/* Crisp active left accent bar on desktop Master-Detail */}
+      {isSelected && (
+        <span
+          aria-hidden="true"
+          className="hidden lg:block absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-accent"
+        />
+      )}
+
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-accent-soft text-accent font-semibold text-[14px] flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            className={`w-9 h-9 rounded-full font-semibold text-[13px] flex items-center justify-center shrink-0 transition-colors ${
+              isSelected
+                ? 'lg:bg-accent lg:text-white bg-accent-soft text-accent'
+                : 'bg-accent-soft text-accent'
+            }`}
+          >
             {(party.name || '?').trim().charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <h3 className="text-[14px] font-semibold text-ink truncate">{party.name}</h3>
+            <h3 className="text-[13.5px] font-semibold text-ink truncate">{party.name}</h3>
             <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
               <Badge tone="neutral">{party.partyType === 'vendor' ? 'Vendor' : 'Client'}</Badge>
               {isOverdue && (
@@ -49,7 +76,7 @@ const PartyCard = ({ party, todayKey, onOpenLedger, onSettle }) => {
         </div>
 
         <div className="text-right shrink-0">
-          <div className={`num text-[17px] font-semibold leading-tight ${balanceTone}`}>
+          <div className={`num text-[15.5px] font-semibold leading-tight ${balanceTone}`}>
             {balance > 0 ? '+' : balance < 0 ? '−' : ''}
             {formatCurrency(Math.abs(balance))}
           </div>
@@ -59,8 +86,8 @@ const PartyCard = ({ party, todayKey, onOpenLedger, onSettle }) => {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-3 border-t border-line">
-        <div className="flex items-center gap-2 min-w-0 text-[11.5px] text-ink-muted">
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-line/80">
+        <div className="flex items-center gap-2.5 min-w-0 text-[11.5px] text-ink-muted">
           {party.phone ? (
             <>
               <a
@@ -84,6 +111,11 @@ const PartyCard = ({ party, todayKey, onOpenLedger, onSettle }) => {
             <span className="num">Due {formatDate(party.nextDueDate)}</span>
           ) : (
             <span className="truncate">{party.notes || 'No contact note'}</span>
+          )}
+          {party.phone && party.nextDueDate && !isSettled && (
+            <span className="num text-[11px] text-ink-muted hidden sm:inline truncate">
+              · Due {formatDate(party.nextDueDate)}
+            </span>
           )}
         </div>
 

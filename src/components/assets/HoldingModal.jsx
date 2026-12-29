@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Loader2 } from 'lucide-react';
-import ModalBottomSheet from '../ui/ModalBottomSheet';
+import { Save } from 'lucide-react';
+import { ResponsiveModal, Input, Select, Button } from '../ui/ds';
 import { ASSET_CLASSES, SUB_CATEGORIES, BROKERS, UNIT_TYPES } from './assetConstants';
 import { formatCurrency } from '../../utils/helpers';
 
@@ -65,9 +65,10 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
   const computedInvested = Number(form.investedAmount) > 0
     ? Number(form.investedAmount)
     : (Number(form.avgBuyPrice) > 0 && qty > 0 ? qty * Number(form.avgBuyPrice) : 0);
+  const computedPnl = computedInvested > 0 ? computedCurrent - computedInvested : null;
+  const computedPnlPct = computedInvested > 0 ? (computedPnl / computedInvested) * 100 : 0;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const submitForm = async () => {
     if (!form.assetName.trim() || saving) return;
     setSaving(true);
     try {
@@ -96,250 +97,241 @@ const HoldingModal = ({ isOpen, onClose, initialAsset = null, defaultAssetClass 
     }
   };
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    submitForm();
+  };
+
+  const handleKeyDown = (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      submitForm();
+    }
+  };
+
   return (
-    <ModalBottomSheet
+    <ResponsiveModal
       isOpen={isOpen}
       onClose={onClose}
       title={initialAsset ? 'Edit Holding' : 'Add Holding'}
-      subtitle="Track Groww, ICICI Direct, ETFs, funds, or physical gold"
-      maxHeight="max-h-[90vh]"
+      subtitle="Track Groww, ICICI Direct, ETFs, mutual funds, or physical gold."
+      size="lg"
     >
-      <form onSubmit={handleSubmit} className="max-w-2xl mx-auto space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="sm:col-span-2">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Holding Name *
-            </label>
-            <input
+      <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="space-y-5">
+        {/* Crisp 2-Column Desktop Dialog Body */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* LEFT: Identity & Classification */}
+          <div className="space-y-3.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              Instrument Details
+            </div>
+            <Input
+              label="Holding Name"
               required
-              type="text"
               placeholder="e.g. Parag Parikh Flexi Cap, GOLDBEES"
               value={form.assetName}
               onChange={(e) => setForm({ ...form, assetName: e.target.value })}
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
             />
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Ticker / ISIN
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. GOLDBEES"
-              value={form.tickerOrIsin}
-              onChange={(e) => setForm({ ...form, tickerOrIsin: e.target.value })}
-              className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold uppercase text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Asset Class
-            </label>
-            <select
-              value={form.assetClass}
-              onChange={(e) => setForm({ ...form, assetClass: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white outline-none"
-            >
-              {ASSET_CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Sub-Category
-            </label>
-            <select
-              value={form.subCategory}
-              onChange={(e) => setForm({ ...form, subCategory: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white outline-none"
-            >
-              {SUB_CATEGORIES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Broker
-            </label>
-            <select
-              value={form.broker}
-              onChange={(e) => setForm({ ...form, broker: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white outline-none"
-            >
-              {BROKERS.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Unit Type
-            </label>
-            <select
-              value={form.unitType}
-              onChange={(e) => setForm({ ...form, unitType: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white outline-none"
-            >
-              {UNIT_TYPES.map((u) => <option key={u} value={u}>{u}</option>)}
-            </select>
-          </div>
-        </div>
-
-        {/* Valuation Mode Toggle */}
-        <div className="flex items-center gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl w-fit">
-          <button
-            type="button"
-            onClick={() => setForm({ ...form, pricingMode: 'unit' })}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              form.pricingMode === 'unit'
-                ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                : 'text-slate-500'
-            }`}
-          >
-            Qty × Unit Price / NAV
-          </button>
-          <button
-            type="button"
-            onClick={() => setForm({ ...form, pricingMode: 'direct' })}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              form.pricingMode === 'direct'
-                ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                : 'text-slate-500'
-            }`}
-          >
-            Direct Total Value
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Quantity ({form.unitType})
-            </label>
-            <input
-              type="number"
-              step="any"
-              min="0"
-              value={form.quantity}
-              onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
-            />
-          </div>
-
-          {form.pricingMode === 'unit' ? (
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Current Unit / NAV ₹
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                placeholder="₹0"
-                value={form.unitPrice}
-                onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
-                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Ticker / ISIN"
+                placeholder="e.g. GOLDBEES"
+                value={form.tickerOrIsin}
+                onChange={(e) => setForm({ ...form, tickerOrIsin: e.target.value })}
+                inputClassName="uppercase font-mono text-[13px]"
+              />
+              <Select
+                label="Broker"
+                value={form.broker}
+                onChange={(e) => setForm({ ...form, broker: e.target.value })}
+                options={BROKERS.map((b) => ({ value: b, label: b }))}
               />
             </div>
-          ) : (
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Current Value ₹ *
-              </label>
-              <input
-                required
-                type="number"
-                step="any"
-                min="0"
-                placeholder="₹0"
-                value={form.currentValue}
-                onChange={(e) => setForm({ ...form, currentValue: e.target.value })}
-                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
+            <div className="grid grid-cols-2 gap-3">
+              <Select
+                label="Asset Class"
+                value={form.assetClass}
+                onChange={(e) => setForm({ ...form, assetClass: e.target.value })}
+                options={ASSET_CLASSES.map((c) => ({ value: c, label: c }))}
+              />
+              <Select
+                label="Sub-Category"
+                value={form.subCategory}
+                onChange={(e) => setForm({ ...form, subCategory: e.target.value })}
+                options={SUB_CATEGORIES.map((s) => ({ value: s, label: s }))}
               />
             </div>
-          )}
-
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Avg Buy Price ₹
-            </label>
-            <input
-              type="number"
-              step="any"
-              min="0"
-              placeholder="Optional"
-              value={form.avgBuyPrice}
-              onChange={(e) => setForm({ ...form, avgBuyPrice: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Invested ₹
-            </label>
-            <input
-              type="number"
-              step="any"
-              min="0"
-              placeholder={computedInvested > 0 ? `Auto: ${Math.round(computedInvested)}` : 'Optional'}
-              value={form.investedAmount}
-              onChange={(e) => setForm({ ...form, investedAmount: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Target Buy Price Alert ₹ (Per Unit)
-            </label>
-            <input
-              type="number"
-              step="any"
-              min="0"
-              placeholder="Optional dip-buy alert"
-              value={form.targetPurchasePrice}
-              onChange={(e) => setForm({ ...form, targetPurchasePrice: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Notes
-            </label>
-            <input
-              type="text"
-              placeholder="Folio, goal, rebalance plan..."
+            <Input
+              label="Notes"
+              placeholder="Folio number, goal, rebalance plan..."
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white outline-none"
             />
+          </div>
+
+          {/* RIGHT: Valuation & Alerts */}
+          <div className="space-y-3.5 lg:pl-5 lg:border-l lg:border-line">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                Valuation &amp; Cost Basis
+              </span>
+              <div className="inline-flex items-center p-0.5 bg-subtle rounded-lg border border-line">
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, pricingMode: 'unit' })}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                    form.pricingMode === 'unit'
+                      ? 'bg-surface text-accent shadow-xs'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  Qty × Price
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, pricingMode: 'direct' })}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                    form.pricingMode === 'direct'
+                      ? 'bg-surface text-accent shadow-xs'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  Direct Value
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label={`Quantity (${form.unitType})`}
+                type="number"
+                step="any"
+                min="0"
+                value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                inputClassName="num"
+              />
+              <Select
+                label="Unit Type"
+                value={form.unitType}
+                onChange={(e) => setForm({ ...form, unitType: e.target.value })}
+                options={UNIT_TYPES.map((u) => ({ value: u, label: u }))}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {form.pricingMode === 'unit' ? (
+                <Input
+                  label="Live Unit / NAV (₹)"
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="0"
+                  value={form.unitPrice}
+                  onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
+                  inputClassName="num"
+                />
+              ) : (
+                <Input
+                  label="Current Value (₹)"
+                  required
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="0"
+                  value={form.currentValue}
+                  onChange={(e) => setForm({ ...form, currentValue: e.target.value })}
+                  inputClassName="num"
+                />
+              )}
+              <Input
+                label="Avg Buy Price (₹)"
+                type="number"
+                step="any"
+                min="0"
+                placeholder="Optional"
+                value={form.avgBuyPrice}
+                onChange={(e) => setForm({ ...form, avgBuyPrice: e.target.value })}
+                inputClassName="num"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Invested Total (₹)"
+                type="number"
+                step="any"
+                min="0"
+                placeholder={computedInvested > 0 ? `Auto: ${Math.round(computedInvested)}` : 'Optional'}
+                value={form.investedAmount}
+                onChange={(e) => setForm({ ...form, investedAmount: e.target.value })}
+                inputClassName="num"
+              />
+              <Input
+                label="Target Buy Alert (₹)"
+                type="number"
+                step="any"
+                min="0"
+                placeholder="Dip alert / unit"
+                value={form.targetPurchasePrice}
+                onChange={(e) => setForm({ ...form, targetPurchasePrice: e.target.value })}
+                inputClassName="num"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Live Calculation Preview */}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 text-xs font-bold">
-          <span className="text-blue-700 dark:text-blue-300">
-            Est. Current Value: {formatCurrency(computedCurrent)}
-          </span>
-          {computedInvested > 0 && (
-            <span className={computedCurrent - computedInvested >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-              P&amp;L: {computedCurrent - computedInvested >= 0 ? '+' : '-'}{formatCurrency(Math.abs(computedCurrent - computedInvested))}
-            </span>
-          )}
+        {/* Live Valuation Preview Strip */}
+        <div className="grid grid-cols-3 gap-3 p-3.5 rounded-2xl bg-subtle/70 border border-line">
+          <div>
+            <div className="text-[10.5px] font-medium uppercase tracking-wide text-ink-muted">
+              Invested Preview
+            </div>
+            <div className="num text-[15px] font-semibold text-ink mt-0.5">
+              {computedInvested > 0 ? formatCurrency(computedInvested) : '—'}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10.5px] font-medium uppercase tracking-wide text-ink-muted">
+              Current Value
+            </div>
+            <div className="num text-[15px] font-semibold text-accent mt-0.5">
+              {formatCurrency(computedCurrent)}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[10.5px] font-medium uppercase tracking-wide text-ink-muted">
+              Est. P&amp;L
+            </div>
+            <div
+              className={`num text-[15px] font-semibold mt-0.5 ${
+                computedPnl === null
+                  ? 'text-ink-muted'
+                  : computedPnl >= 0
+                  ? 'text-positive'
+                  : 'text-negative'
+              }`}
+            >
+              {computedPnl === null
+                ? '—'
+                : `${computedPnl >= 0 ? '+' : '−'}${formatCurrency(Math.abs(computedPnl))} (${computedPnl >= 0 ? '+' : ''}${computedPnlPct.toFixed(1)}%)`}
+            </div>
+          </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 transition active:scale-[0.99] disabled:opacity-60"
-        >
-          {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-          <span>{initialAsset ? 'Save Changes' : 'Add Holding'}</span>
-        </button>
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-line">
+          <span className="hidden sm:inline text-[11.5px] text-ink-muted">
+            Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-subtle border border-line text-[10px] font-semibold">⌘↵</kbd> to save
+          </span>
+          <div className="flex items-center gap-2 ml-auto">
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button type="submit" loading={saving} leftIcon={Save}>
+              {initialAsset ? 'Save Changes' : 'Add Holding'}
+            </Button>
+          </div>
+        </div>
       </form>
-    </ModalBottomSheet>
+    </ResponsiveModal>
   );
 };
 

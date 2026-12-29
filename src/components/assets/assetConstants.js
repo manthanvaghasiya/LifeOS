@@ -51,29 +51,29 @@ export const BROKER_BADGE_STYLES = {
 };
 
 export const IPO_STATUS_STYLES = {
-  Watchlist: 'bg-subtle text-ink-secondary border-transparent',
-  Applied: 'bg-accent-soft text-accent border-transparent',
-  Allotted: 'bg-positive-soft text-positive border-transparent',
-  'Not Allotted': 'bg-negative-soft text-negative border-transparent',
-  Listed: 'bg-warning-soft text-warning border-transparent',
+  Watchlist: 'bg-subtle text-ink-secondary border-line',
+  Applied: 'bg-accent-soft text-accent border-accent/25',
+  Allotted: 'bg-positive-soft text-positive border-positive/25',
+  'Not Allotted': 'bg-negative-soft text-negative border-negative/25',
+  Listed: 'bg-warning-soft text-warning border-warning/25',
 };
 
 export const MANDATE_STATUS_STYLES = {
-  Pending: 'bg-subtle text-ink-secondary border-transparent',
-  'Approved / Locked': 'bg-warning-soft text-warning border-transparent',
-  'Revoked / Unblocked': 'bg-accent-soft text-accent border-transparent',
-  Debited: 'bg-positive-soft text-positive border-transparent',
+  Pending: 'bg-subtle text-ink-secondary border-line',
+  'Approved / Locked': 'bg-warning-soft text-warning border-warning/25',
+  'Revoked / Unblocked': 'bg-accent-soft text-accent border-accent/25',
+  Debited: 'bg-positive-soft text-positive border-positive/25',
 };
 
 export const ALLOCATION_COLORS = [
-  '#2563EB', // V3 accent indigo
-  '#059669', // V3 positive emerald
-  '#D97706', // V3 warning amber
-  '#0EA5E9', // sky
-  '#E11D48', // V3 negative rose
-  '#64748B', // slate
-  '#14B8A6', // teal
-  '#0EA5E9', // violet
+  '#2563EB', // Primary Blue
+  '#059669', // Positive Emerald
+  '#D97706', // Warning Amber
+  '#0EA5E9', // Sky Blue
+  '#E11D48', // Negative Rose
+  '#14B8A6', // Teal
+  '#64748B', // Slate
+  '#3B82F6', // Bright Blue
 ];
 
 export const getLocalMonthStr = () => {

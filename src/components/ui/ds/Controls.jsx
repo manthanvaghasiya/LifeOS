@@ -50,7 +50,7 @@ export const Button = React.forwardRef(
         type={type}
         disabled={disabled || loading}
         aria-busy={loading || undefined}
-        className={`inline-flex items-center justify-center font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none shrink-0 ${
+        className={`inline-flex items-center justify-center font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
           BUTTON_VARIANTS[variant] || BUTTON_VARIANTS.primary
         } ${sizeClasses} ${className}`}
         {...rest}

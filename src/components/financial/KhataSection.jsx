@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Plus, BookOpen, Loader2 } from 'lucide-react';
+import { Plus, BookOpen, Loader2, MousePointerClick } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Card, SearchInput, Button, EmptyState } from '../ui/ds';
@@ -8,11 +8,15 @@ import PartyCard from './khata/PartyCard';
 import PartyFormModal from './khata/PartyFormModal';
 import SettlePartyModal from './khata/SettlePartyModal';
 import PartyLedgerDrawer from './khata/PartyLedgerDrawer';
+import PartyLedgerPanel from './khata/PartyLedgerPanel';
 
 const getTodayKey = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+const isDesktopViewport = () =>
+  typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
 
 const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
   const toast = useToast();
@@ -24,7 +28,7 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMode, setFilterMode] = useState('all');
 
-  // Modals / Drawers
+  // Modals / Drawers / Master-Detail selection
   const [showPartyForm, setShowPartyForm] = useState(false);
   const [editingPartyId, setEditingPartyId] = useState(null);
   const [partyForm, setPartyForm] = useState({
@@ -34,7 +38,10 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
   const [savingParty, setSavingParty] = useState(false);
   const partyLockRef = useRef(false);
 
-  const [activePartyId, setActivePartyId] = useState(null);
+  // Desktop inline inspector selection vs Mobile modal sheet
+  const [selectedPartyId, setSelectedPartyId] = useState(null);
+  const [mobileDrawerPartyId, setMobileDrawerPartyId] = useState(null);
+
   const [settleParty, setSettleParty] = useState(null);
   const [settleMode, setSettleMode] = useState('Bank');
   const [settleBank, setSettleBank] = useState(defaultBank);
@@ -64,10 +71,17 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
   const stats = useMemo(() => {
     let totalGet = 0;
     let totalGive = 0;
+    let receivableCount = 0;
+    let payableCount = 0;
     let overdueCount = 0;
     parties.forEach((p) => {
-      if (p.balance > 0) totalGet += p.balance;
-      else if (p.balance < 0) totalGive += Math.abs(p.balance);
+      if (p.balance > 0) {
+        totalGet += p.balance;
+        receivableCount += 1;
+      } else if (p.balance < 0) {
+        totalGive += Math.abs(p.balance);
+        payableCount += 1;
+      }
       if (p.nextDueDate && Math.abs(p.balance) > 0.009) {
         if (new Date(p.nextDueDate).toISOString().split('T')[0] < todayKey) overdueCount += 1;
       }
@@ -76,6 +90,8 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
       totalGet: Math.round(totalGet * 100) / 100,
       totalGive: Math.round(totalGive * 100) / 100,
       net: Math.round((totalGet - totalGive) * 100) / 100,
+      receivableCount,
+      payableCount,
       overdueCount,
     };
   }, [parties, todayKey]);
@@ -98,14 +114,41 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
     });
   }, [parties, searchTerm, filterMode]);
 
-  const activeParty = useMemo(
-    () => parties.find((p) => p._id === activePartyId) || null,
-    [parties, activePartyId]
+  // Keep desktop inspector pinned to a valid visible party automatically
+  useEffect(() => {
+    if (filteredParties.length === 0) {
+      if (selectedPartyId !== null) setSelectedPartyId(null);
+      return;
+    }
+    const stillVisible = filteredParties.some((p) => p._id === selectedPartyId);
+    if (!stillVisible) {
+      setSelectedPartyId(filteredParties[0]._id);
+    }
+  }, [filteredParties, selectedPartyId]);
+
+  const selectedParty = useMemo(
+    () => parties.find((p) => p._id === selectedPartyId) || null,
+    [parties, selectedPartyId]
   );
+
+  const mobileDrawerParty = useMemo(
+    () => parties.find((p) => p._id === mobileDrawerPartyId) || null,
+    [parties, mobileDrawerPartyId]
+  );
+
+  const handleSelectParty = (party) => {
+    setSelectedPartyId(party._id);
+    if (!isDesktopViewport()) {
+      setMobileDrawerPartyId(party._id);
+    }
+  };
 
   const resetPartyForm = () => {
     setEditingPartyId(null);
-    setPartyForm({ name: '', phone: '', partyType: 'client', notes: '', openingAmount: '', openingType: 'receivable', openingDueDate: '' });
+    setPartyForm({
+      name: '', phone: '', partyType: 'client', notes: '',
+      openingAmount: '', openingType: 'receivable', openingDueDate: '',
+    });
     setShowPartyForm(false);
   };
 
@@ -135,6 +178,7 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
           openingDueDate: partyForm.openingDueDate || null,
         });
         setParties((prev) => [res.data, ...prev]);
+        setSelectedPartyId(res.data._id);
         toast.success('Party added to Khata.');
       }
       resetPartyForm();
@@ -151,7 +195,8 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
     try {
       await API.delete(`/khata/${id}`);
       setParties((prev) => prev.filter((p) => p._id !== id));
-      if (activePartyId === id) setActivePartyId(null);
+      if (selectedPartyId === id) setSelectedPartyId(null);
+      if (mobileDrawerPartyId === id) setMobileDrawerPartyId(null);
       toast.success('Party deleted.');
     } catch {
       toast.error('Failed to delete party.');
@@ -160,11 +205,12 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
 
   const handleAddEntry = async (e) => {
     e.preventDefault();
-    if (!activeParty || !entryForm.amount || Number(entryForm.amount) <= 0 || savingEntry) return;
+    const targetParty = mobileDrawerParty || selectedParty;
+    if (!targetParty || !entryForm.amount || Number(entryForm.amount) <= 0 || savingEntry) return;
     setSavingEntry(true);
     const isPayment = entryForm.entryType === 'payment_in' || entryForm.entryType === 'payment_out';
     try {
-      const res = await API.post(`/khata/${activeParty._id}/entries`, {
+      const res = await API.post(`/khata/${targetParty._id}/entries`, {
         entryType: entryForm.entryType,
         amount: Number(entryForm.amount),
         date: entryForm.date || todayKey,
@@ -174,7 +220,7 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
         paymentMode: entryForm.paymentMode,
         bankAccountName: entryForm.paymentMode === 'Bank' ? (entryForm.bankAccountName || defaultBank) : null,
       });
-      setParties((prev) => prev.map((p) => (p._id === activeParty._id ? res.data.party : p)));
+      setParties((prev) => prev.map((p) => (p._id === targetParty._id ? res.data.party : p)));
       if (res.data.transaction) onTransactionCreated?.(res.data.transaction);
       setEntryForm((prev) => ({ ...prev, amount: '', dueDate: '', note: '' }));
       toast.success(res.data.transaction ? 'Recorded in Khata & Finance.' : 'Entry added.');
@@ -186,14 +232,35 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
   };
 
   const handleDeleteEntry = async (entryId) => {
-    if (!activeParty || !window.confirm('Remove this entry?')) return;
+    const targetParty = mobileDrawerParty || selectedParty;
+    if (!targetParty || !window.confirm('Remove this entry?')) return;
     try {
-      const res = await API.delete(`/khata/${activeParty._id}/entries/${entryId}`);
-      setParties((prev) => prev.map((p) => (p._id === activeParty._id ? res.data : p)));
+      const res = await API.delete(`/khata/${targetParty._id}/entries/${entryId}`);
+      setParties((prev) => prev.map((p) => (p._id === targetParty._id ? res.data : p)));
       toast.success('Entry removed.');
     } catch {
       toast.error('Failed to remove entry.');
     }
+  };
+
+  const handleEditParty = (p) => {
+    setMobileDrawerPartyId(null);
+    setEditingPartyId(p._id);
+    setPartyForm({
+      name: p.name || '',
+      phone: p.phone || '',
+      partyType: p.partyType || 'client',
+      notes: p.notes || '',
+      openingAmount: '',
+      openingType: 'receivable',
+      openingDueDate: '',
+    });
+    setShowPartyForm(true);
+  };
+
+  const handleOpenSettle = (p) => {
+    setMobileDrawerPartyId(null);
+    setSettleParty(p);
   };
 
   const handleConfirmSettle = async () => {
@@ -229,10 +296,10 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       <KhataSummaryBar stats={stats} />
 
-      {/* Toolbar */}
+      {/* Search + Filter Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
           <SearchInput
@@ -244,8 +311,8 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
             {[
               { id: 'all', label: 'All' },
-              { id: 'get', label: "You'll Get" },
-              { id: 'give', label: "You'll Give" },
+              { id: 'get', label: 'Receivable' },
+              { id: 'give', label: 'Payable' },
               { id: 'client', label: 'Clients' },
               { id: 'vendor', label: 'Vendors' },
               { id: 'settled', label: 'Settled' },
@@ -257,7 +324,7 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
                 className={`h-8 px-3 rounded-full text-[12px] font-medium border whitespace-nowrap transition-colors ${
                   filterMode === f.id
                     ? 'bg-ink text-surface border-ink'
-                    : 'bg-surface text-ink-secondary border-line hover:text-ink'
+                    : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'
                 }`}
               >
                 {f.label}
@@ -271,19 +338,67 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
         </Button>
       </div>
 
-      {/* Party Cards Grid */}
+      {/* Master-Detail on lg+ / Card Grid on < lg */}
       {filteredParties.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {filteredParties.map((party) => (
-            <PartyCard
-              key={party._id}
-              party={party}
-              todayKey={todayKey}
-              onOpenLedger={(p) => setActivePartyId(p._id)}
-              onSettle={(p) => setSettleParty(p)}
-            />
-          ))}
-        </div>
+        <>
+          {/* DESKTOP MASTER-DETAIL SPLIT WORKSPACE */}
+          <div className="hidden lg:grid lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-5 xl:col-span-4 space-y-2.5 max-h-[calc(100vh-260px)] overflow-y-auto pr-1">
+              <div className="flex items-center justify-between px-1 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                <span>Parties</span>
+                <span className="num">{filteredParties.length} shown</span>
+              </div>
+              {filteredParties.map((party) => (
+                <PartyCard
+                  key={party._id}
+                  party={party}
+                  todayKey={todayKey}
+                  isSelected={party._id === selectedPartyId}
+                  onOpenLedger={handleSelectParty}
+                  onSettle={handleOpenSettle}
+                />
+              ))}
+            </div>
+
+            <Card padding="lg" className="lg:col-span-7 xl:col-span-8 sticky top-[76px]">
+              {selectedParty ? (
+                <PartyLedgerPanel
+                  party={selectedParty}
+                  bankAccounts={bankAccounts}
+                  entryForm={entryForm}
+                  setEntryForm={setEntryForm}
+                  savingEntry={savingEntry}
+                  onAddEntry={handleAddEntry}
+                  onDeleteEntry={handleDeleteEntry}
+                  onEditParty={handleEditParty}
+                  onDeleteParty={handleDeleteParty}
+                  onOpenSettle={handleOpenSettle}
+                  showHeader
+                  todayKey={todayKey}
+                />
+              ) : (
+                <EmptyState
+                  icon={MousePointerClick}
+                  title="Select a party"
+                  description="Choose a client or vendor on the left to inspect their running ledger and log entries."
+                />
+              )}
+            </Card>
+          </div>
+
+          {/* MOBILE & TABLET CARD GRID */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden">
+            {filteredParties.map((party) => (
+              <PartyCard
+                key={party._id}
+                party={party}
+                todayKey={todayKey}
+                onOpenLedger={handleSelectParty}
+                onSettle={handleOpenSettle}
+              />
+            ))}
+          </div>
+        </>
       ) : (
         <Card>
           <EmptyState
@@ -321,26 +436,20 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
         onConfirmSettle={handleConfirmSettle}
       />
 
+      {/* Mobile-only modal drawer */}
       <PartyLedgerDrawer
-        party={activeParty}
-        onClose={() => setActivePartyId(null)}
+        party={mobileDrawerParty}
+        onClose={() => setMobileDrawerPartyId(null)}
         bankAccounts={bankAccounts}
         entryForm={entryForm}
         setEntryForm={setEntryForm}
         savingEntry={savingEntry}
         onAddEntry={handleAddEntry}
         onDeleteEntry={handleDeleteEntry}
-        onEditParty={(p) => {
-          setActivePartyId(null);
-          setEditingPartyId(p._id);
-          setPartyForm({ name: p.name || '', phone: p.phone || '', partyType: p.partyType || 'client', notes: p.notes || '', openingAmount: '', openingType: 'receivable', openingDueDate: '' });
-          setShowPartyForm(true);
-        }}
+        onEditParty={handleEditParty}
         onDeleteParty={handleDeleteParty}
-        onOpenSettle={(p) => {
-          setActivePartyId(null);
-          setSettleParty(p);
-        }}
+        onOpenSettle={handleOpenSettle}
+        todayKey={todayKey}
       />
     </div>
   );

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Wallet, CheckSquare, CalendarCheck, StickyNote, Sparkles, Check } from 'lucide-react';
 import API from '../../services/api';
 import { queryClient } from '../../lib/queryClient';
@@ -22,14 +23,22 @@ const notifyDataUpdated = (entityType, data) => {
   window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType, data } }));
 };
 
+const SubmitHint = () => (
+  <kbd className="hidden lg:inline-flex items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-semibold leading-none">
+    ⌘↵
+  </kbd>
+);
+
 /**
- * QuickAddModal — Single unified capture experience across desktop & Capacitor Android.
- * Centered crisp dialog on lg+, swipe-down ModalBottomSheet on mobile (< lg).
+ * QuickAddModal — Unified capture experience.
+ * Desktop (lg+): spacious 2-column composer with smooth tab transitions & Cmd/Ctrl+Enter submit.
+ * Mobile (< lg): native swipe-down ModalBottomSheet.
  */
 const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) => {
   const toast = useToast();
   const todayStr = getTodayStr();
   const { expenseCategories, incomeCategories, bankAccounts } = useCategories();
+  const formRef = useRef(null);
 
   const [tab, setTab] = useState(initialTab);
   const [saving, setSaving] = useState(false);
@@ -64,12 +73,10 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
   // Note state
   const [note, setNote] = useState({ title: '', content: '', tags: '' });
 
-  // Sync initial tab when reopened
   useEffect(() => {
     if (isOpen) setTab(initialTab || 'expense');
   }, [isOpen, initialTab]);
 
-  // Lazy-load habits when opening the Habit Log tab
   useEffect(() => {
     if (!isOpen || tab !== 'habit' || habitsLoaded) return undefined;
     let active = true;
@@ -79,15 +86,21 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
         const list = Array.isArray(res.data) ? res.data : [];
         setHabits(list);
         setHabitsLoaded(true);
-        if (list.length > 0 && !selectedHabitId) {
-          setSelectedHabitId(list[0]._id);
-        }
+        if (list.length > 0 && !selectedHabitId) setSelectedHabitId(list[0]._id);
       })
       .catch(() => {
         if (active) setHabitsLoaded(true);
       });
     return () => { active = false; };
   }, [isOpen, tab, habitsLoaded, selectedHabitId]);
+
+  // Global Cmd/Ctrl + Enter submit inside the open composer
+  const handleComposerKeyDown = (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && tab !== 'ai') {
+      e.preventDefault();
+      formRef.current?.requestSubmit?.();
+    }
+  };
 
   const activeCategories = tx.type === 'income' ? incomeCategories : expenseCategories;
   const selectedHabit = habits.find((h) => h._id === selectedHabitId) || null;
@@ -204,10 +217,10 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
       isOpen={isOpen}
       onClose={onClose}
       title="Quick Add"
-      subtitle="Capture anything without leaving your current view."
-      size="md"
+      subtitle="Capture anything without leaving your workspace."
+      size="lg"
     >
-      <div className="space-y-5">
+      <div className="space-y-5" onKeyDown={handleComposerKeyDown}>
         <SegmentedTabs
           tabs={TABS}
           activeTab={tab}
@@ -218,255 +231,294 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
           ariaLabel="Quick Add category"
         />
 
-        {tab === 'expense' && (
-          <form onSubmit={handleSaveExpense} className="space-y-3.5">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="grid grid-cols-2 p-0.5 rounded-[10px] bg-subtle border border-line">
-                {['expense', 'income'].map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() =>
-                      setTx((prev) => ({
-                        ...prev,
-                        type,
-                        category: (type === 'income' ? incomeCategories : expenseCategories)[0] || 'Other',
-                      }))
-                    }
-                    className={`h-8 rounded-[8px] text-[12px] font-medium capitalize transition-colors ${
-                      tx.type === type
-                        ? type === 'expense'
-                          ? 'bg-surface text-negative shadow-xs border border-line'
-                          : 'bg-surface text-positive shadow-xs border border-line'
-                        : 'text-ink-secondary hover:text-ink'
-                    }`}
-                  >
-                    {type}
-                  </button>
-                ))}
-              </div>
+        <AnimatePresence mode="wait">
+          <Motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
+          >
+            {tab === 'expense' && (
+              <form ref={formRef} onSubmit={handleSaveExpense} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 p-0.5 rounded-[10px] bg-subtle border border-line">
+                    {['expense', 'income'].map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() =>
+                          setTx((prev) => ({
+                            ...prev,
+                            type,
+                            category: (type === 'income' ? incomeCategories : expenseCategories)[0] || 'Other',
+                          }))
+                        }
+                        className={`h-8 rounded-[8px] text-[12px] font-semibold capitalize transition-colors ${
+                          tx.type === type
+                            ? type === 'expense'
+                              ? 'bg-surface text-negative shadow-xs border border-line'
+                              : 'bg-surface text-positive shadow-xs border border-line'
+                            : 'text-ink-secondary hover:text-ink'
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
 
-              <div className="grid grid-cols-2 p-0.5 rounded-[10px] bg-subtle border border-line">
-                {['personal', 'business'].map((scope) => (
-                  <button
-                    key={scope}
-                    type="button"
-                    onClick={() => setTx((prev) => ({ ...prev, scope }))}
-                    className={`h-8 rounded-[8px] text-[12px] font-medium capitalize transition-colors ${
-                      tx.scope === scope
-                        ? 'bg-surface text-ink shadow-xs border border-line'
-                        : 'text-ink-secondary hover:text-ink'
-                    }`}
-                  >
-                    {scope}
-                  </button>
-                ))}
-              </div>
-            </div>
+                  <div className="grid grid-cols-2 p-0.5 rounded-[10px] bg-subtle border border-line">
+                    {['personal', 'business'].map((scope) => (
+                      <button
+                        key={scope}
+                        type="button"
+                        onClick={() => setTx((prev) => ({ ...prev, scope }))}
+                        className={`h-8 rounded-[8px] text-[12px] font-semibold capitalize transition-colors ${
+                          tx.scope === scope
+                            ? 'bg-surface text-ink shadow-xs border border-line'
+                            : 'text-ink-secondary hover:text-ink'
+                        }`}
+                      >
+                        {scope}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Input
-                label="Amount (₹)"
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                placeholder="450"
-                value={tx.amount}
-                onChange={(e) => setTx((prev) => ({ ...prev, amount: e.target.value }))}
-                inputClassName="num font-semibold"
-              />
-              <Input
-                label="Date"
-                type="date"
-                value={tx.date}
-                onChange={(e) => setTx((prev) => ({ ...prev, date: e.target.value }))}
-              />
-            </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                  <Input
+                    label="Title"
+                    required
+                    placeholder="e.g. Petrol, Client payment, Grocery"
+                    value={tx.title}
+                    onChange={(e) => setTx((prev) => ({ ...prev, title: e.target.value }))}
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input
+                      label="Amount (₹)"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      required
+                      placeholder="450"
+                      value={tx.amount}
+                      onChange={(e) => setTx((prev) => ({ ...prev, amount: e.target.value }))}
+                      inputClassName="num font-semibold"
+                    />
+                    <Input
+                      label="Date"
+                      type="date"
+                      value={tx.date}
+                      onChange={(e) => setTx((prev) => ({ ...prev, date: e.target.value }))}
+                      inputClassName="num"
+                    />
+                  </div>
+                </div>
 
-            <Input
-              label="Title"
-              required
-              placeholder="e.g. Petrol, Client payment, Grocery"
-              value={tx.title}
-              onChange={(e) => setTx((prev) => ({ ...prev, title: e.target.value }))}
-            />
+                <div className={`grid grid-cols-1 gap-3.5 ${tx.paymentMode === 'Bank' && bankAccounts.length > 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+                  <Select
+                    label="Category"
+                    value={tx.category}
+                    onChange={(e) => setTx((prev) => ({ ...prev, category: e.target.value }))}
+                    options={activeCategories.map((c) => ({ value: c, label: c }))}
+                  />
+                  <Select
+                    label="Payment Mode"
+                    value={tx.paymentMode}
+                    onChange={(e) => setTx((prev) => ({ ...prev, paymentMode: e.target.value }))}
+                    options={[
+                      { value: 'Bank', label: 'Bank / UPI' },
+                      { value: 'Cash', label: 'Cash' },
+                    ]}
+                  />
+                  {tx.paymentMode === 'Bank' && bankAccounts.length > 0 && (
+                    <Select
+                      label="Bank Account"
+                      value={tx.bankAccountName || bankAccounts[0]}
+                      onChange={(e) => setTx((prev) => ({ ...prev, bankAccountName: e.target.value }))}
+                      options={bankAccounts.map((b) => ({ value: b, label: b }))}
+                    />
+                  )}
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Select
-                label="Category"
-                value={tx.category}
-                onChange={(e) => setTx((prev) => ({ ...prev, category: e.target.value }))}
-                options={activeCategories.map((c) => ({ value: c, label: c }))}
-              />
-              <Select
-                label="Payment Mode"
-                value={tx.paymentMode}
-                onChange={(e) => setTx((prev) => ({ ...prev, paymentMode: e.target.value }))}
-                options={[
-                  { value: 'Bank', label: 'Bank / UPI' },
-                  { value: 'Cash', label: 'Cash' },
-                ]}
-              />
-            </div>
-
-            {tx.paymentMode === 'Bank' && bankAccounts.length > 0 && (
-              <Select
-                label="Bank Account"
-                value={tx.bankAccountName || bankAccounts[0]}
-                onChange={(e) => setTx((prev) => ({ ...prev, bankAccountName: e.target.value }))}
-                options={bankAccounts.map((b) => ({ value: b, label: b }))}
-              />
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-line/70">
+                  <span className="hidden lg:inline text-[11.5px] text-ink-muted">
+                    Press ⌘/Ctrl + Enter to save quickly
+                  </span>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <Button variant="secondary" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" loading={saving} leftIcon={Check}>
+                      Save {tx.type === 'income' ? 'Income' : 'Expense'}
+                      <SubmitHint />
+                    </Button>
+                  </div>
+                </div>
+              </form>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={onClose}>Cancel</Button>
-              <Button type="submit" loading={saving} leftIcon={Check}>
-                Save {tx.type === 'income' ? 'Income' : 'Expense'}
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {tab === 'task' && (
-          <form onSubmit={handleSaveTask} className="space-y-3.5">
-            <Input
-              label="Task Title"
-              required
-              placeholder="e.g. Send client proposal follow-up"
-              value={task.title}
-              onChange={(e) => setTask((prev) => ({ ...prev, title: e.target.value }))}
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Select
-                label="Priority"
-                value={task.priority}
-                onChange={(e) => setTask((prev) => ({ ...prev, priority: e.target.value }))}
-                options={[
-                  { value: 'High', label: 'High' },
-                  { value: 'Medium', label: 'Medium' },
-                  { value: 'Low', label: 'Low' },
-                ]}
-              />
-              <Input
-                label="Due Date"
-                type="date"
-                value={task.dueDate}
-                onChange={(e) => setTask((prev) => ({ ...prev, dueDate: e.target.value }))}
-              />
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-[13px] text-ink-secondary cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={task.isUrgent}
-                onChange={(e) => setTask((prev) => ({ ...prev, isUrgent: e.target.checked }))}
-                className="w-4 h-4 rounded accent-[var(--accent)]"
-              />
-              <span>Mark as urgent</span>
-            </label>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={onClose}>Cancel</Button>
-              <Button type="submit" loading={saving} leftIcon={Check}>
-                Add Task
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {tab === 'habit' && (
-          <form onSubmit={handleSaveHabit} className="space-y-3.5">
-            {!habitsLoaded ? (
-              <div className="py-6 text-center text-[13px] text-ink-muted">Loading habits...</div>
-            ) : habits.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-ink-secondary">
-                No habits created yet. Create your first habit on the Habits page.
-              </div>
-            ) : (
-              <>
-                <Select
-                  label="Select Habit"
-                  value={selectedHabitId}
-                  onChange={(e) => setSelectedHabitId(e.target.value)}
-                  options={habits.map((h) => ({ value: h._id, label: h.title }))}
+            {tab === 'task' && (
+              <form ref={formRef} onSubmit={handleSaveTask} className="space-y-4">
+                <Input
+                  label="Task Title"
+                  required
+                  placeholder="e.g. Send client proposal follow-up"
+                  value={task.title}
+                  onChange={(e) => setTask((prev) => ({ ...prev, title: e.target.value }))}
                 />
 
-                {(selectedHabitType === 'target' || selectedHabitType === 'limit') && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 items-end">
+                  <Select
+                    label="Priority"
+                    value={task.priority}
+                    onChange={(e) => setTask((prev) => ({ ...prev, priority: e.target.value }))}
+                    options={[
+                      { value: 'High', label: 'High' },
+                      { value: 'Medium', label: 'Medium' },
+                      { value: 'Low', label: 'Low' },
+                    ]}
+                  />
                   <Input
-                    label={`Value ${selectedHabit?.unit ? `(${selectedHabit.unit})` : ''}`}
-                    type="number"
-                    step="0.1"
-                    placeholder={
-                      selectedHabit?.dailyTarget ? `Target: ${selectedHabit.dailyTarget}` : 'Enter value'
-                    }
-                    value={habitValue}
-                    onChange={(e) => setHabitValue(e.target.value)}
+                    label="Due Date"
+                    type="date"
+                    value={task.dueDate}
+                    onChange={(e) => setTask((prev) => ({ ...prev, dueDate: e.target.value }))}
                     inputClassName="num"
                   />
-                )}
-
-                <Input
-                  label="Log Note (optional)"
-                  placeholder={selectedHabitType === 'text' ? 'e.g. 2.5L water, 25m IG' : 'Optional note for today'}
-                  value={habitNote}
-                  onChange={(e) => setHabitNote(e.target.value)}
-                />
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button variant="secondary" onClick={onClose}>Cancel</Button>
-                  <Button type="submit" loading={saving} leftIcon={Check}>
-                    {selectedHabitType === 'boolean' && !habitNote.trim() ? 'Toggle Today' : 'Save Log'}
-                  </Button>
+                  <label className="h-11 md:h-10 px-3.5 rounded-[10px] border border-line bg-subtle/60 hover:bg-subtle inline-flex items-center gap-2 text-[13px] font-medium text-ink cursor-pointer select-none transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={task.isUrgent}
+                      onChange={(e) => setTask((prev) => ({ ...prev, isUrgent: e.target.checked }))}
+                      className="w-4 h-4 rounded accent-[var(--accent)]"
+                    />
+                    <span>Mark as urgent</span>
+                  </label>
                 </div>
-              </>
+
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-line/70">
+                  <span className="hidden lg:inline text-[11.5px] text-ink-muted">
+                    Press ⌘/Ctrl + Enter to save quickly
+                  </span>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <Button variant="secondary" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" loading={saving} leftIcon={Check}>
+                      Add Task
+                      <SubmitHint />
+                    </Button>
+                  </div>
+                </div>
+              </form>
             )}
-          </form>
-        )}
 
-        {tab === 'note' && (
-          <form onSubmit={handleSaveNote} className="space-y-3.5">
-            <Input
-              label="Title"
-              placeholder="e.g. Lead call summary"
-              value={note.title}
-              onChange={(e) => setNote((prev) => ({ ...prev, title: e.target.value }))}
-            />
-            <div className="space-y-1.5">
-              <label htmlFor="quick-note-content" className="block text-[12px] font-medium text-ink-secondary">
-                Content
-              </label>
-              <textarea
-                id="quick-note-content"
-                rows={4}
-                placeholder="Capture thoughts, snippets, or client chat notes..."
-                value={note.content}
-                onChange={(e) => setNote((prev) => ({ ...prev, content: e.target.value }))}
-                className="w-full px-3 py-2.5 rounded-[10px] bg-surface border border-line text-[14px] text-ink placeholder:text-ink-muted outline-none resize-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
+            {tab === 'habit' && (
+              <form ref={formRef} onSubmit={handleSaveHabit} className="space-y-4">
+                {!habitsLoaded ? (
+                  <div className="py-8 text-center text-[13px] text-ink-muted">Loading habits...</div>
+                ) : habits.length === 0 ? (
+                  <div className="py-8 text-center text-[13px] text-ink-secondary">
+                    No habits created yet. Create your first habit on the Habits page.
+                  </div>
+                ) : (
+                  <>
+                    <div className={`grid grid-cols-1 gap-3.5 ${selectedHabitType === 'target' || selectedHabitType === 'limit' ? 'lg:grid-cols-2' : ''}`}>
+                      <Select
+                        label="Select Habit"
+                        value={selectedHabitId}
+                        onChange={(e) => setSelectedHabitId(e.target.value)}
+                        options={habits.map((h) => ({ value: h._id, label: h.title }))}
+                      />
+
+                      {(selectedHabitType === 'target' || selectedHabitType === 'limit') && (
+                        <Input
+                          label={`Value ${selectedHabit?.unit ? `(${selectedHabit.unit})` : ''}`}
+                          type="number"
+                          step="0.1"
+                          placeholder={selectedHabit?.dailyTarget ? `Target: ${selectedHabit.dailyTarget}` : 'Enter value'}
+                          value={habitValue}
+                          onChange={(e) => setHabitValue(e.target.value)}
+                          inputClassName="num"
+                        />
+                      )}
+                    </div>
+
+                    <Input
+                      label="Log Note (optional)"
+                      placeholder={selectedHabitType === 'text' ? 'e.g. 2.5L water, 25m IG' : 'Optional note for today'}
+                      value={habitNote}
+                      onChange={(e) => setHabitNote(e.target.value)}
+                    />
+
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-line/70">
+                      <span className="hidden lg:inline text-[11.5px] text-ink-muted">
+                        Press ⌘/Ctrl + Enter to log quickly
+                      </span>
+                      <div className="flex items-center gap-2 ml-auto">
+                        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+                        <Button type="submit" loading={saving} leftIcon={Check}>
+                          {selectedHabitType === 'boolean' && !habitNote.trim() ? 'Toggle Today' : 'Save Log'}
+                          <SubmitHint />
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </form>
+            )}
+
+            {tab === 'note' && (
+              <form ref={formRef} onSubmit={handleSaveNote} className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                  <Input
+                    label="Title"
+                    placeholder="e.g. Lead call summary"
+                    value={note.title}
+                    onChange={(e) => setNote((prev) => ({ ...prev, title: e.target.value }))}
+                  />
+                  <Input
+                    label="Tags (comma-separated)"
+                    placeholder="lead, idea, finance"
+                    value={note.tags}
+                    onChange={(e) => setNote((prev) => ({ ...prev, tags: e.target.value }))}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="quick-note-content" className="block text-[12px] font-medium text-ink-secondary">
+                    Content
+                  </label>
+                  <textarea
+                    id="quick-note-content"
+                    rows={4}
+                    placeholder="Capture thoughts, snippets, or client chat notes..."
+                    value={note.content}
+                    onChange={(e) => setNote((prev) => ({ ...prev, content: e.target.value }))}
+                    className="w-full px-3 py-2.5 rounded-[10px] bg-surface border border-line text-[14px] text-ink placeholder:text-ink-muted outline-none resize-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-line/70">
+                  <span className="hidden lg:inline text-[11.5px] text-ink-muted">
+                    Press ⌘/Ctrl + Enter to save quickly
+                  </span>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <Button variant="secondary" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" loading={saving} leftIcon={Check}>
+                      Save Note
+                      <SubmitHint />
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {tab === 'ai' && (
+              <QuickCaptureBar
+                compact
+                onSaved={({ entityType, data }) => resetAndClose(entityType, data)}
               />
-            </div>
-            <Input
-              label="Tags (comma-separated)"
-              placeholder="lead, idea, finance"
-              value={note.tags}
-              onChange={(e) => setNote((prev) => ({ ...prev, tags: e.target.value }))}
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={onClose}>Cancel</Button>
-              <Button type="submit" loading={saving} leftIcon={Check}>
-                Save Note
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {tab === 'ai' && (
-          <QuickCaptureBar
-            compact
-            onSaved={({ entityType, data }) => resetAndClose(entityType, data)}
-          />
-        )}
+            )}
+          </Motion.div>
+        </AnimatePresence>
       </div>
     </ResponsiveModal>
   );

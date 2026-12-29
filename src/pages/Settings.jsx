@@ -14,15 +14,41 @@ import { useTheme } from '../context/ThemeContext';
 import useCategories from '../hooks/useCategories';
 import { PageContainer, PageHeader, Card, Button, Input, ProgressBar, Badge } from '../components/ui/ds';
 
-const SETTINGS_TABS = [
-  { id: 'profile', label: 'Profile & XP', icon: User },
-  { id: 'categories', label: 'Categories & Wallets', icon: Tags },
-  { id: 'reminders', label: 'Reminders', icon: Bell },
-  { id: 'data', label: 'Data & Backup', icon: Database },
-  { id: 'appearance', label: 'Appearance', icon: Monitor },
-  { id: 'security', label: 'Security', icon: Shield },
-  { id: 'danger', label: 'Danger Zone', icon: AlertTriangle, danger: true },
+const SETTINGS_GROUPS = [
+  {
+    label: 'Account',
+    items: [
+      { id: 'profile', label: 'Profile & Account', icon: User },
+      { id: 'appearance', label: 'Appearance', icon: Monitor },
+      { id: 'categories', label: 'Categories & Wallets', icon: Tags },
+    ],
+  },
+  {
+    label: 'Workspace',
+    items: [
+      { id: 'reminders', label: 'Reminders', icon: Bell },
+      { id: 'data', label: 'Data & Backup', icon: Database },
+      { id: 'security', label: 'Security', icon: Shield },
+      { id: 'danger', label: 'Danger Zone', icon: AlertTriangle, danger: true },
+    ],
+  },
 ];
+
+const ALL_TABS = SETTINGS_GROUPS.flatMap((g) => g.items);
+
+const PrefRow = ({ title, description, children }) => (
+  <div className="py-5 px-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="sm:max-w-[44%] min-w-0">
+      <div className="text-[13.5px] font-semibold text-ink">{title}</div>
+      {description && (
+        <p className="text-[12px] text-ink-muted mt-0.5 leading-snug">{description}</p>
+      )}
+    </div>
+    <div className="flex-1 sm:max-w-[52%] sm:flex sm:justify-end min-w-0">
+      {children}
+    </div>
+  </div>
+);
 
 const Settings = () => {
   const { user, login, logout } = useAuth();
@@ -33,7 +59,7 @@ const Settings = () => {
   const [imagePreview, setImagePreview] = useState(user?.avatar || null);
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
-  const activeTab = SETTINGS_TABS.some((t) => t.id === rawTab) ? rawTab : 'profile';
+  const activeTab = ALL_TABS.some((t) => t.id === rawTab) ? rawTab : 'profile';
   const setActiveTab = (tabId) =>
     setSearchParams(tabId === 'profile' ? {} : { tab: tabId }, { replace: true });
 
@@ -101,7 +127,7 @@ const Settings = () => {
       <PageHeader
         eyebrow="System · Preferences"
         title="Settings"
-        subtitle="Profile, wallets, reminders, JSON backup, and appearance."
+        subtitle="Manage your profile, appearance, wallets, reminders, and full JSON backups."
         secondaryActions={
           <Button variant="secondary" leftIcon={LogOut} onClick={logout}>
             Log Out
@@ -109,95 +135,181 @@ const Settings = () => {
         }
       />
 
-      {/* Left-tab Desktop Settings Panel / Scrollable Pill Bar on Mobile */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <Card padding="sm" className="lg:col-span-3 lg:sticky lg:top-20">
-          <nav aria-label="Settings sections" className="flex lg:flex-col gap-1 overflow-x-auto no-scrollbar">
-            {SETTINGS_TABS.map((t) => {
-              const Icon = t.icon;
-              const active = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  className={`flex items-center gap-2.5 h-10 px-3 rounded-[10px] text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 lg:w-full text-left ${
-                    active
-                      ? t.danger
-                        ? 'bg-negative-soft text-negative'
-                        : 'bg-accent-soft text-accent'
-                      : t.danger
-                      ? 'text-negative/80 hover:bg-negative-soft/60'
-                      : 'text-ink-secondary hover:text-ink hover:bg-subtle'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
+      {/* Linear-Style Desktop Settings Console (220px Sticky Sidebar + max-w-3xl Right Pane) */}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        <aside className="w-full lg:w-[220px] shrink-0 lg:sticky lg:top-[76px]">
+          <nav
+            aria-label="Settings sections"
+            className="flex lg:flex-col gap-1 lg:gap-4 overflow-x-auto no-scrollbar pb-1 lg:pb-0"
+          >
+            {SETTINGS_GROUPS.map((group) => (
+              <div key={group.label} className="flex lg:flex-col gap-1 shrink-0">
+                <span className="hidden lg:block px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+                  {group.label}
+                </span>
+                {group.items.map((t) => {
+                  const Icon = t.icon;
+                  const active = activeTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setActiveTab(t.id)}
+                      className={`flex items-center gap-2.5 h-9 px-3 rounded-[10px] text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 lg:w-full text-left ${
+                        active
+                          ? t.danger
+                            ? 'bg-negative-soft text-negative'
+                            : 'bg-accent-soft text-accent'
+                          : t.danger
+                          ? 'text-negative/80 hover:bg-negative-soft/60'
+                          : 'text-ink-secondary hover:text-ink hover:bg-subtle'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
-        </Card>
+        </aside>
 
-        <div className="lg:col-span-9 space-y-5">
-          {/* PROFILE & XP */}
+        <div className="flex-1 min-w-0 w-full max-w-3xl space-y-5">
+          {/* PROFILE & ACCOUNT */}
           {activeTab === 'profile' && (
-            <Card padding="lg" className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-6 border-b border-line">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="relative w-20 h-20 rounded-full bg-accent-soft text-accent font-semibold text-2xl flex items-center justify-center overflow-hidden shrink-0 border border-line"
-                  aria-label="Change avatar"
+            <form onSubmit={handleUpdate} className="space-y-5">
+              <Card className="divide-y divide-line overflow-hidden">
+                <PrefRow
+                  title="Avatar"
+                  description="Displayed in your sidebar dock and profile."
                 >
-                  {imagePreview ? (
-                    <img src={imagePreview} alt="Avatar" className="w-full h-full object-cover" />
-                  ) : (
-                    <span>{(user?.name || 'U').charAt(0).toUpperCase()}</span>
-                  )}
-                  <span className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-surface border border-line flex items-center justify-center">
-                    <Camera className="w-3 h-3 text-ink-secondary" />
-                  </span>
-                </button>
-                <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="relative w-14 h-14 rounded-full bg-accent-soft text-accent font-semibold text-lg flex items-center justify-center overflow-hidden shrink-0 border border-line"
+                      aria-label="Change avatar"
+                    >
+                      {imagePreview ? (
+                        <img src={imagePreview} alt="Avatar" className="w-full h-full object-cover" />
+                      ) : (
+                        <span>{(user?.name || 'U').charAt(0).toUpperCase()}</span>
+                      )}
+                      <span className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-surface border border-line flex items-center justify-center">
+                        <Camera className="w-2.5 h-2.5 text-ink-secondary" />
+                      </span>
+                    </button>
+                    <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
+                    <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
+                      Change
+                    </Button>
+                  </div>
+                </PrefRow>
 
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-[18px] font-semibold text-ink truncate">{user?.name}</h2>
-                  <p className="text-[13px] text-ink-secondary truncate">{user?.email}</p>
-                  <div className="mt-3 max-w-xs space-y-1.5">
-                    <div className="flex items-center justify-between text-[11.5px]">
-                      <span className="inline-flex items-center gap-1 font-medium text-ink">
+                <PrefRow title="Full Name" description="Used in greetings and reports.">
+                  <Input
+                    leftIcon={User}
+                    value={formData.name}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                    className="w-full sm:max-w-xs"
+                  />
+                </PrefRow>
+
+                <PrefRow title="Email Address" description="Primary login identity for LifeOS.">
+                  <Input
+                    type="email"
+                    leftIcon={Mail}
+                    value={formData.email}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+                    className="w-full sm:max-w-xs"
+                  />
+                </PrefRow>
+
+                <PrefRow title="Level & XP" description="Earned from daily routines, habits, and tasks.">
+                  <div className="w-full sm:max-w-xs space-y-1.5">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="inline-flex items-center gap-1 font-semibold text-ink">
                         <Trophy className="w-3.5 h-3.5 text-warning" /> Level {user?.level || 1}
                       </span>
                       <span className="num text-ink-muted">{currentXP} / {requiredXP} XP</span>
                     </div>
                     <ProgressBar value={xpProgress} tone="accent" label="XP progress" />
                   </div>
-                </div>
-              </div>
+                </PrefRow>
 
-              <form onSubmit={handleUpdate} className="space-y-4 max-w-md">
-                <Input
-                  label="Full Name"
-                  leftIcon={User}
-                  value={formData.name}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                />
-                <Input
-                  label="Email Address"
-                  type="email"
-                  leftIcon={Mail}
-                  value={formData.email}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-                />
-                <Button type="submit" loading={saving}>Save Changes</Button>
-              </form>
+                <div className="px-5 sm:px-6 py-3.5 bg-subtle/40 flex justify-end">
+                  <Button type="submit" size="sm" loading={saving}>Save Changes</Button>
+                </div>
+              </Card>
+            </form>
+          )}
+
+          {/* APPEARANCE */}
+          {activeTab === 'appearance' && (
+            <Card className="divide-y divide-line overflow-hidden">
+              <PrefRow
+                title="Theme Mode"
+                description="Switch between Soft Blue Bento light and midnight dark surfaces."
+              >
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-subtle border border-line">
+                  {[
+                    { id: 'light', label: 'Light', icon: Sun },
+                    { id: 'dark', label: 'Dark', icon: Moon },
+                  ].map((opt) => {
+                    const Icon = opt.icon;
+                    const active = theme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => theme !== opt.id && toggleTheme()}
+                        className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg text-[12.5px] font-medium transition-colors ${
+                          active ? 'bg-surface text-accent shadow-xs' : 'text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" /> {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </PrefRow>
+
+              <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { id: 'light', label: 'Light Mode', desc: 'Crisp #F4F7FB canvas with high-contrast ink', icon: Sun },
+                  { id: 'dark', label: 'Dark Mode', desc: 'Low-glare #0E121B midnight surfaces', icon: Moon },
+                ].map((opt) => {
+                  const Icon = opt.icon;
+                  const active = theme === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => theme !== opt.id && toggleTheme()}
+                      className={`p-4 rounded-2xl border text-left transition-all ${
+                        active
+                          ? 'border-accent bg-accent-soft/55'
+                          : 'border-line bg-surface hover:bg-subtle/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <Icon className={`w-5 h-5 ${active ? 'text-accent' : 'text-ink-muted'}`} />
+                        {active && <Badge tone="accent">Active</Badge>}
+                      </div>
+                      <div className="text-[14px] font-semibold text-ink mt-3">{opt.label}</div>
+                      <div className="text-[12px] text-ink-secondary mt-0.5">{opt.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
             </Card>
           )}
 
           {/* CATEGORIES & WALLETS */}
           {activeTab === 'categories' && (
             <DataBackupTab
+              section="categories"
               bankAccounts={bankAccounts}
               expenseCategories={expenseCategories}
               incomeCategories={incomeCategories}
@@ -212,6 +324,7 @@ const Settings = () => {
           {/* DATA & BACKUP */}
           {activeTab === 'data' && (
             <DataBackupTab
+              section="backup"
               bankAccounts={bankAccounts}
               expenseCategories={expenseCategories}
               incomeCategories={incomeCategories}
@@ -220,84 +333,41 @@ const Settings = () => {
             />
           )}
 
-          {/* APPEARANCE */}
-          {activeTab === 'appearance' && (
-            <Card padding="lg" className="space-y-6">
-              <div>
-                <h2 className="text-[16px] font-semibold text-ink">Theme Mode</h2>
-                <p className="text-[12.5px] text-ink-secondary mt-0.5">Choose Light or Dark surfaces.</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 max-w-lg">
-                  {[
-                    { id: 'light', label: 'Light Mode', desc: 'Soft Indigo Bento light surfaces', icon: Sun },
-                    { id: 'dark', label: 'Dark Mode', desc: 'Low-glare midnight surfaces', icon: Moon },
-                  ].map((opt) => {
-                    const Icon = opt.icon;
-                    const active = theme === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => theme !== opt.id && toggleTheme()}
-                        className={`p-4 rounded-2xl border text-left transition-colors ${
-                          active
-                            ? 'border-accent bg-accent-soft/60'
-                            : 'border-line bg-surface hover:bg-subtle'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <Icon className={`w-5 h-5 ${active ? 'text-accent' : 'text-ink-muted'}`} />
-                          {active && <Badge tone="accent">Active</Badge>}
-                        </div>
-                        <div className="text-[14px] font-semibold text-ink mt-3">{opt.label}</div>
-                        <div className="text-[12px] text-ink-secondary mt-0.5">{opt.desc}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </Card>
-          )}
-
           {/* SECURITY */}
           {activeTab === 'security' && (
-            <Card padding="lg" className="space-y-4">
-              <div>
-                <h2 className="text-[16px] font-semibold text-ink">Password &amp; Security</h2>
-                <p className="text-[12.5px] text-ink-secondary mt-0.5">Leave blank to keep your current password.</p>
-              </div>
-              <form onSubmit={handleUpdate} className="space-y-4 max-w-md">
-                <Input
-                  label="New Password"
-                  type="password"
-                  leftIcon={Lock}
-                  placeholder="Min 6 characters"
-                  value={formData.password}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
-                />
-                <Button type="submit" loading={saving}>Update Password</Button>
-              </form>
-            </Card>
+            <form onSubmit={handleUpdate}>
+              <Card className="divide-y divide-line overflow-hidden">
+                <PrefRow
+                  title="Change Password"
+                  description="Leave blank to keep your current password. Minimum 6 characters."
+                >
+                  <Input
+                    type="password"
+                    leftIcon={Lock}
+                    placeholder="New password"
+                    value={formData.password}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
+                    className="w-full sm:max-w-xs"
+                  />
+                </PrefRow>
+                <div className="px-5 sm:px-6 py-3.5 bg-subtle/40 flex justify-end">
+                  <Button type="submit" size="sm" loading={saving}>Update Password</Button>
+                </div>
+              </Card>
+            </form>
           )}
 
           {/* DANGER ZONE */}
           {activeTab === 'danger' && (
-            <Card padding="lg" className="border-negative/30 bg-negative-soft/30">
-              <div className="flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-negative-soft text-negative flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div className="space-y-3">
-                  <div>
-                    <h2 className="text-[16px] font-semibold text-negative">Danger Zone</h2>
-                    <p className="text-[13px] text-ink-secondary mt-0.5 max-w-md">
-                      Permanently delete your account and all LifeOS records. This cannot be undone.
-                    </p>
-                  </div>
-                  <Button variant="danger" leftIcon={Trash2} onClick={handleDeleteAccount}>
-                    Delete My Account
-                  </Button>
-                </div>
-              </div>
+            <Card className="border-negative/30 bg-negative-soft/25 overflow-hidden">
+              <PrefRow
+                title={<span className="text-negative inline-flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Delete Account</span>}
+                description="Permanently deletes your account and all LifeOS records. Download a JSON backup first."
+              >
+                <Button variant="danger" size="sm" leftIcon={Trash2} onClick={handleDeleteAccount}>
+                  Delete Account
+                </Button>
+              </PrefRow>
             </Card>
           )}
         </div>

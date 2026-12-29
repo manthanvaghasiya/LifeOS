@@ -1,10 +1,12 @@
 import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Download, Upload, Loader2, Trash2 } from 'lucide-react';
+import { BarChart3, Download, Upload, Trash2, ShieldCheck } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { Card, Badge, Button } from '../ui/ds';
 
 const DataBackupTab = ({
+  section = 'all', // 'all' | 'categories' | 'backup'
   bankAccounts = [],
   expenseCategories = [],
   incomeCategories = [],
@@ -76,102 +78,143 @@ const DataBackupTab = ({
     }
   };
 
+  const showBackup = section === 'all' || section === 'backup';
+  const showCategories = section === 'all' || section === 'categories';
+
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 p-6 lg:p-10 shadow-sm animate-fade-in space-y-10">
-      <div className="p-6 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 space-y-4 max-w-2xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Full JSON Backup &amp; Restore</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Export or restore transactions, habits, routines, Khata, budgets, IPOs, SIPs, leads, goals, notes, health &amp; assets in 1 click.
+    <div className="space-y-5 animate-fade-in">
+      {showBackup && (
+        <Card className="divide-y divide-line overflow-hidden">
+          <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-[16px] font-semibold text-ink">Full JSON Backup &amp; Restore</h2>
+                <Badge tone="success">
+                  <ShieldCheck className="w-3 h-3" /> Complete Snapshot
+                </Badge>
+              </div>
+              <p className="text-[12.5px] text-ink-secondary mt-1 max-w-lg">
+                Includes transactions, habits, routines, Khata, budgets, IPOs, SIPs, leads, goals, notes, health &amp; assets.
+              </p>
+            </div>
+            <Link
+              to="/review"
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent hover:underline shrink-0"
+            >
+              <BarChart3 className="w-3.5 h-3.5" /> Monthly Reports
+            </Link>
+          </div>
+
+          {/* Export Row */}
+          <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-[13.5px] font-semibold text-ink">Export Workspace</div>
+              <p className="text-[12px] text-ink-muted mt-0.5">
+                Download a portable `.json` archive of your entire LifeOS account.
+              </p>
+            </div>
+            <Button
+              loading={backingUp}
+              leftIcon={Download}
+              onClick={handleDownloadBackup}
+              className="shrink-0"
+            >
+              Download Backup (.json)
+            </Button>
+          </div>
+
+          {/* Restore Row */}
+          <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-subtle/25">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[13.5px] font-semibold text-ink">Restore from Archive</span>
+                {restoreMode === 'replace' && <Badge tone="danger">Overwrites Data</Badge>}
+              </div>
+              <p className="text-[12px] text-ink-muted mt-0.5">
+                Merge adds missing records safely; Replace overwrites existing data.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <select
+                value={restoreMode}
+                onChange={(e) => setRestoreMode(e.target.value)}
+                aria-label="Restore mode"
+                className="h-9 px-3 rounded-[9px] bg-surface border border-line text-[12px] font-medium text-ink outline-none focus:border-accent"
+              >
+                <option value="merge">Merge Mode</option>
+                <option value="replace">Replace All</option>
+              </select>
+
+              <Button
+                variant={restoreMode === 'replace' ? 'danger' : 'secondary'}
+                size="sm"
+                loading={restoring}
+                leftIcon={Upload}
+                onClick={() => backupInputRef.current?.click()}
+                className="!h-9"
+              >
+                Restore (.json)
+              </Button>
+              <input
+                ref={backupInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleRestoreFile}
+                className="hidden"
+              />
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {showCategories && (
+        <Card className="divide-y divide-line overflow-hidden">
+          <div className="p-5 sm:p-6">
+            <h2 className="text-[16px] font-semibold text-ink">Categories &amp; Bank Accounts</h2>
+            <p className="text-[12.5px] text-ink-secondary mt-0.5">
+              Manage your custom wallets, expense/income tags, and investment types.
             </p>
           </div>
-          <Link
-            to="/review"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
-          >
-            <BarChart3 className="w-3.5 h-3.5" /> Monthly Reports
-          </Link>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleDownloadBackup}
-            disabled={backingUp}
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-2 transition active:scale-95 disabled:opacity-60"
-          >
-            {backingUp ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            <span>Download Backup (.json)</span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <select
-              value={restoreMode}
-              onChange={(e) => setRestoreMode(e.target.value)}
-              className="px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-            >
-              <option value="merge">Merge Mode</option>
-              <option value="replace">Replace All</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={() => backupInputRef.current?.click()}
-              disabled={restoring}
-              className="px-4 py-2.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center gap-2 transition active:scale-95 disabled:opacity-60"
-            >
-              {restoring ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              <span>Restore (.json)</span>
-            </button>
-            <input
-              ref={backupInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleRestoreFile}
-              className="hidden"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <div className="mb-6">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">Categories &amp; Bank Accounts</h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Manage your custom categories and bank accounts.</p>
-        </div>
-
-        <div className="space-y-8 max-w-2xl">
           {[
             { title: 'Bank Accounts', type: 'bankAccounts', data: bankAccounts },
             { title: 'Expense Categories', type: 'expense', data: expenseCategories },
             { title: 'Income Categories', type: 'income', data: incomeCategories },
             { title: 'Investment Types', type: 'investmentTypes', data: investmentTypes },
-          ].map((section) => (
-            <div key={section.type}>
-              <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-3">{section.title}</h3>
-              <div className="flex flex-wrap gap-2">
-                {section.data.map((item) => (
-                  <div key={item} className="flex items-center gap-2 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800">
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{item}</span>
+          ].map((group) => (
+            <div key={group.type} className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="sm:w-44 shrink-0">
+                <div className="text-[13px] font-semibold text-ink">{group.title}</div>
+                <span className="num text-[11px] text-ink-muted">{group.data.length} items</span>
+              </div>
+              <div className="flex-1 flex flex-wrap gap-2">
+                {group.data.map((item) => (
+                  <div
+                    key={item}
+                    className="inline-flex items-center gap-1.5 bg-subtle px-3 py-1 rounded-lg border border-line"
+                  >
+                    <span className="text-[12.5px] font-medium text-ink">{item}</span>
                     <button
                       type="button"
                       onClick={() => {
-                        if (window.confirm(`Delete ${item}?`)) removeCategory(section.type, item);
+                        if (window.confirm(`Delete ${item}?`)) removeCategory(group.type, item);
                       }}
-                      className="p-1.5 hover:bg-rose-100 dark:hover:bg-rose-900/30 text-slate-400 hover:text-rose-500 rounded-md transition-colors"
-                      title="Delete"
+                      className="p-0.5 text-ink-muted hover:text-negative rounded transition-colors"
+                      title={`Delete ${item}`}
+                      aria-label={`Delete ${item}`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
                 ))}
-                {section.data.length === 0 && <span className="text-sm text-slate-400">None added</span>}
+                {group.data.length === 0 && (
+                  <span className="text-[12.5px] text-ink-muted">None added yet.</span>
+                )}
               </div>
             </div>
           ))}
-        </div>
-      </div>
+        </Card>
+      )}
     </div>
   );
 };

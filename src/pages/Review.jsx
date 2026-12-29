@@ -128,11 +128,11 @@ const Review = () => {
   }
 
   return (
-    <PageContainer className="space-y-5 animate-fade-in">
+    <PageContainer className="lg:max-w-[1280px] lg:mx-auto space-y-6 animate-fade-in">
       <PageHeader
-        eyebrow="Personal · Digest"
+        eyebrow="Personal · Executive Digest"
         title="Weekly Review"
-        subtitle="Consistency heatmap, financial summary, reflection notes, and lead follow-ups."
+        subtitle="Curated weekly scorecard, consistency heatmap, cashflow snapshot, and reflection journal."
         primaryAction={
           <div className="inline-flex items-center gap-1 p-1 rounded-[10px] bg-surface border border-line print:hidden">
             <button
@@ -146,7 +146,7 @@ const Review = () => {
             <button
               type="button"
               onClick={() => setWeekOffset(0)}
-              className="px-3 text-[12px] font-semibold text-ink min-w-[130px] text-center"
+              className="num px-3 text-[12px] font-semibold text-ink min-w-[140px] text-center"
             >
               {weekOffset === 0 ? 'This Week' : weekRangeLabel}
             </button>
@@ -165,6 +165,7 @@ const Review = () => {
 
       <HeadlineScoreCard metrics={weeklyMetrics} weekRangeLabel={weekRangeLabel} />
 
+      {/* Balanced 2-Column Executive Analytics Row on lg+ */}
       <HabitHeatmapCard habits={habits} chartData={weeklyMetrics.chartData} />
 
       <MonthlyFinanceCard

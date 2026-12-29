@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Phone, MessageCircle, Trash2, AlertCircle, BookText } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Phone, MessageCircle, Trash2, AlertCircle, BookText, Check } from 'lucide-react';
 import { Card, Badge, SectionHeader, EmptyState } from '../ui/ds';
 import { formatDate } from '../../utils/helpers';
 import { LEAD_STAGES, toLocalKey } from './reviewUtils';
@@ -26,7 +26,7 @@ const saveReflection = (weekKey, entry) => {
 };
 
 /**
- * ReflectionNotesCard — Editorial weekly reflection journal + Leads & Follow-Ups pipeline.
+ * ReflectionNotesCard — Calm editorial writing surface + Leads & Follow-Ups pipeline.
  */
 const ReflectionNotesCard = ({
   weekStartKey,
@@ -37,53 +37,62 @@ const ReflectionNotesCard = ({
 }) => {
   const [notes, setNotes] = useState(() => loadReflection(weekStartKey));
   const [savedFlag, setSavedFlag] = useState(false);
+  const timerRef = useRef(null);
 
   useEffect(() => {
     setNotes(loadReflection(weekStartKey));
   }, [weekStartKey]);
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const updateField = (field, value) => {
     const next = { ...notes, [field]: value };
     setNotes(next);
     saveReflection(weekStartKey, next);
     setSavedFlag(true);
-    setTimeout(() => setSavedFlag(false), 1200);
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setSavedFlag(false), 1600);
   };
 
   return (
-    <div className="space-y-4">
-      {/* Reflection Notes */}
-      <Card className="p-5 sm:p-6 space-y-4">
+    <div className="space-y-5">
+      {/* Distraction-free Editorial Reflection Surface */}
+      <Card className="p-5 sm:p-7 space-y-5">
         <SectionHeader
           title="Weekly Reflection"
-          subtitle="Saved locally on this device for this week."
+          subtitle="Private executive journal saved locally for this week."
           action={
-            <span className="text-[11px] font-medium text-ink-muted">
-              {savedFlag ? 'Saved' : 'Auto-saved'}
+            <span
+              className={`inline-flex items-center gap-1 text-[11.5px] font-medium transition-colors ${
+                savedFlag ? 'text-positive' : 'text-ink-muted'
+              }`}
+            >
+              {savedFlag && <Check className="w-3.5 h-3.5" />}
+              {savedFlag ? 'Saved just now' : 'Auto-saved locally'}
             </span>
           }
         />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:divide-x lg:divide-line">
           {[
-            { key: 'wins', label: 'Key Wins', placeholder: 'What went really well this week?' },
-            { key: 'improve', label: 'Friction & Lessons', placeholder: 'What slowed you down?' },
-            { key: 'focus', label: 'Next Week Focus', placeholder: 'Top 1–2 priorities ahead...' },
-          ].map((f) => (
-            <div key={f.key} className="space-y-1.5">
+            { key: 'wins', label: 'Wins', placeholder: 'What compounded or shipped really well this week?' },
+            { key: 'improve', label: 'Friction', placeholder: 'Where did focus slip or energy leak?' },
+            { key: 'focus', label: 'Next Week Focus', placeholder: 'The 1–2 priorities that make next week a win...' },
+          ].map((f, idx) => (
+            <div key={f.key} className={`space-y-2 ${idx > 0 ? 'lg:pl-5' : ''}`}>
               <label
                 htmlFor={`reflection-${f.key}`}
-                className="block text-[11.5px] font-semibold text-ink-secondary"
+                className="block text-[11px] font-semibold uppercase tracking-widest text-ink-muted"
               >
                 {f.label}
               </label>
               <textarea
                 id={`reflection-${f.key}`}
-                rows={4}
+                rows={5}
                 placeholder={f.placeholder}
                 value={notes[f.key] || ''}
                 onChange={(e) => updateField(f.key, e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-subtle/60 border border-line text-[13px] text-ink placeholder:text-ink-muted outline-none resize-none focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/15 transition-all"
+                className="w-full px-3.5 py-3 rounded-xl bg-subtle/40 border border-transparent hover:border-line focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/15 text-[14px] leading-relaxed text-ink placeholder:text-ink-muted outline-none resize-none transition-all"
               />
             </div>
           ))}
@@ -92,7 +101,7 @@ const ReflectionNotesCard = ({
 
       {/* Leads & Follow-Ups Pipeline */}
       <Card className="overflow-hidden print:hidden">
-        <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-2">
+        <div className="px-5 sm:px-6 py-4 border-b border-line flex items-center justify-between gap-2">
           <div>
             <h3 className="text-[15px] font-semibold text-ink">Leads &amp; Follow-Ups</h3>
             <p className="text-[12px] text-ink-muted">Update client stages and follow-up dates.</p>
@@ -111,7 +120,7 @@ const ReflectionNotesCard = ({
               return (
                 <div
                   key={lead._id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-subtle/40 transition-colors"
+                  className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-subtle/40 transition-colors"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

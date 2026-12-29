@@ -42,10 +42,12 @@ There is only **one** theme architecture (`Light` / `Dark` mode via `ThemeContex
 ## 3. Navigation Shell & Unified Capture
 
 ### Desktop (`lg+`, `src/components/layout/DesktopShell.jsx`)
-- **Left Curved Blue Icon Rail (`72px` wide):** Fixed `bg-[#2563EB]` dock (`rounded-[28px]`) with white active tile, hover tooltips (`title` fallback + side pill), 9 main modules (`Dashboard`, `Finance & Khata`, `Investments & IPOs`, `Habits`, `Routine & Focus`, `Goals`, `Health`, `Notes`, `Weekly Review`), and pinned bottom `Settings`.
-- **Clean `64px` Top Utility Bar:**
-  - Left: Contextual page sub-tabs pill track (e.g. Finance: `Overview · Transactions · Budgets · Khata · Bills`, Investments: `Holdings · SIPs · Metals · IPOs`, Routine: `Daily Routine · Tasks · Goals`; single-view pages show a minimal page label).
-  - Right: Compact `Search... Ctrl K` trigger pill (`180px` / `216px`), conditional `OfflineSyncPill`, segmented `Light | Dark` icon toggle, Reminders bell, and dark `#141522` rounded-full **`+ Quick Add`** button.
+- **Precision Collapsible Sidebar (`240px` expanded / `68px` collapsed):** Persisted in `localStorage['lifeos_sidebar_collapsed']`, uses `logo.webp` in light mode and `logo-white.webp` in dark mode, semantic groups (`Core`, `Wealth`, `Personal`) with live **`G` + key** navigation chords (`G D`, `G R`, `G H`, `G G`, `G F`, `G A`, `G L`, `G N`, `G V`, `G S`), left accent rail active indicator, collapsed hover tooltips with keycap chords, and compact bottom Profile/XP/Settings/Theme dock.
+- **Ultra-Clean `56px` 3-Zone Sticky Top Header:**
+  - Left: Dynamic page title + contextual breadcrumb.
+  - Center: Sleek **`⌘K`** Command & AI Capture trigger pill.
+  - Right: Conditional `OfflineSyncPill` (only shown when offline/syncing), notification bell, and primary **`+ Quick Add`** button.
+  - Scroll-aware hairline border & soft backing when `scrollY > 8`.
 
 ### Mobile & Capacitor Android (`< lg`, `src/components/layout/Navbar.jsx`)
 - **Slim Sticky Top Header:** Page title, conditional `OfflineSyncPill variant="dot"`, Search icon, and compact blue `+` Quick Add button.
@@ -69,7 +71,7 @@ Fully responsive 12-column grid (`grid-cols-12`, stacking cleanly on `< lg` with
 
 ## 5. Sub-Page Tabs & Reusable Primitives (`src/components/ui/ds/`)
 
-On **desktop (`lg+`)**, module sub-tabs (`Finance`, `Investments`, `Routine`) live in the top navbar pill track. On **mobile (`< lg`)**, they stay inside each page below `PageHeader` using Framer Motion `SegmentedTabs`.
+Module sub-tabs (`Finance`, `Investments`, `Routine`) live **inside each page** below `PageHeader` using Framer Motion `SegmentedTabs` so the `56px` desktop header stays strictly 3-zone and clutter-free.
 
 | Module | Exports | Purpose |
 |---|---|---|

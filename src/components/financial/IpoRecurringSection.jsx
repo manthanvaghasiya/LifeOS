@@ -2,15 +2,24 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, Trash2, Pencil, Save, X, CheckCircle2, Landmark,
-  Calendar, Repeat, Loader2, ArrowRight, AlertCircle, Banknote, Briefcase
+  Calendar, Repeat, Loader2, ArrowRight, AlertCircle, Banknote,
+  Briefcase, Clock, TrendingUp, Wallet
 } from 'lucide-react';
 import API from '../../services/api';
 import { formatCurrency } from '../../utils/helpers';
 import { useToast } from '../../context/ToastContext';
+import { Card, KpiCard, Badge, Button, Input, Select, EmptyState } from '../ui/ds';
 
 const getCurrentMonthStr = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+};
+
+const getOrdinal = (n) => {
+  const num = Number(n) || 1;
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = num % 100;
+  return `${num}${s[(v - 20) % 10] || s[v] || s[0]}`;
 };
 
 const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTransactionCreated }) => {
@@ -28,7 +37,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
   const [recForm, setRecForm] = useState({
     title: '', kind: 'bill', amount: '', category: 'Bills',
     scope: 'personal', paymentMode: 'Bank',
-    bankAccountName: defaultBank, dayOfMonth: '5', notes: ''
+    bankAccountName: defaultBank, dayOfMonth: '5', notes: '',
   });
   const [savingRec, setSavingRec] = useState(false);
   const [confirmingRecId, setConfirmingRecId] = useState(null);
@@ -52,23 +61,76 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
   }, [loadData]);
 
   const stats = useMemo(() => {
-    const active = recurring.filter((r) => r.isActive);
+    const active = recurring.filter((r) => r.isActive !== false);
     const duePending = active.filter((r) => r.lastLoggedMonth !== currentMonthStr);
+    const paidThisMonth = active.filter((r) => r.lastLoggedMonth === currentMonthStr);
     const billTotal = active
       .filter((r) => r.kind === 'bill' || r.kind === 'subscription')
-      .reduce((s, r) => s + r.amount, 0);
+      .reduce((s, r) => s + (Number(r.amount) || 0), 0);
     const incomeTotal = active
       .filter((r) => r.kind === 'income')
-      .reduce((s, r) => s + r.amount, 0);
-    return { duePendingCount: duePending.length, billTotal, incomeTotal };
+      .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const pendingAmount = duePending
+      .filter((r) => r.kind !== 'income')
+      .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    return {
+      duePendingCount: duePending.length,
+      paidCount: paidThisMonth.length,
+      billTotal,
+      incomeTotal,
+      netCommit: incomeTotal - billTotal,
+      pendingAmount,
+    };
   }, [recurring, currentMonthStr]);
+
+  const grouped = useMemo(() => {
+    const dueSoon = [];
+    const upcoming = [];
+    const paid = [];
+
+    const sorted = [...recurring].sort((a, b) => (Number(a.dayOfMonth) || 1) - (Number(b.dayOfMonth) || 1));
+
+    sorted.forEach((item) => {
+      if (item.lastLoggedMonth === currentMonthStr) {
+        paid.push(item);
+      } else if ((Number(item.dayOfMonth) || 1) <= todayDay + 7) {
+        dueSoon.push(item);
+      } else {
+        upcoming.push(item);
+      }
+    });
+
+    return [
+      {
+        id: 'due_soon',
+        title: 'Due Soon',
+        subtitle: 'Overdue, due today, or within the next 7 days',
+        tone: 'warning',
+        items: dueSoon,
+      },
+      {
+        id: 'upcoming',
+        title: 'Upcoming',
+        subtitle: 'Scheduled later this month',
+        tone: 'neutral',
+        items: upcoming,
+      },
+      {
+        id: 'paid',
+        title: 'Paid This Month',
+        subtitle: `Logged for ${currentMonthStr}`,
+        tone: 'success',
+        items: paid,
+      },
+    ];
+  }, [recurring, currentMonthStr, todayDay]);
 
   const resetRecForm = () => {
     setEditRecId(null);
     setRecForm({
       title: '', kind: 'bill', amount: '', category: 'Bills',
       scope: 'personal', paymentMode: 'Bank',
-      bankAccountName: defaultBank, dayOfMonth: '5', notes: ''
+      bankAccountName: defaultBank, dayOfMonth: '5', notes: '',
     });
     setShowRecForm(false);
   };
@@ -83,7 +145,7 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
         title: recForm.title.trim(),
         amount: Number(recForm.amount),
         dayOfMonth: Number(recForm.dayOfMonth) || 1,
-        bankAccountName: recForm.paymentMode === 'Bank' ? (recForm.bankAccountName || defaultBank) : null
+        bankAccountName: recForm.paymentMode === 'Bank' ? (recForm.bankAccountName || defaultBank) : null,
       };
       if (editRecId) {
         const res = await API.put(`/recurring/${editRecId}`, payload);
@@ -114,22 +176,31 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
       paymentMode: item.paymentMode || 'Bank',
       bankAccountName: item.bankAccountName || defaultBank,
       dayOfMonth: String(item.dayOfMonth || 1),
-      notes: item.notes || ''
+      notes: item.notes || '',
     });
     setShowRecForm(true);
   };
 
+  // Optimistic 1-click Confirm & Log (reverts cleanly on error)
   const handleConfirmRec = async (item) => {
+    if (confirmingRecId === item._id) return;
+    const prevSnapshot = item;
     setConfirmingRecId(item._id);
+    setRecurring((prev) =>
+      prev.map((r) => (r._id === item._id ? { ...r, lastLoggedMonth: currentMonthStr } : r))
+    );
     try {
       const res = await API.post(`/recurring/${item._id}/confirm`, { month: currentMonthStr });
-      setRecurring((prev) => prev.map((r) => (r._id === item._id ? res.data.item : r)));
-      if (res.data.transaction && onTransactionCreated) {
+      if (res.data?.item) {
+        setRecurring((prev) => prev.map((r) => (r._id === item._id ? res.data.item : r)));
+      }
+      if (res.data?.transaction && onTransactionCreated) {
         onTransactionCreated(res.data.transaction);
       }
       toast.success(`Logged "${item.title}" to Finance!`);
     } catch (err) {
       console.error(err);
+      setRecurring((prev) => prev.map((r) => (r._id === item._id ? prevSnapshot : r)));
       toast.error('Failed to log recurring transaction.');
     } finally {
       setConfirmingRecId(null);
@@ -148,304 +219,487 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
     }
   };
 
+  const renderStatusBadge = (item) => {
+    const isLoggedThisMonth = item.lastLoggedMonth === currentMonthStr;
+    const day = Number(item.dayOfMonth) || 1;
+    const isDueToday = !isLoggedThisMonth && day === todayDay;
+    const isOverdue = !isLoggedThisMonth && day < todayDay;
+
+    if (isLoggedThisMonth) {
+      return (
+        <Badge tone="success">
+          <CheckCircle2 className="w-3 h-3" /> Paid
+        </Badge>
+      );
+    }
+    if (isOverdue) {
+      return (
+        <Badge tone="danger" className="num">
+          <AlertCircle className="w-3 h-3" /> Overdue ({getOrdinal(day)})
+        </Badge>
+      );
+    }
+    if (isDueToday) {
+      return (
+        <Badge tone="warning">
+          <Clock className="w-3 h-3" /> Due Today
+        </Badge>
+      );
+    }
+    const diff = day - todayDay;
+    return (
+      <Badge tone={diff <= 7 ? 'warning' : 'neutral'} className="num">
+        <Calendar className="w-3 h-3" /> {diff > 0 ? `In ${diff}d` : getOrdinal(day)}
+      </Badge>
+    );
+  };
+
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-900/60 rounded-[2rem] border border-slate-200 dark:border-slate-800 p-16 flex flex-col items-center justify-center gap-3 text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-        <p className="text-sm font-medium">Loading Recurring Bills...</p>
-      </div>
+      <Card padding="lg" className="py-16 flex flex-col items-center justify-center gap-3 text-ink-muted">
+        <Loader2 className="w-7 h-7 animate-spin text-accent" />
+        <p className="text-[13px] font-medium">Loading Recurring Bills...</p>
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Clean link banner to the single home for IPOs & SIPs */}
-      <div className="bg-gradient-to-r from-blue-600 to-sky-600 text-white rounded-[2rem] p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-white/15 shrink-0">
+    <div className="space-y-5 animate-fade-in">
+      {/* Calm link banner to the single home for IPOs & SIPs */}
+      <Card
+        padding="md"
+        className="bg-accent-soft/55 border-accent/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-accent text-white flex items-center justify-center shrink-0">
             <Briefcase className="w-5 h-5" />
           </div>
-          <div>
-            <h3 className="text-base sm:text-lg font-black leading-tight">
-              IPOs &amp; SIP Schedules moved to Investor Cockpit
+          <div className="min-w-0">
+            <h3 className="text-[14.5px] font-semibold text-ink leading-tight">
+              IPOs &amp; SIP Schedules live in Investor Cockpit
             </h3>
-            <p className="text-xs sm:text-sm text-blue-100 mt-0.5">
-              Track Groww &amp; ICICI Direct holdings, Gold/Silver ETFs, Mainboard IPOs, and {sipCount} SIP {sipCount === 1 ? 'schedule' : 'schedules'} in one place.
+            <p className="text-[12.5px] text-ink-secondary mt-0.5">
+              Track Groww &amp; ICICI Direct holdings, Gold/Silver ETFs, Mainboard IPOs, and{' '}
+              <span className="num font-medium text-ink">{sipCount}</span> SIP {sipCount === 1 ? 'schedule' : 'schedules'} in one place.
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
             to="/assets?tab=ipos"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-blue-700 text-xs font-black shadow-sm hover:bg-blue-50 transition"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[9px] bg-accent hover:bg-accent-hover text-white text-[12px] font-medium shadow-xs transition-colors"
           >
             <span>Mainboard IPOs</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
           <Link
             to="/assets?tab=sips"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 text-white border border-white/25 text-xs font-bold hover:bg-white/25 transition"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[9px] bg-surface hover:bg-subtle text-ink border border-line text-[12px] font-medium transition-colors"
           >
             <span>SIP Schedules</span>
           </Link>
         </div>
+      </Card>
+
+      {/* 4-Column Desktop KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <KpiCard
+          label="Monthly Bills & Subs"
+          value={formatCurrency(stats.billTotal)}
+          icon={Repeat}
+          iconTone="negative"
+          sublabel="Fixed monthly outflow"
+        />
+        <KpiCard
+          label="Recurring Income"
+          value={formatCurrency(stats.incomeTotal)}
+          icon={TrendingUp}
+          iconTone="positive"
+          sublabel="Expected monthly inflow"
+        />
+        <KpiCard
+          label="Net Commitment"
+          value={`${stats.netCommit >= 0 ? '+' : '−'}${formatCurrency(Math.abs(stats.netCommit))}`}
+          icon={Wallet}
+          iconTone={stats.netCommit >= 0 ? 'accent' : 'warning'}
+          sublabel={stats.netCommit >= 0 ? 'Surplus after bills' : 'Bills exceed recurring in'}
+        />
+        <KpiCard
+          label="Pending This Month"
+          value={String(stats.duePendingCount)}
+          icon={Clock}
+          iconTone={stats.duePendingCount > 0 ? 'warning' : 'positive'}
+          sublabel={
+            stats.duePendingCount > 0
+              ? `${formatCurrency(stats.pendingAmount)} left to log`
+              : `${stats.paidCount} logged · All caught up`
+          }
+        />
       </div>
 
-      {/* Regular Non-SIP Recurring Bills, Subscriptions & Income */}
-      <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-[2rem] overflow-hidden shadow-sm">
-        <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
-                <Repeat className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-black text-slate-900 dark:text-white leading-tight">
-                  Recurring Bills &amp; Subscriptions
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  1-click &ldquo;Confirm &amp; Log&rdquo; each month on the due date
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => { resetRecForm(); setShowRecForm((v) => !v); }}
-              className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl text-xs font-bold shadow-sm hover:opacity-90 transition w-fit"
-            >
-              {showRecForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-              <span>{showRecForm ? 'Close' : 'Add Bill'}</span>
-            </button>
+      {/* Header + Add/Edit Form */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-[16px] font-semibold text-ink leading-tight">
+              Recurring Bills &amp; Subscriptions
+            </h3>
+            <p className="text-[12.5px] text-ink-secondary mt-0.5">
+              Grouped by urgency with 1-click &ldquo;Confirm &amp; Log&rdquo; directly to Finance.
+            </p>
           </div>
+          <Button
+            variant={showRecForm ? 'secondary' : 'primary'}
+            leftIcon={showRecForm ? X : Plus}
+            onClick={() => {
+              if (showRecForm) resetRecForm();
+              else {
+                resetRecForm();
+                setShowRecForm(true);
+              }
+            }}
+          >
+            {showRecForm ? 'Close' : 'Add Bill'}
+          </Button>
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-800/40">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                Bills &amp; Subscriptions
-              </div>
-              <div className="text-xl font-black text-rose-900 dark:text-rose-200 mt-0.5">
-                {formatCurrency(stats.billTotal)}
-              </div>
-            </div>
-            <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/40">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Recurring Income
-              </div>
-              <div className="text-xl font-black text-emerald-900 dark:text-emerald-200 mt-0.5">
-                {formatCurrency(stats.incomeTotal)}
-              </div>
-            </div>
-            <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/40">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                Pending This Month
-              </div>
-              <div className="text-xl font-black text-amber-900 dark:text-amber-200 mt-0.5">
-                {stats.duePendingCount}
-              </div>
-            </div>
-          </div>
-
-          {showRecForm && (
-            <form
-              onSubmit={handleSaveRec}
-              className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                <input
-                  type="text"
-                  required
-                  placeholder="Title (e.g. WiFi Bill, Rent, SaaS)"
-                  value={recForm.title}
-                  onChange={(e) => setRecForm({ ...recForm, title: e.target.value })}
-                  className="sm:col-span-2 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
-                />
-                <select
+        {showRecForm && (
+          <Card padding="md" className="bg-subtle/40 border-line">
+            <form onSubmit={handleSaveRec} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Title"
+                    required
+                    placeholder="e.g. WiFi Bill, Office Rent, SaaS"
+                    value={recForm.title}
+                    onChange={(e) => setRecForm({ ...recForm, title: e.target.value })}
+                  />
+                </div>
+                <Select
+                  label="Type"
                   value={recForm.kind}
                   onChange={(e) => {
                     const k = e.target.value;
                     setRecForm((prev) => ({
                       ...prev,
                       kind: k,
-                      category: k === 'income' ? 'Salary' : 'Bills'
+                      category: k === 'income' ? 'Salary' : 'Bills',
                     }));
                   }}
-                  className="px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 outline-none"
-                >
-                  <option value="bill">Monthly Bill</option>
-                  <option value="subscription">Subscription</option>
-                  <option value="income">Recurring Income</option>
-                </select>
-                <input
+                  options={[
+                    { value: 'bill', label: 'Monthly Bill' },
+                    { value: 'subscription', label: 'Subscription' },
+                    { value: 'income', label: 'Recurring Income' },
+                  ]}
+                />
+                <Input
+                  label="Amount (₹)"
                   type="number"
                   min="1"
                   step="any"
                   required
-                  placeholder="Amount ₹"
+                  placeholder="0"
                   value={recForm.amount}
                   onChange={(e) => setRecForm({ ...recForm, amount: e.target.value })}
-                  className="px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
+                  inputClassName="num"
                 />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                <select
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <Select
+                  label="Category"
                   value={recForm.category}
                   onChange={(e) => setRecForm({ ...recForm, category: e.target.value })}
-                  className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-                >
-                  {expenseCategories.map((c) => <option key={c} value={c}>{c}</option>)}
-                  <option value="Salary">Salary</option>
-                  <option value="Business">Business</option>
-                </select>
-
-                <select
+                  options={[
+                    ...expenseCategories.map((c) => ({ value: c, label: c })),
+                    ...(!expenseCategories.includes('Salary') ? [{ value: 'Salary', label: 'Salary' }] : []),
+                    ...(!expenseCategories.includes('Business') ? [{ value: 'Business', label: 'Business' }] : []),
+                  ]}
+                />
+                <Select
+                  label="Scope"
                   value={recForm.scope}
                   onChange={(e) => setRecForm({ ...recForm, scope: e.target.value })}
-                  className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-                >
-                  <option value="personal">Personal</option>
-                  <option value="business">Business</option>
-                </select>
-
-                <select
+                  options={[
+                    { value: 'personal', label: 'Personal' },
+                    { value: 'business', label: 'Business' },
+                  ]}
+                />
+                <Select
+                  label="Payment Mode"
                   value={recForm.paymentMode}
                   onChange={(e) => setRecForm({ ...recForm, paymentMode: e.target.value })}
-                  className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-                >
-                  <option value="Bank">Bank</option>
-                  <option value="Cash">Cash</option>
-                </select>
-
+                  options={[
+                    { value: 'Bank', label: 'Bank / UPI' },
+                    { value: 'Cash', label: 'Cash' },
+                  ]}
+                />
                 {recForm.paymentMode === 'Bank' && bankAccounts.length > 0 ? (
-                  <select
-                    value={recForm.bankAccountName}
+                  <Select
+                    label="Bank Account"
+                    value={recForm.bankAccountName || defaultBank}
                     onChange={(e) => setRecForm({ ...recForm, bankAccountName: e.target.value })}
-                    className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-                  >
-                    {bankAccounts.map((b) => <option key={b} value={b}>{b}</option>)}
-                  </select>
+                    options={bankAccounts.map((b) => ({ value: b, label: b }))}
+                  />
                 ) : (
-                  <input
-                    type="text"
-                    placeholder="Bank (optional)"
+                  <Input
+                    label="Bank (optional)"
+                    placeholder="Account name"
                     disabled={recForm.paymentMode !== 'Bank'}
                     value={recForm.bankAccountName}
                     onChange={(e) => setRecForm({ ...recForm, bankAccountName: e.target.value })}
-                    className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white outline-none disabled:opacity-40"
                   />
                 )}
-
-                <input
+                <Input
+                  label="Due Day (1–31)"
                   type="number"
                   min="1"
                   max="31"
                   required
-                  placeholder="Day (1-31)"
                   value={recForm.dayOfMonth}
                   onChange={(e) => setRecForm({ ...recForm, dayOfMonth: e.target.value })}
-                  className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white outline-none"
-                  title="Due day of month (1-31)"
+                  inputClassName="num"
                 />
               </div>
 
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={resetRecForm} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500">
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingRec}
-                  className="flex items-center gap-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
-                >
-                  {savingRec ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>{editRecId ? 'Update' : 'Save Bill'}</span>
-                </button>
+              <div className="flex justify-end gap-2 pt-2 border-t border-line">
+                <Button variant="secondary" onClick={resetRecForm}>Cancel</Button>
+                <Button type="submit" loading={savingRec} leftIcon={Save}>
+                  {editRecId ? 'Update Bill' : 'Save Bill'}
+                </Button>
               </div>
             </form>
-          )}
-        </div>
+          </Card>
+        )}
+      </div>
 
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {recurring.length > 0 ? recurring.map((item) => {
-            const isLoggedThisMonth = item.lastLoggedMonth === currentMonthStr;
-            const isDueToday = !isLoggedThisMonth && item.dayOfMonth === todayDay;
-            const isOverdue = !isLoggedThisMonth && item.dayOfMonth < todayDay;
+      {/* Grouped Sections: Due Soon / Upcoming / Paid This Month */}
+      {recurring.length > 0 ? (
+        <div className="space-y-4">
+          {grouped.map((group) => {
+            if (group.items.length === 0) return null;
+            const groupTotal = group.items.reduce((s, r) => s + (Number(r.amount) || 0), 0);
 
             return (
-              <div
-                key={item._id}
-                className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
-                  isLoggedThisMonth ? 'bg-emerald-50/30 dark:bg-emerald-900/10' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
-                }`}
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-sm text-slate-900 dark:text-white">{item.title}</span>
-                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                      {item.kind}
-                    </span>
-                    {item.scope === 'business' && (
-                      <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300">
-                        Business
-                      </span>
-                    )}
-                    {isLoggedThisMonth ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Logged ({currentMonthStr})
-                      </span>
-                    ) : isOverdue ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 dark:text-rose-400">
-                        <AlertCircle className="w-3.5 h-3.5" /> Due Day {item.dayOfMonth} (Overdue)
-                      </span>
-                    ) : isDueToday ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                        <Calendar className="w-3.5 h-3.5" /> Due Today!
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400">
-                        <Calendar className="w-3 h-3" /> Day {item.dayOfMonth} every month
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-500">
-                    <span className="text-slate-900 dark:text-slate-200 font-black">{formatCurrency(item.amount)}</span>
-                    <span className="inline-flex items-center gap-1">
-                      {item.paymentMode === 'Cash' ? <Banknote className="w-3 h-3" /> : <Landmark className="w-3 h-3" />}
-                      {item.paymentMode === 'Bank' ? (item.bankAccountName || 'Bank') : 'Cash'}
+              <Card key={group.id} className="overflow-hidden">
+                <div className="px-4 sm:px-5 py-3 bg-subtle/50 border-b border-line flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <h4 className="text-[13px] font-semibold text-ink">{group.title}</h4>
+                    <Badge tone={group.tone} className="num">{group.items.length}</Badge>
+                    <span className="hidden sm:inline text-[12px] text-ink-muted truncate">
+                      {group.subtitle}
                     </span>
                   </div>
+                  <span className="num text-[12.5px] font-semibold text-ink-secondary shrink-0">
+                    {formatCurrency(groupTotal)}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {!isLoggedThisMonth && (
-                    <button
-                      type="button"
-                      onClick={() => handleConfirmRec(item)}
-                      disabled={confirmingRecId === item._id}
-                      className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 disabled:opacity-60"
-                    >
-                      {confirmingRecId === item._id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                      <span>Confirm &amp; Log</span>
-                    </button>
-                  )}
-                  <button type="button" onClick={() => startEditRec(item)} className="p-2 text-slate-400 hover:text-blue-600 rounded-lg">
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button type="button" onClick={() => handleDeleteRec(item._id)} className="p-2 text-slate-400 hover:text-rose-600 rounded-lg">
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                {/* Desktop Table Hybrid */}
+                <div className="hidden lg:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-line text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+                        <th className="py-2.5 pl-5 pr-3 w-16">Day</th>
+                        <th className="py-2.5 px-3">Bill / Source</th>
+                        <th className="py-2.5 px-3">Category</th>
+                        <th className="py-2.5 px-3">Account</th>
+                        <th className="py-2.5 px-3">Status</th>
+                        <th className="py-2.5 px-3 text-right">Amount</th>
+                        <th className="py-2.5 pl-3 pr-5 text-right w-52">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {group.items.map((item) => {
+                        const isLogged = item.lastLoggedMonth === currentMonthStr;
+                        const isIncome = item.kind === 'income';
+                        const dayStr = String(Number(item.dayOfMonth) || 1).padStart(2, '0');
+                        const isOverdue = !isLogged && (Number(item.dayOfMonth) || 1) < todayDay;
+                        const isDueToday = !isLogged && (Number(item.dayOfMonth) || 1) === todayDay;
+
+                        return (
+                          <tr
+                            key={item._id}
+                            className={`group transition-colors ${
+                              isLogged ? 'bg-positive-soft/20' : 'hover:bg-subtle/45'
+                            }`}
+                          >
+                            <td className="py-3 pl-5 pr-3">
+                              <div
+                                className={`num w-10 h-10 rounded-xl border flex flex-col items-center justify-center leading-none ${
+                                  isLogged
+                                    ? 'bg-positive-soft/60 border-positive/25 text-positive'
+                                    : isOverdue
+                                    ? 'bg-negative-soft/60 border-negative/25 text-negative'
+                                    : isDueToday
+                                    ? 'bg-warning-soft/70 border-warning/30 text-warning'
+                                    : 'bg-subtle border-line text-ink'
+                                }`}
+                              >
+                                <span className="text-[13px] font-bold">{dayStr}</span>
+                                <span className="text-[8.5px] uppercase font-semibold opacity-75 mt-0.5">Day</span>
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-3">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[13.5px] font-semibold text-ink">{item.title}</span>
+                                <Badge tone="neutral" className="capitalize text-[10px]">{item.kind}</Badge>
+                                {item.scope === 'business' && (
+                                  <Badge tone="warning" className="text-[10px]">Business</Badge>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-3 text-[12.5px] text-ink-secondary">
+                              {item.category || 'Bills'}
+                            </td>
+
+                            <td className="py-3 px-3">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-subtle border border-line text-[11.5px] font-medium text-ink-secondary">
+                                {item.paymentMode === 'Cash' ? (
+                                  <Banknote className="w-3.5 h-3.5 text-ink-muted" />
+                                ) : (
+                                  <Landmark className="w-3.5 h-3.5 text-ink-muted" />
+                                )}
+                                {item.paymentMode === 'Bank' ? (item.bankAccountName || 'Bank') : 'Cash'}
+                              </span>
+                            </td>
+
+                            <td className="py-3 px-3">{renderStatusBadge(item)}</td>
+
+                            <td
+                              className={`py-3 px-3 text-right num text-[14px] font-semibold whitespace-nowrap ${
+                                isIncome ? 'text-positive' : 'text-ink'
+                              }`}
+                            >
+                              {isIncome ? '+' : ''}{formatCurrency(item.amount)}
+                            </td>
+
+                            <td className="py-3 pl-3 pr-5">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {!isLogged && (
+                                  <Button
+                                    size="sm"
+                                    variant={isOverdue || isDueToday ? 'primary' : 'secondary'}
+                                    loading={confirmingRecId === item._id}
+                                    leftIcon={CheckCircle2}
+                                    onClick={() => handleConfirmRec(item)}
+                                  >
+                                    Confirm &amp; Log
+                                  </Button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => startEditRec(item)}
+                                  aria-label={`Edit ${item.title}`}
+                                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 transition-all"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteRec(item._id)}
+                                  aria-label={`Delete ${item.title}`}
+                                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 transition-all"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
+
+                {/* Mobile & Tablet Stacked Rows */}
+                <div className="lg:hidden divide-y divide-line">
+                  {group.items.map((item) => {
+                    const isLogged = item.lastLoggedMonth === currentMonthStr;
+                    const isIncome = item.kind === 'income';
+                    const dayStr = String(Number(item.dayOfMonth) || 1).padStart(2, '0');
+
+                    return (
+                      <div key={item._id} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="num w-10 h-10 rounded-xl bg-subtle border border-line flex flex-col items-center justify-center leading-none shrink-0">
+                              <span className="text-[13px] font-bold text-ink">{dayStr}</span>
+                              <span className="text-[8.5px] uppercase text-ink-muted mt-0.5">Day</span>
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-semibold text-[14px] text-ink truncate">{item.title}</span>
+                                <Badge tone="neutral" className="capitalize text-[10px]">{item.kind}</Badge>
+                              </div>
+                              <div className="flex items-center gap-2 mt-1 flex-wrap text-[11.5px] text-ink-muted">
+                                <span>
+                                  {item.paymentMode === 'Bank' ? (item.bankAccountName || 'Bank') : 'Cash'}
+                                </span>
+                                {renderStatusBadge(item)}
+                              </div>
+                            </div>
+                          </div>
+                          <span className={`num text-[14.5px] font-semibold shrink-0 ${isIncome ? 'text-positive' : 'text-ink'}`}>
+                            {isIncome ? '+' : ''}{formatCurrency(item.amount)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startEditRec(item)}
+                              aria-label={`Edit ${item.title}`}
+                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRec(item._id)}
+                              aria-label={`Delete ${item.title}`}
+                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {!isLogged && (
+                            <Button
+                              size="sm"
+                              loading={confirmingRecId === item._id}
+                              leftIcon={CheckCircle2}
+                              onClick={() => handleConfirmRec(item)}
+                            >
+                              Confirm &amp; Log
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
             );
-          }) : (
-            <div className="p-10 text-center text-xs font-semibold text-slate-400">
-              No recurring bills or subscriptions added yet. SIP schedules live in the Investor Cockpit (/assets?tab=sips).
-            </div>
-          )}
+          })}
         </div>
-      </div>
+      ) : (
+        <Card>
+          <EmptyState
+            icon={Repeat}
+            title="No recurring bills yet"
+            description="Add rent, WiFi, SaaS subscriptions, or recurring income for 1-click monthly logging. SIP schedules live in Investor Cockpit."
+            action={
+              <Button leftIcon={Plus} onClick={() => setShowRecForm(true)}>
+                Add Bill
+              </Button>
+            }
+          />
+        </Card>
+      )}
     </div>
   );
 };

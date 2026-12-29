@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Flame, CheckCircle2, Clock, Plus } from 'lucide-react';
+import { Check, Flame, CheckCircle2, Clock, Plus, ArrowUpRight } from 'lucide-react';
 import {
   getHabitTrackingType,
   getHabitDailySummary,
@@ -47,6 +47,7 @@ const TodayProgressCard = ({
         meta,
         streak: habit.streak || 0,
         trackingType: type,
+        detailTo: '/habits',
         raw: habit,
       };
     });
@@ -60,15 +61,15 @@ const TodayProgressCard = ({
       status: task.isUrgent || task.priority === 'High' ? 'urgent' : 'pending',
       meta: task.priority ? `${task.priority} priority` : 'Task',
       streak: 0,
+      detailTo: '/routine?tab=tasks',
       raw: task,
     }));
 
-    if (filter === 'habits') return habitItems.slice(0, 6);
-    if (filter === 'tasks') return taskItems.slice(0, 6);
-    // Mixed view: incomplete habits first, then pending tasks, then completed habits
+    if (filter === 'habits') return habitItems;
+    if (filter === 'tasks') return taskItems;
     const activeHabits = habitItems.filter((i) => !i.isDone);
     const doneHabits = habitItems.filter((i) => i.isDone);
-    return [...activeHabits, ...taskItems, ...doneHabits].slice(0, 6);
+    return [...activeHabits, ...taskItems, ...doneHabits];
   }, [habits, pendingTasks, todayStr, filter]);
 
   const handleRowAction = (item) => {
@@ -84,16 +85,16 @@ const TodayProgressCard = ({
   };
 
   return (
-    <div className="col-span-12 lg:col-span-6 bento-card p-5 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[16px] font-bold text-[#141522] dark:text-white">Today&apos;s Progress</h2>
-          <p className="text-[11.5px] text-slate-400 mt-0.5">
-            Active habits &amp; priority tasks for today
+    <div className="col-span-12 lg:col-span-6 h-full bento-card p-5 sm:p-6 flex flex-col justify-between gap-4 min-w-0">
+      <div className="flex items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
+          <h2 className="text-[15.5px] font-bold text-ink tracking-tight">Today&apos;s Progress</h2>
+          <p className="text-[12px] text-ink-muted mt-0.5 truncate">
+            Active habits &amp; priority tasks — click to check off or log
           </p>
         </div>
 
-        <div className="inline-flex items-center p-0.5 rounded-full bento-tint border border-slate-200/50 dark:border-slate-700/60 shrink-0">
+        <div className="inline-flex items-center p-0.5 rounded-full bg-subtle border border-line shrink-0">
           {[
             { id: 'all', label: 'All' },
             { id: 'habits', label: 'Habits' },
@@ -103,10 +104,10 @@ const TodayProgressCard = ({
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all duration-150 ${
                 filter === tab.id
-                  ? 'bg-white dark:bg-[#161C29] text-[#141522] dark:text-white shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-[#141522] dark:hover:text-white'
+                  ? 'bg-surface text-ink shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               {tab.label}
@@ -116,75 +117,89 @@ const TodayProgressCard = ({
       </div>
 
       {items.length > 0 ? (
-        <div className="space-y-3">
+        <div className="flex-1 overflow-y-auto max-h-[268px] pr-1 space-y-1.5">
           {items.map((item) => {
             const barColor = item.isDone
               ? 'bg-[#2DD4BF]'
               : item.status === 'over' || item.status === 'urgent'
               ? 'bg-[#FB7185]'
-              : 'bg-[#2563EB]';
+              : 'bg-accent';
 
             return (
               <div
                 key={item.id}
-                className="flex items-center gap-3.5 p-2.5 -mx-2 rounded-2xl hover:bg-[#EEF3FB]/60 dark:hover:bg-[#1D2638]/60 transition-colors"
+                className="group flex items-center gap-3 px-2.5 py-2 rounded-2xl hover:bg-subtle/65 transition-colors"
               >
                 <button
                   type="button"
                   onClick={() => handleRowAction(item)}
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all active:scale-95 ${
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     item.isDone
                       ? 'bg-[#2DD4BF]/20 text-[#0D9488] dark:text-[#2DD4BF]'
-                      : 'bento-tint text-slate-400 hover:bg-[#2563EB] hover:text-white'
+                      : 'bg-subtle text-ink-muted border border-line/70 hover:bg-accent hover:border-accent hover:text-white'
                   }`}
                   aria-label={item.kind === 'habit' && item.trackingType !== 'boolean' ? `Log ${item.title}` : `Toggle ${item.title}`}
+                  title={item.kind === 'habit' && item.trackingType !== 'boolean' ? 'Log value' : 'Toggle complete'}
                 >
                   {item.isDone ? (
-                    <Check size={14} strokeWidth={2.5} />
+                    <Check size={14} strokeWidth={2.75} />
                   ) : item.kind === 'habit' && item.trackingType !== 'boolean' ? (
                     <Plus size={14} strokeWidth={2.5} />
                   ) : (
-                    <Check size={13} className="opacity-40" />
+                    <Check size={13} className="opacity-35" />
                   )}
                 </button>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className={`text-[13px] font-semibold truncate ${
-                        item.isDone ? 'text-slate-400 line-through' : 'text-[#141522] dark:text-slate-100'
-                      }`}>
+                      <span
+                        title={item.title}
+                        className={`text-[13px] font-semibold truncate transition-colors ${
+                          item.isDone ? 'text-ink-muted line-through' : 'text-ink'
+                        }`}
+                      >
                         {item.title}
                       </span>
-                      <span className={`hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase shrink-0 ${
-                        item.kind === 'habit'
-                          ? 'bg-[#EEF3FB] dark:bg-[#1D2638] text-[#2563EB]'
-                          : 'bg-[#FB7185]/15 text-[#E11D48] dark:text-[#FB7185]'
-                      }`}>
+                      <span
+                        className={`hidden sm:inline-flex px-1.5 py-0.5 rounded-md text-[9.5px] font-semibold uppercase shrink-0 ${
+                          item.kind === 'habit'
+                            ? 'bg-accent-soft text-accent'
+                            : 'bg-negative-soft text-negative'
+                        }`}
+                      >
                         {item.kind}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
                       {item.streak > 0 && (
-                        <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-amber-500 tabular">
+                        <span className="num inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-warning">
                           <Flame size={11} /> {item.streak}d
                         </span>
                       )}
-                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular w-8 text-right">
+                      <span className="num text-[11px] font-semibold text-ink-secondary w-8 text-right">
                         {item.pct}%
                       </span>
+                      <Link
+                        to={item.detailTo}
+                        title="Open details"
+                        aria-label={`Open ${item.title} details`}
+                        className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-surface transition-all"
+                      >
+                        <ArrowUpRight size={13} />
+                      </Link>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3 mt-1.5">
-                    <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="flex-1 h-1.5 rounded-full bg-subtle overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-                        style={{ width: `${item.kind === 'task' && !item.isDone ? 10 : item.pct}%` }}
+                        className={`h-full rounded-full transition-all duration-300 ease-out ${barColor}`}
+                        style={{ width: `${item.kind === 'task' && !item.isDone ? 8 : item.pct}%` }}
                       />
                     </div>
-                    <span className="text-[10.5px] text-slate-400 truncate max-w-[140px]">
+                    <span title={item.meta} className="num text-[10.5px] text-ink-muted truncate max-w-[148px]">
                       {item.meta}
                     </span>
                   </div>
@@ -195,20 +210,20 @@ const TodayProgressCard = ({
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
-          <div className="w-10 h-10 rounded-2xl bento-tint text-[#2563EB] flex items-center justify-center mb-2">
+          <div className="w-10 h-10 rounded-2xl bg-subtle border border-line text-accent flex items-center justify-center mb-2">
             {filter === 'tasks' ? <Clock size={18} /> : <CheckCircle2 size={18} />}
           </div>
-          <p className="text-[13px] font-semibold text-[#141522] dark:text-white">Nothing queued here</p>
-          <p className="text-[11.5px] text-slate-400 mt-0.5">Add habits or tasks to track daily progress.</p>
+          <p className="text-[13px] font-semibold text-ink">Nothing queued here</p>
+          <p className="text-[11.5px] text-ink-muted mt-0.5">Add habits or tasks to track daily progress.</p>
         </div>
       )}
 
-      <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/70 text-[11.5px] font-semibold">
-        <Link to="/habits" className="text-slate-400 hover:text-[#2563EB] transition-colors">
-          Manage habits →
+      <div className="flex items-center justify-between pt-2.5 border-t border-line/70 text-[11.5px] font-semibold shrink-0">
+        <Link to="/habits" className="text-ink-muted hover:text-accent transition-colors inline-flex items-center gap-1">
+          Manage habits <ArrowUpRight size={12} />
         </Link>
-        <Link to="/routine?tab=tasks" className="text-[#2563EB] hover:underline">
-          View all tasks →
+        <Link to="/routine?tab=tasks" className="text-accent hover:underline inline-flex items-center gap-1">
+          View all tasks <ArrowUpRight size={12} />
         </Link>
       </div>
     </div>

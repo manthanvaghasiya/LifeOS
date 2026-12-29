@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
-import { Check, Plus, Trash2, CheckSquare, Calendar, Sparkles } from 'lucide-react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
+import { Check, Plus, Trash2, Pencil, CheckSquare, Calendar, Sparkles } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
 import { Card, Badge, Button, EmptyState } from '../ui/ds';
 import { PRIORITY_RANK } from '../routines/routineConstants';
+import TaskForm from '../goals/TaskForm';
 
 const PRIORITY_DOT = {
   High: 'bg-negative',
@@ -14,7 +15,8 @@ const PRIORITY_DOT = {
 
 /**
  * UnifiedTasksTab — Linear-style clean rows:
- * Inline quick-add bar at the top, hairline rows with checkbox, title, goal/business tag, due date & priority dot.
+ * Inline quick-add bar at the top, hairline rows with circular checkbox, bold title,
+ * right-aligned metadata cluster (Goal pill, due date with overdue rose tint, priority dot, hover-revealed edit/delete).
  */
 const UnifiedTasksTab = ({
   tasks = [],
@@ -23,9 +25,11 @@ const UnifiedTasksTab = ({
   setRoutineItems,
   shortTermGoals = [],
   onRefreshUser,
+  addSignal = 0,
 }) => {
   const toast = useToast();
-  const [filter, setFilter] = useState('all'); // 'all' | 'goal' | 'business' | 'urgent' | 'completed'
+  const [filter, setFilter] = useState('all'); // 'all' | 'today' | 'upcoming' | 'high' | 'business' | 'completed'
+  const quickInputRef = useRef(null);
 
   // Inline quick-add bar state
   const [draftTitle, setDraftTitle] = useState('');
@@ -34,6 +38,21 @@ const UnifiedTasksTab = ({
   const [draftDue, setDraftDue] = useState('');
   const [draftGoalId, setDraftGoalId] = useState('');
   const [adding, setAdding] = useState(false);
+
+  // Edit / New modal state
+  const [editRow, setEditRow] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (addSignal > 0) {
+      quickInputRef.current?.focus();
+    }
+  }, [addSignal]);
+
+  const todayStr = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, []);
 
   const handleQuickAdd = async (e) => {
     e.preventDefault();
@@ -64,10 +83,55 @@ const UnifiedTasksTab = ({
       setDraftTitle('');
       setDraftDue('');
       setDraftGoalId('');
+      quickInputRef.current?.focus();
     } catch {
       toast.error('Failed to add task.');
     } finally {
       setAdding(false);
+    }
+  };
+
+  const handleModalSave = async (payload, existing) => {
+    if (existing) {
+      if (existing.kind === 'business') {
+        const res = await API.put(`/routines/${existing._id}`, {
+          title: payload.title,
+          priority: payload.priority,
+          dueDate: payload.dueDate || null,
+        });
+        setRoutineItems((prev) => prev.map((i) => (i._id === existing._id ? res.data : i)));
+        toast.success('Business task updated.');
+      } else {
+        const res = await API.put(`/tasks/${existing._id}`, {
+          title: payload.title,
+          priority: payload.priority,
+          isUrgent: Boolean(payload.isUrgent),
+          dueDate: payload.dueDate || null,
+          linkedGoal: payload.linkedGoalId || null,
+        });
+        setTasks((prev) => prev.map((t) => (t._id === existing._id ? res.data : t)));
+        toast.success('Task updated.');
+      }
+    } else if (payload.kind === 'business') {
+      const res = await API.post('/routines', {
+        title: payload.title,
+        kind: 'general',
+        category: 'General',
+        priority: payload.priority,
+        dueDate: payload.dueDate || null,
+      });
+      setRoutineItems((prev) => [res.data, ...prev]);
+      toast.success('Business task added.');
+    } else {
+      const res = await API.post('/tasks', {
+        title: payload.title,
+        priority: payload.priority,
+        isUrgent: Boolean(payload.isUrgent),
+        dueDate: payload.dueDate || null,
+        linkedGoal: payload.linkedGoalId || null,
+      });
+      setTasks((prev) => [res.data, ...prev]);
+      toast.success('Task added.');
     }
   };
 
@@ -122,7 +186,7 @@ const UnifiedTasksTab = ({
     }
   };
 
-  const normalizedRows = useMemo(() => {
+  const allNormalized = useMemo(() => {
     const goalRows = tasks.map((t) => ({
       _id: t._id,
       kind: 'goal',
@@ -131,6 +195,8 @@ const UnifiedTasksTab = ({
       priority: t.isUrgent ? 'High' : (t.priority || 'Medium'),
       isUrgent: Boolean(t.isUrgent),
       dueDate: t.dueDate || null,
+      dueKey: t.dueDate ? new Date(t.dueDate).toISOString().slice(0, 10) : null,
+      linkedGoal: t.linkedGoal || null,
       tagLabel: t.linkedGoal?.title || null,
     }));
 
@@ -142,49 +208,57 @@ const UnifiedTasksTab = ({
       priority: b.priority || 'Medium',
       isUrgent: b.priority === 'High',
       dueDate: b.dueDate || null,
+      dueKey: b.dueDate ? new Date(b.dueDate).toISOString().slice(0, 10) : null,
+      linkedGoal: null,
       tagLabel: 'Business',
     }));
 
-    const all = [...goalRows, ...bizRows];
-    return all
+    return [...goalRows, ...bizRows];
+  }, [tasks, businessTasks]);
+
+  const normalizedRows = useMemo(() => {
+    return allNormalized
       .filter((r) => {
         if (filter === 'completed') return r.done;
-        if (filter === 'goal') return !r.done && r.kind === 'goal';
-        if (filter === 'business') return !r.done && r.kind === 'business';
-        if (filter === 'urgent') return !r.done && (r.isUrgent || r.priority === 'High');
-        return !r.done;
+        if (r.done) return false;
+        if (filter === 'today') return r.dueKey && r.dueKey <= todayStr;
+        if (filter === 'upcoming') return r.dueKey && r.dueKey > todayStr;
+        if (filter === 'high') return r.isUrgent || r.priority === 'High';
+        if (filter === 'business') return r.kind === 'business';
+        return true;
       })
       .sort((a, b) => {
         if (a.isUrgent !== b.isUrgent) return a.isUrgent ? -1 : 1;
         return (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2);
       });
-  }, [tasks, businessTasks, filter]);
+  }, [allNormalized, filter, todayStr]);
 
-  const counts = {
-    all: tasks.filter((t) => !t.isCompleted).length + businessTasks.filter((t) => !t.isCompleted).length,
-    goal: tasks.filter((t) => !t.isCompleted).length,
-    business: businessTasks.filter((t) => !t.isCompleted).length,
-    urgent:
-      tasks.filter((t) => !t.isCompleted && (t.isUrgent || t.priority === 'High')).length +
-      businessTasks.filter((t) => !t.isCompleted && t.priority === 'High').length,
-    completed: tasks.filter((t) => t.isCompleted).length + businessTasks.filter((t) => t.isCompleted).length,
-  };
-
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const counts = useMemo(() => {
+    const open = allNormalized.filter((r) => !r.done);
+    return {
+      all: open.length,
+      today: open.filter((r) => r.dueKey && r.dueKey <= todayStr).length,
+      upcoming: open.filter((r) => r.dueKey && r.dueKey > todayStr).length,
+      high: open.filter((r) => r.isUrgent || r.priority === 'High').length,
+      business: open.filter((r) => r.kind === 'business').length,
+      completed: allNormalized.filter((r) => r.done).length,
+    };
+  }, [allNormalized, todayStr]);
 
   return (
     <div className="space-y-4">
-      {/* Inline Quick-Add Bar at the Top */}
+      {/* Sleek Inline Quick-Add Input Bar */}
       <Card padding="sm">
         <form onSubmit={handleQuickAdd} className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <div className="flex items-center gap-2 flex-1 min-w-0 px-2.5 h-10 rounded-[10px] bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
+          <div className="flex items-center gap-2 flex-1 min-w-0 px-3 h-10 rounded-[10px] bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
             <Plus className="w-4 h-4 text-ink-muted shrink-0" />
             <input
+              ref={quickInputRef}
               type="text"
               placeholder="Add a task and press Enter..."
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
-              className="flex-1 min-w-0 bg-transparent text-[13.5px] text-ink placeholder:text-ink-muted outline-none"
+              className="flex-1 min-w-0 bg-transparent text-[13.5px] font-medium text-ink placeholder:text-ink-muted outline-none"
             />
           </div>
 
@@ -249,26 +323,34 @@ const UnifiedTasksTab = ({
         </form>
       </Card>
 
-      {/* Filter Pills */}
+      {/* Grouping / Filter Pills */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         {[
-          { id: 'all', label: `All (${counts.all})` },
-          { id: 'goal', label: `Personal (${counts.goal})` },
-          { id: 'business', label: `Business (${counts.business})` },
-          { id: 'urgent', label: `Urgent (${counts.urgent})` },
-          { id: 'completed', label: `Completed (${counts.completed})` },
+          { id: 'all', label: 'All Open', count: counts.all },
+          { id: 'today', label: 'Today', count: counts.today },
+          { id: 'upcoming', label: 'Upcoming', count: counts.upcoming },
+          { id: 'high', label: 'High Priority', count: counts.high },
+          { id: 'business', label: 'Business', count: counts.business },
+          { id: 'completed', label: 'Completed', count: counts.completed },
         ].map((chip) => (
           <button
             key={chip.id}
             type="button"
             onClick={() => setFilter(chip.id)}
-            className={`num h-8 px-3 rounded-full text-[12px] font-medium whitespace-nowrap border transition-colors ${
+            className={`num h-8 px-3 rounded-full text-[12px] font-medium whitespace-nowrap border inline-flex items-center gap-1.5 transition-colors ${
               filter === chip.id
                 ? 'bg-ink text-surface border-ink'
-                : 'bg-surface text-ink-secondary border-line hover:text-ink'
+                : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'
             }`}
           >
-            {chip.label}
+            <span>{chip.label}</span>
+            <span
+              className={`num text-[10px] font-semibold px-1.5 py-0.5 rounded-full leading-none ${
+                filter === chip.id ? 'bg-surface/20 text-surface' : 'bg-subtle text-ink-muted'
+              }`}
+            >
+              {chip.count}
+            </span>
           </button>
         ))}
       </div>
@@ -278,26 +360,27 @@ const UnifiedTasksTab = ({
         {normalizedRows.length > 0 ? (
           <div className="divide-y divide-line">
             {normalizedRows.map((row) => {
-              const dueStr = row.dueDate ? new Date(row.dueDate).toISOString().slice(0, 10) : null;
-              const isOverdue = dueStr && dueStr < todayStr && !row.done;
+              const isOverdue = row.dueKey && row.dueKey < todayStr && !row.done;
               return (
                 <div
                   key={`${row.kind}-${row._id}`}
                   className="group px-4 sm:px-5 py-3 flex items-center gap-3 hover:bg-subtle/50 transition-colors"
                 >
+                  {/* Circular Checkbox with smooth completion animation */}
                   <button
                     type="button"
                     onClick={() => handleToggle(row)}
                     aria-label={`Toggle ${row.title}`}
-                    className={`w-5 h-5 rounded-[6px] border flex items-center justify-center shrink-0 transition-all active:scale-90 ${
+                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all duration-150 active:scale-90 ${
                       row.done
                         ? 'bg-positive border-positive text-white'
                         : 'border-line bg-surface hover:border-accent'
                     }`}
                   >
-                    {row.done && <Check className="w-3 h-3" strokeWidth={2.8} />}
+                    {row.done && <Check className="w-3 h-3" strokeWidth={3} />}
                   </button>
 
+                  {/* Minimal Priority Indicator */}
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                       row.done ? 'bg-ink-muted/30' : (PRIORITY_DOT[row.priority] || PRIORITY_DOT.Medium)
@@ -305,25 +388,33 @@ const UnifiedTasksTab = ({
                     title={`${row.priority} priority`}
                   />
 
+                  {/* Bold Scannable Title */}
                   <span
                     className={`flex-1 min-w-0 text-[13.5px] truncate transition-all ${
-                      row.done ? 'line-through text-ink-muted' : 'font-medium text-ink'
+                      row.done ? 'line-through text-ink-muted' : 'font-semibold text-ink'
                     }`}
+                    title={row.title}
                   >
                     {row.title}
                   </span>
 
+                  {/* Right-aligned Metadata Cluster */}
                   <div className="flex items-center gap-2 shrink-0">
                     {row.tagLabel && (
-                      <Badge tone={row.kind === 'business' ? 'warning' : 'accent'} className="hidden sm:inline-flex max-w-[140px] truncate">
+                      <Badge
+                        tone={row.kind === 'business' ? 'warning' : 'accent'}
+                        className="hidden sm:inline-flex max-w-[150px] truncate"
+                      >
                         {row.tagLabel}
                       </Badge>
                     )}
 
                     {row.dueDate && (
                       <span
-                        className={`num inline-flex items-center gap-1 text-[11.5px] ${
-                          isOverdue ? 'text-negative font-medium' : 'text-ink-muted'
+                        className={`num inline-flex items-center gap-1 text-[11.5px] whitespace-nowrap ${
+                          isOverdue
+                            ? 'px-2 py-0.5 rounded-md bg-negative-soft text-negative font-semibold'
+                            : 'text-ink-muted'
                         }`}
                       >
                         <Calendar className="w-3 h-3 hidden sm:inline" />
@@ -331,14 +422,27 @@ const UnifiedTasksTab = ({
                       </span>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(row)}
-                      aria-label={`Delete ${row.title}`}
-                      className="w-7 h-7 rounded-lg text-ink-muted opacity-60 sm:opacity-0 sm:group-hover:opacity-100 hover:text-negative hover:bg-negative-soft inline-flex items-center justify-center transition-all"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-0.5 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditRow(row);
+                          setModalOpen(true);
+                        }}
+                        aria-label={`Edit ${row.title}`}
+                        className="w-7 h-7 rounded-lg text-ink-muted hover:text-accent hover:bg-subtle inline-flex items-center justify-center transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(row)}
+                        aria-label={`Delete ${row.title}`}
+                        className="w-7 h-7 rounded-lg text-ink-muted hover:text-negative hover:bg-negative-soft inline-flex items-center justify-center transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -352,6 +456,15 @@ const UnifiedTasksTab = ({
           />
         )}
       </Card>
+
+      <TaskForm
+        isModal
+        isOpen={modalOpen}
+        onClose={() => { setModalOpen(false); setEditRow(null); }}
+        initialData={editRow}
+        shortTermGoals={shortTermGoals}
+        onSaveTask={handleModalSave}
+      />
     </div>
   );
 };

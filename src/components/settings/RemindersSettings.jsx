@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Bell, Send, Save, Smartphone, Server, CheckCircle2, Loader2 } from 'lucide-react';
+import { Bell, Send, Save, Smartphone, Server, CheckCircle2 } from 'lucide-react';
 import MaterialSwitch from '../ui/MaterialSwitch';
+import { Card, Badge, Button, Input } from '../ui/ds';
 import {
   loadReminderSettings,
   syncScheduledReminders,
   sendTestReminder,
-  isNativeNotifications
+  isNativeNotifications,
 } from '../../utils/reminders';
 import { getConfiguredApiBase, setCustomApiBase } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -33,7 +34,7 @@ const RemindersSettings = () => {
       if (result.mode === 'native') {
         toast.success(`Scheduled ${result.scheduled} native daily reminders!`);
       } else {
-        toast.success(`Saved ${result.scheduled} reminder preferences (full background alarms active in Android app).`);
+        toast.success(`Saved ${result.scheduled} reminder preferences (native alarms active in Android app).`);
       }
     } catch (err) {
       toast.error(err.message || 'Could not schedule reminders.');
@@ -60,57 +61,69 @@ const RemindersSettings = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Status Banner */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-5 animate-fade-in">
+      {/* Platform Status Banner */}
+      <Card
+        padding="md"
+        className="bg-accent-soft/50 border-accent/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-blue-600 text-white shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-accent text-white flex items-center justify-center shrink-0">
             <Smartphone className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-              {isNative ? 'Native Capacitor Mode Active' : 'Web Browser Preview'}
-              {isNative && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-[14px] font-semibold text-ink">
+                {isNative ? 'Native Capacitor Mode' : 'Web Browser Preview'}
+              </h3>
+              <Badge tone={isNative ? 'success' : 'accent'}>
+                {isNative && <CheckCircle2 className="w-3 h-3" />}
+                {isNative ? 'Active' : 'Saved locally'}
+              </Badge>
+            </div>
+            <p className="text-[12px] text-ink-secondary mt-0.5">
               {isNative
                 ? 'Local notifications repeat daily natively even when the app is closed.'
-                : 'Settings are saved here and automatically activate as real native alarms inside the Android APK.'}
+                : 'Schedules are saved here and automatically activate as real alarms inside the Android APK.'}
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={testing}
+          leftIcon={Send}
           onClick={handleTest}
-          disabled={testing}
-          className="px-4 py-2 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95 disabled:opacity-60"
+          className="shrink-0"
         >
-          {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-          <span>Test Alert</span>
-        </button>
-      </div>
+          Test Alert
+        </Button>
+      </Card>
 
-      {/* Daily Reminder Switches */}
-      <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-        <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+      {/* Daily Reminder Horizontal Preference Rows */}
+      <Card className="overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-line flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Bell className="w-5 h-5 text-blue-500" />
+            <h2 className="text-[16px] font-semibold text-ink inline-flex items-center gap-2">
+              <Bell className="w-4 h-4 text-accent" />
               Daily Reminders
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-[12px] text-ink-muted mt-0.5">
               Stay consistent with business routine, water, IPO check &amp; evening Khata.
             </p>
           </div>
         </div>
 
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="divide-y divide-line">
           {reminders.map((item) => (
-            <div key={item.id} className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div
+              key={item.id}
+              className="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
               <div className="min-w-0 flex-1">
-                <div className="font-bold text-sm text-slate-900 dark:text-white">{item.title}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{item.body}</div>
+                <div className="font-semibold text-[13.5px] text-ink">{item.title}</div>
+                <div className="text-[12px] text-ink-muted mt-0.5">{item.body}</div>
               </div>
 
               <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
@@ -119,57 +132,52 @@ const RemindersSettings = () => {
                   value={item.time}
                   onChange={(e) => updateTime(item.id, e.target.value)}
                   disabled={!item.enabled}
-                  className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 outline-none disabled:opacity-40"
+                  aria-label={`${item.title} time`}
+                  className="num h-9 px-3 rounded-[9px] bg-subtle border border-line text-[12.5px] font-medium text-ink outline-none focus:border-accent disabled:opacity-40"
                 />
                 <MaterialSwitch
                   checked={item.enabled}
                   onChange={(val) => toggleReminder(item.id, val)}
-                  activeColor="bg-blue-600"
+                  activeColor="bg-accent"
                 />
               </div>
             </div>
           ))}
         </div>
 
-        <div className="p-4 sm:p-5 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-          <button
-            type="button"
-            onClick={handleSaveReminders}
-            disabled={saving}
-            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-2 transition active:scale-95 disabled:opacity-60"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>Save &amp; Schedule Reminders</span>
-          </button>
+        <div className="px-5 sm:px-6 py-3.5 bg-subtle/40 border-t border-line flex justify-end">
+          <Button size="sm" loading={saving} leftIcon={Save} onClick={handleSaveReminders}>
+            Save &amp; Schedule Reminders
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Native Server Endpoint Configuration */}
-      <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-3">
+      <Card padding="md" className="space-y-3">
         <div className="flex items-center gap-2">
-          <Server className="w-4 h-4 text-slate-400" />
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Backend API URL (Mobile App)</h3>
+          <Server className="w-4 h-4 text-ink-muted" />
+          <h3 className="text-[14px] font-semibold text-ink">Backend API URL (Mobile App)</h3>
         </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          When running inside the Android APK, point this to your deployed Vercel backend URL (e.g. <code className="text-[11px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">https://your-app.vercel.app/api</code>).
+        <p className="text-[12px] text-ink-secondary">
+          When running inside the Android APK, point this to your deployed Vercel backend URL (e.g.{' '}
+          <code className="text-[11px] bg-subtle px-1.5 py-0.5 rounded border border-line">
+            https://your-app.vercel.app/api
+          </code>
+          ).
         </p>
         <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            type="text"
+          <Input
             value={apiBaseInput}
             onChange={(e) => setApiBaseInput(e.target.value)}
             placeholder="https://your-app.vercel.app/api"
-            className="flex-1 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 outline-none"
+            className="flex-1"
+            inputClassName="font-mono text-[12.5px]"
           />
-          <button
-            type="button"
-            onClick={handleSaveApiBase}
-            className="px-5 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl text-xs font-bold hover:opacity-90 transition active:scale-95"
-          >
+          <Button variant="secondary" onClick={handleSaveApiBase} className="shrink-0">
             Apply URL
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

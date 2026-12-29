@@ -2,10 +2,7 @@ import React, { useState } from 'react';
 import PublicNavbar from '../components/landing/PublicNavbar';
 import PublicFooter from '../components/landing/PublicFooter';
 import { Mail, MapPin, Send, Check } from 'lucide-react';
-
-const ease = 'ease-[cubic-bezier(0.22,1,0.36,1)]';
-const fieldClass =
-  'w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all duration-300';
+import { Card, Input, Button } from '../components/ui/ds';
 
 const Contact = () => {
   const [submitted, setSubmitted] = useState(false);
@@ -17,100 +14,88 @@ const Contact = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-white transition-colors duration-500">
+    <div className="min-h-screen bg-canvas text-ink transition-colors duration-200">
       <PublicNavbar />
 
-      <main className="pt-36 pb-24 px-6">
+      <main className="pt-32 pb-24 px-5 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto">
-          {/* Header */}
-          <div className="text-center mb-16">
-            <h1 className="text-5xl md:text-7xl font-black tracking-tight mb-5" style={{ lineHeight: '1.02' }}>
+          <div className="text-center mb-14">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent mb-3">
+              Contact
+            </p>
+            <h1 className="text-[42px] md:text-[56px] font-bold tracking-[-0.03em] leading-[1.05] mb-4">
               Get in touch.
             </h1>
-            <p className="text-lg text-slate-500 dark:text-slate-400 font-light max-w-xl mx-auto">
-              Have a question or want to say hi? We'd love to hear from you.
+            <p className="text-[16px] text-ink-secondary max-w-xl mx-auto">
+              Questions, feedback, or feature requests? We reply within 24 hours.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-            {/* Form */}
-            <div className="lg:col-span-3">
-              <form onSubmit={handleSubmit} className="bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 rounded-3xl p-6 lg:p-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div>
-                    <label htmlFor="contact-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                      Name
-                    </label>
-                    <input id="contact-name" type="text" required placeholder="Your name" className={fieldClass} />
-                  </div>
-                  <div>
-                    <label htmlFor="contact-email" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                      Email
-                    </label>
-                    <input id="contact-email" type="email" required placeholder="you@example.com" className={fieldClass} />
-                  </div>
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <Card padding="lg" className="lg:col-span-3">
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input id="contact-name" label="Name" required placeholder="Your name" />
+                  <Input id="contact-email" label="Email" type="email" required placeholder="you@example.com" />
                 </div>
 
-                <div className="mb-8">
-                  <label htmlFor="contact-message" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="contact-message" className="block text-[12px] font-medium text-ink-secondary">
                     Message
                   </label>
-                  <textarea id="contact-message" rows="5" required placeholder="How can we help?" className={`${fieldClass} resize-none`} />
+                  <textarea
+                    id="contact-message"
+                    rows={5}
+                    required
+                    placeholder="How can we help?"
+                    className="w-full px-3.5 py-2.5 rounded-[10px] bg-surface border border-line text-[14px] text-ink placeholder:text-ink-muted outline-none resize-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
+                  />
                 </div>
 
-                <button
+                <Button
                   type="submit"
-                  className={`w-full py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-300 ${ease} focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
-                    submitted
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 hover:-translate-y-0.5'
-                  }`}
+                  leftIcon={submitted ? Check : Send}
+                  className={`w-full ${submitted ? '!bg-positive' : ''}`}
                 >
-                  {submitted ? (
-                    <><Check className="w-4 h-4" /> Message Sent</>
-                  ) : (
-                    <>Send Message <Send className="w-4 h-4" /></>
-                  )}
-                </button>
+                  {submitted ? 'Message Sent' : 'Send Message'}
+                </Button>
               </form>
-            </div>
+            </Card>
 
-            {/* Sidebar */}
-            <div className="lg:col-span-2 space-y-6">
-              <div className="bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 rounded-2xl p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200/50 dark:border-blue-500/15 flex items-center justify-center">
-                    <Mail className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <div className="lg:col-span-2 space-y-4">
+              <Card padding="md" className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">Email us</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500">We reply within 24 hours</p>
+                    <p className="text-[13.5px] font-semibold text-ink">Email us</p>
+                    <p className="text-[12px] text-ink-muted">We reply within 24 hours</p>
                   </div>
                 </div>
-                <a href="mailto:support@lifeos.app" className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline">
+                <a href="mailto:support@lifeos.app" className="block text-[13.5px] text-accent font-medium hover:underline">
                   support@lifeos.app
                 </a>
-              </div>
+              </Card>
 
-              <div className="bg-white dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 rounded-2xl p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/50 dark:border-emerald-500/15 flex items-center justify-center">
-                    <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Card padding="md" className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-positive-soft text-positive flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">Location</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500">Where we're based</p>
+                    <p className="text-[13.5px] font-semibold text-ink">Location</p>
+                    <p className="text-[12px] text-ink-muted">Where we are based</p>
                   </div>
                 </div>
-                <p className="text-sm text-slate-600 dark:text-slate-300 font-medium">Surat, Gujarat, India</p>
-              </div>
+                <p className="text-[13.5px] text-ink-secondary font-medium">Surat, Gujarat, India</p>
+              </Card>
 
-              <div className="bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 rounded-2xl p-6">
-                <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Whether you need help setting up your LifeOS, have a feature request, or just want to
-                  chat about personal growth — we're all ears.
+              <Card variant="subtle" padding="md">
+                <p className="text-[13px] text-ink-secondary leading-relaxed">
+                  Whether you need help setting up your LifeOS workspace, importing data, or suggesting a new workflow — we are always happy to chat.
                 </p>
-              </div>
+              </Card>
             </div>
           </div>
         </div>

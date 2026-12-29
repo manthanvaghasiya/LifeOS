@@ -12,6 +12,13 @@ const TYPE_ICONS = {
   text: FileText,
 };
 
+const FREQUENCY_PRESETS = [
+  { label: 'Daily (30d)', days: 30 },
+  { label: '21d Sprint', days: 21 },
+  { label: 'Weekdays (22d)', days: 22 },
+  { label: '3× / wk (12d)', days: 12 },
+];
+
 const HabitForm = ({
   handleSubmit,
   newHabit,
@@ -26,7 +33,7 @@ const HabitForm = ({
   setUnit,
   editId,
   cancelEdit,
-  submitting
+  submitting,
 }) => {
   const currentTypeConfig = TRACKING_TYPES.find((t) => t.id === trackingType) || TRACKING_TYPES[0];
   const needsDailyGoal = trackingType === 'target' || trackingType === 'limit';
@@ -64,15 +71,17 @@ const HabitForm = ({
                 aria-pressed={isActive}
                 className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-all duration-150 active:scale-[0.98] ${
                   isActive
-                    ? 'bg-accent-soft border-accent/40 text-accent shadow-xs'
+                    ? 'bg-accent-soft border-accent/45 text-accent shadow-xs'
                     : 'bg-subtle border-line text-ink-secondary hover:border-accent/30 hover:text-ink'
                 }`}
               >
-                <Icon
-                  className={`w-4 h-4 mt-0.5 shrink-0 ${
-                    isActive ? 'text-accent' : 'text-ink-muted'
+                <span
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    isActive ? 'bg-accent text-white' : 'bg-surface border border-line text-ink-muted'
                   }`}
-                />
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </span>
                 <div className="min-w-0">
                   <div
                     className={`text-[12px] font-semibold leading-tight ${
@@ -113,7 +122,7 @@ const HabitForm = ({
         />
       </div>
 
-      {/* Daily Goal / Limit + Unit (for Target & Reduce modes) */}
+      {/* Daily Goal / Limit + Unit */}
       {needsDailyGoal && (
         <div className="space-y-2.5 animate-fade-in">
           <div className="grid grid-cols-2 gap-2.5">
@@ -155,7 +164,6 @@ const HabitForm = ({
             </div>
           </div>
 
-          {/* Quick Unit Chips */}
           <div className="flex flex-wrap gap-1.5">
             {unitChips.map((chip) => {
               const selected = unit === chip;
@@ -186,14 +194,33 @@ const HabitForm = ({
         </p>
       )}
 
-      {/* Monthly Target Days */}
-      <div>
+      {/* Monthly Target Days + Frequency Pills */}
+      <div className="space-y-2">
         <label
           htmlFor="habit-monthly-goal"
-          className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1.5"
+          className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider"
         >
-          Monthly Goal
+          Monthly Frequency Target
         </label>
+        <div className="flex flex-wrap gap-1.5">
+          {FREQUENCY_PRESETS.map((preset) => {
+            const active = Number(newTarget) === preset.days;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setNewTarget(preset.days)}
+                className={`num px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                  active
+                    ? 'bg-ink text-surface border-ink'
+                    : 'bg-subtle text-ink-secondary border-line hover:text-ink hover:border-accent/40'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
         <div className="flex items-center gap-2.5 bg-surface border border-line rounded-[10px] h-11 md:h-10 px-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
           <Target className="w-4 h-4 text-accent shrink-0" />
           <input

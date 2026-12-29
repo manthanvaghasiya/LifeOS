@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 
 const MAX_WIDTHS = {
   narrow: 'max-w-[960px]',
-  default: 'max-w-[1380px]',
+  default: 'max-w-[1440px]',
   wide: 'max-w-[1440px]',
   full: 'max-w-full',
 };

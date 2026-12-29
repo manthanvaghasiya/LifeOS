@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pencil, Trash2, ArrowRight, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { Pencil, Copy, Trash2, ArrowRight, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { Badge } from '../../ui/ds';
 import { formatCurrency, formatDate } from '../../../utils/helpers';
 import {
@@ -7,20 +7,20 @@ import {
   getTransactionScope,
 } from '../../../utils/transactionFilters';
 
-const DesktopLedgerTable = ({ items = [], selectedSource = 'all', onEdit, onDelete }) => (
+const DesktopLedgerTable = ({ items = [], selectedSource = 'all', onEdit, onDuplicate, onDelete }) => (
   <div className="hidden md:block overflow-x-auto max-h-[64vh]">
     <table className="w-full text-left border-collapse">
-      <thead className="sticky top-0 z-10 bg-surface border-b border-line">
+      <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur-md border-b border-line">
         <tr className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-          <th className="py-3 pl-5 pr-3">Date</th>
+          <th className="py-3 pl-5 pr-3 whitespace-nowrap">Date</th>
           <th className="py-3 px-3">Transaction</th>
-          <th className="py-3 px-3">Category</th>
-          <th className="py-3 px-3">Account</th>
-          <th className="py-3 px-3 text-right">Amount</th>
-          <th className="py-3 pl-3 pr-5 text-right w-24">Actions</th>
+          <th className="py-3 px-3 whitespace-nowrap">Category</th>
+          <th className="py-3 px-3 whitespace-nowrap">Account</th>
+          <th className="py-3 px-3 text-right whitespace-nowrap">Amount</th>
+          <th className="py-3 pl-3 pr-5 text-right w-28 whitespace-nowrap">Actions</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-line">
+      <tbody className="divide-y divide-line/80">
         {items.map((t) => {
           const scope = getTransactionScope(t);
           const source = t.paymentMode === 'Bank' ? (t.bankAccountName || 'Bank') : (t.paymentMode || 'Bank');
@@ -38,15 +38,18 @@ const DesktopLedgerTable = ({ items = [], selectedSource = 'all', onEdit, onDele
           const sign = isIn ? '+' : isOut ? '−' : '';
 
           return (
-            <tr key={t._id} className="group hover:bg-subtle/50 transition-colors">
-              <td className="py-3 pl-5 pr-3 num text-[12.5px] text-ink-secondary whitespace-nowrap">
+            <tr
+              key={t._id}
+              className="group h-[50px] hover:bg-subtle/55 transition-colors duration-100"
+            >
+              <td className="py-2.5 pl-5 pr-3 num text-[12.5px] font-medium text-ink-secondary whitespace-nowrap">
                 {formatDate(t.date)}
               </td>
 
-              <td className="py-3 px-3">
-                <div className="flex items-center gap-2 min-w-0">
+              <td className="py-2.5 px-3">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className={`w-6 h-6 rounded-lg inline-flex items-center justify-center shrink-0 ${
+                    className={`w-7 h-7 rounded-xl inline-flex items-center justify-center shrink-0 ${
                       t.type === 'income'
                         ? 'bg-positive-soft text-positive'
                         : t.type === 'expense'
@@ -62,51 +65,71 @@ const DesktopLedgerTable = ({ items = [], selectedSource = 'all', onEdit, onDele
                       <ArrowRight className="w-3.5 h-3.5" />
                     )}
                   </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-medium text-ink truncate max-w-[260px]">
+                  <div className="min-w-0 flex items-center gap-2">
+                    <span
+                      title={t.title}
+                      className="text-[13.5px] font-medium text-ink truncate max-w-[280px]"
+                    >
                       {t.title}
-                    </div>
+                    </span>
                     {scope === 'business' && (
-                      <span className="text-[10.5px] font-medium text-warning">Business</span>
+                      <span className="px-1.5 py-0.5 rounded bg-warning-soft text-warning text-[9.5px] font-semibold uppercase shrink-0">
+                        Biz
+                      </span>
                     )}
                   </div>
                 </div>
               </td>
 
-              <td className="py-3 px-3 whitespace-nowrap">
+              <td className="py-2.5 px-3 whitespace-nowrap">
                 <Badge tone="neutral">{t.investmentType || t.category}</Badge>
               </td>
 
-              <td className="py-3 px-3 text-[12.5px] text-ink-secondary whitespace-nowrap">
-                {dest ? (
-                  <span className="inline-flex items-center gap-1">
-                    {source} <ArrowRight className="w-3 h-3 text-ink-muted" /> {dest}
-                  </span>
-                ) : (
-                  source
-                )}
+              <td className="py-2.5 px-3 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-subtle/80 text-[12px] font-medium text-ink-secondary">
+                  {dest ? (
+                    <>
+                      {source} <ArrowRight className="w-3 h-3 text-ink-muted" /> {dest}
+                    </>
+                  ) : (
+                    source
+                  )}
+                </span>
               </td>
 
-              <td className={`py-3 px-3 text-right num text-[13.5px] font-semibold whitespace-nowrap ${amtClass}`}>
+              <td className={`py-2.5 px-3 text-right num text-[13.5px] font-semibold whitespace-nowrap ${amtClass}`}>
                 {sign}
                 {formatCurrency(t.amount)}
               </td>
 
-              <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                <div className="inline-flex items-center gap-1 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+              <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                <div className="inline-flex items-center gap-0.5 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
                   <button
                     type="button"
                     onClick={() => onEdit?.(t)}
-                    aria-label="Edit transaction"
-                    className="w-7 h-7 rounded-lg text-ink-muted hover:text-accent hover:bg-subtle inline-flex items-center justify-center"
+                    title="Edit"
+                    aria-label={`Edit ${t.title}`}
+                    className="w-7 h-7 rounded-lg text-ink-muted hover:text-accent hover:bg-surface inline-flex items-center justify-center transition-colors"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
+                  {onDuplicate && (
+                    <button
+                      type="button"
+                      onClick={() => onDuplicate(t)}
+                      title="Duplicate"
+                      aria-label={`Duplicate ${t.title}`}
+                      className="w-7 h-7 rounded-lg text-ink-muted hover:text-accent hover:bg-surface inline-flex items-center justify-center transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onDelete?.(t._id)}
-                    aria-label="Delete transaction"
-                    className="w-7 h-7 rounded-lg text-ink-muted hover:text-negative hover:bg-negative-soft inline-flex items-center justify-center"
+                    title="Delete"
+                    aria-label={`Delete ${t.title}`}
+                    className="w-7 h-7 rounded-lg text-ink-muted hover:text-negative hover:bg-negative-soft inline-flex items-center justify-center transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

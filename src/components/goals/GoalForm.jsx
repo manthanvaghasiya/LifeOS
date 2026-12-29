@@ -126,7 +126,7 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
     <ResponsiveModal
       isOpen
       onClose={onClose}
-      size="sm"
+      size="lg"
       title={isEditing ? 'Refine Goal' : 'New Goal'}
       subtitle="Define what success looks like and set a realistic target date."
       footer={
@@ -159,191 +159,188 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
         noValidate
         className="space-y-5"
       >
-        {/* Goal Title */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="goal-title-input"
-              className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary"
-            >
-              Goal Title
-            </label>
-            <span className="num text-[11px] font-medium text-ink-muted">
-              {formData.title.length}/80
-            </span>
-          </div>
-          <div
-            className={`flex items-center gap-2.5 bg-surface border rounded-xl h-11 px-3.5 transition-all duration-150 ${
-              titleInvalid
-                ? 'border-negative ring-2 ring-negative/15'
-                : 'border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15'
-            }`}
-          >
-            <Target
-              className={`w-4 h-4 shrink-0 transition-colors ${
-                titleInvalid ? 'text-negative' : 'text-accent'
-              }`}
-              aria-hidden="true"
-            />
-            <input
-              ref={titleInputRef}
-              id="goal-title-input"
-              type="text"
-              maxLength={80}
-              required
-              autoComplete="off"
-              aria-invalid={titleInvalid || undefined}
-              aria-describedby={titleInvalid ? 'goal-form-error' : undefined}
-              value={formData.title}
-              onChange={(e) => {
-                setFormData((prev) => ({ ...prev, title: e.target.value }));
-                if (error) setError('');
-              }}
-              placeholder="e.g. Save ₹10 Lakhs or ship v2.0"
-              className="w-full bg-transparent text-[14px] font-medium text-ink outline-none placeholder:text-ink-muted"
-            />
-          </div>
-        </div>
-
-        {/* Horizon Selector */}
-        <div className="space-y-1.5">
-          <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
-            Horizon
-          </span>
-          <div
-            role="radiogroup"
-            aria-label="Goal horizon"
-            className="grid grid-cols-2 gap-2.5"
-          >
-            {HORIZON_OPTIONS.map((option) => {
-              const Icon = option.icon;
-              const selected = formData.type === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    Haptics.selection?.();
-                    setFormData((prev) => ({ ...prev, type: option.id }));
-                  }}
-                  className={`flex items-start gap-2.5 p-3 rounded-2xl border text-left transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${
-                    selected
-                      ? 'bg-accent-soft border-accent/45 text-accent shadow-xs'
-                      : 'bg-subtle border-line text-ink-secondary hover:border-accent/30 hover:text-ink'
-                  }`}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* LEFT: Goal Title & Horizon */}
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="goal-title-input"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary"
                 >
-                  <span
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                      selected
-                        ? 'bg-accent text-white shadow-[0_4px_10px_rgba(37,99,235,0.28)]'
-                        : 'bg-surface border border-line text-ink-muted'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0">
-                    <span
-                      className={`block text-[13px] font-semibold leading-tight ${
-                        selected ? 'text-accent' : 'text-ink'
-                      }`}
-                    >
-                      {option.label}
-                    </span>
-                    <span
-                      className={`block text-[11px] leading-tight mt-0.5 truncate ${
-                        selected ? 'text-accent/80' : 'text-ink-muted'
-                      }`}
-                    >
-                      {option.hint}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Deadline + Quick Presets */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="goal-deadline-input"
-              className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary"
-            >
-              Target Deadline
-            </label>
-            {daysRemaining !== null && (
-              <span
-                className={`num text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                  daysRemaining < 0
-                    ? 'bg-negative-soft text-negative'
-                    : daysRemaining <= 14
-                    ? 'bg-warning-soft text-warning'
-                    : 'bg-positive-soft text-positive'
+                  Goal Title
+                </label>
+                <span className="num text-[11px] font-medium text-ink-muted">
+                  {formData.title.length}/80
+                </span>
+              </div>
+              <div
+                className={`flex items-center gap-2.5 bg-surface border rounded-xl h-11 px-3.5 transition-all duration-150 ${
+                  titleInvalid
+                    ? 'border-negative ring-2 ring-negative/15'
+                    : 'border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15'
                 }`}
               >
-                {daysRemaining < 0
-                  ? `${Math.abs(daysRemaining)}d past`
-                  : daysRemaining === 0
-                  ? 'Due today'
-                  : `${daysRemaining}d left`}
-              </span>
-            )}
-          </div>
-
-          <div
-            className={`flex items-center gap-2.5 bg-surface border rounded-xl h-11 px-3.5 transition-all duration-150 ${
-              deadlineInvalid
-                ? 'border-negative ring-2 ring-negative/15'
-                : 'border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15'
-            }`}
-          >
-            <Calendar
-              className={`w-4 h-4 shrink-0 ${
-                deadlineInvalid ? 'text-negative' : 'text-ink-muted'
-              }`}
-              aria-hidden="true"
-            />
-            <input
-              id="goal-deadline-input"
-              type="date"
-              required
-              aria-invalid={deadlineInvalid || undefined}
-              aria-describedby={deadlineInvalid ? 'goal-form-error' : undefined}
-              value={formData.deadline}
-              onChange={(e) => {
-                setFormData((prev) => ({ ...prev, deadline: e.target.value }));
-                if (error) setError('');
-              }}
-              className="num w-full bg-transparent text-[14px] font-medium text-ink outline-none cursor-pointer"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            {QUICK_HORIZONS.map((preset) => {
-              const targetDate = addDaysLocal(preset.days);
-              const active = formData.deadline === targetDate;
-              return (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => handleApplyPreset(preset)}
-                  className={`num px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all duration-150 active:scale-95 ${
-                    active
-                      ? 'bg-accent text-white border-accent shadow-xs'
-                      : 'bg-subtle text-ink-secondary border-line hover:border-accent/40 hover:text-accent'
+                <Target
+                  className={`w-4 h-4 shrink-0 transition-colors ${
+                    titleInvalid ? 'text-negative' : 'text-accent'
                   }`}
+                  aria-hidden="true"
+                />
+                <input
+                  ref={titleInputRef}
+                  id="goal-title-input"
+                  type="text"
+                  maxLength={80}
+                  required
+                  autoComplete="off"
+                  value={formData.title}
+                  onChange={(e) => {
+                    setFormData((prev) => ({ ...prev, title: e.target.value }));
+                    if (error) setError('');
+                  }}
+                  placeholder="e.g. Save ₹10 Lakhs or ship v2.0"
+                  className="w-full bg-transparent text-[14px] font-medium text-ink outline-none placeholder:text-ink-muted"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+                Horizon
+              </span>
+              <div role="radiogroup" aria-label="Goal horizon" className="grid grid-cols-2 gap-2.5">
+                {HORIZON_OPTIONS.map((option) => {
+                  const Icon = option.icon;
+                  const selected = formData.type === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        Haptics.selection?.();
+                        setFormData((prev) => ({ ...prev, type: option.id }));
+                      }}
+                      className={`flex items-start gap-2.5 p-3 rounded-2xl border text-left transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        selected
+                          ? 'bg-accent-soft border-accent/45 text-accent shadow-xs'
+                          : 'bg-subtle border-line text-ink-secondary hover:border-accent/30 hover:text-ink'
+                      }`}
+                    >
+                      <span
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                          selected
+                            ? 'bg-accent text-white shadow-[0_4px_10px_rgba(37,99,235,0.28)]'
+                            : 'bg-surface border border-line text-ink-muted'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className={`block text-[13px] font-semibold leading-tight ${selected ? 'text-accent' : 'text-ink'}`}>
+                          {option.label}
+                        </span>
+                        <span className={`block text-[11px] leading-tight mt-0.5 truncate ${selected ? 'text-accent/80' : 'text-ink-muted'}`}>
+                          {option.hint}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT: Target Deadline & Quick Presets */}
+          <div className="space-y-4 lg:pl-6 lg:border-l lg:border-line">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="goal-deadline-input"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary"
                 >
-                  {preset.label}
-                </button>
-              );
-            })}
+                  Target Deadline
+                </label>
+                {daysRemaining !== null && (
+                  <span
+                    className={`num text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                      daysRemaining < 0
+                        ? 'bg-negative-soft text-negative'
+                        : daysRemaining <= 14
+                        ? 'bg-warning-soft text-warning'
+                        : 'bg-positive-soft text-positive'
+                    }`}
+                  >
+                    {daysRemaining < 0
+                      ? `${Math.abs(daysRemaining)}d past`
+                      : daysRemaining === 0
+                      ? 'Due today'
+                      : `${daysRemaining}d left`}
+                  </span>
+                )}
+              </div>
+
+              <div
+                className={`flex items-center gap-2.5 bg-surface border rounded-xl h-11 px-3.5 transition-all duration-150 ${
+                  deadlineInvalid
+                    ? 'border-negative ring-2 ring-negative/15'
+                    : 'border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15'
+                }`}
+              >
+                <Calendar
+                  className={`w-4 h-4 shrink-0 ${deadlineInvalid ? 'text-negative' : 'text-ink-muted'}`}
+                  aria-hidden="true"
+                />
+                <input
+                  id="goal-deadline-input"
+                  type="date"
+                  required
+                  value={formData.deadline}
+                  onChange={(e) => {
+                    setFormData((prev) => ({ ...prev, deadline: e.target.value }));
+                    if (error) setError('');
+                  }}
+                  className="num w-full bg-transparent text-[14px] font-medium text-ink outline-none cursor-pointer"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {QUICK_HORIZONS.map((preset) => {
+                  const targetDate = addDaysLocal(preset.days);
+                  const active = formData.deadline === targetDate;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => handleApplyPreset(preset)}
+                      className={`num px-3 py-1 rounded-full text-[11.5px] font-semibold border transition-all duration-150 active:scale-95 ${
+                        active
+                          ? 'bg-accent text-white border-accent shadow-xs'
+                          : 'bg-subtle text-ink-secondary border-line hover:border-accent/40 hover:text-accent'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-subtle/70 border border-line space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Tip
+              </div>
+              <p className="text-[12px] text-ink-secondary leading-relaxed">
+                {formData.type === 'Short Term'
+                  ? 'Short-term goals can be linked directly to daily Tasks to track real progress percentages.'
+                  : 'Long-term goals stay pinned as strategic milestones. Completed goals auto-remove after 24 hours.'}
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Inline Validation / Server Error */}
         {error && (
           <p
             id="goal-form-error"
@@ -354,7 +351,6 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
           </p>
         )}
 
-        {/* Hidden submit fallback for keyboard Enter */}
         <button type="submit" className="hidden" aria-hidden="true" disabled={submitting}>
           {submitting ? <Loader2 className="w-3 h-3" /> : null}
         </button>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button, EmptyState } from '../components/ui/ds';
@@ -13,6 +13,17 @@ import WeeklyRoutineCard from '../components/dashboard/bento/WeeklyRoutineCard';
 import TodayProgressCard from '../components/dashboard/bento/TodayProgressCard';
 import SpotlightXpCard from '../components/dashboard/bento/SpotlightXpCard';
 import BentoRightMetrics from '../components/dashboard/bento/BentoRightMetrics';
+
+// Lazy-load desktop pulse charts so mobile/Capacitor cold start never parses Recharts on launch
+const FinancialAnalytics = lazy(() => import('../components/dashboard/FinancialAnalytics'));
+const ExpenseBreakdown = lazy(() => import('../components/dashboard/ExpenseBreakdown'));
+
+const ChartRowFallback = () => (
+  <div className="grid grid-cols-12 gap-5">
+    <div className="col-span-7 bento-card p-6 h-[388px] animate-pulse bg-subtle/60" />
+    <div className="col-span-5 bento-card p-6 h-[388px] animate-pulse bg-subtle/60" />
+  </div>
+);
 
 const Dashboard = () => {
   const { user: authUser } = useAuth();
@@ -59,7 +70,7 @@ const Dashboard = () => {
 
   return (
     <>
-      {/* Dedicated native-feeling thumb-first home screen (< lg / Capacitor Android) */}
+      {/* Dedicated native-feeling thumb-first home screen (< lg / Capacitor Android) — UNTOUCHED */}
       <MobileDashboard
         user={user}
         data={data}
@@ -68,9 +79,9 @@ const Dashboard = () => {
         onOpenHabitLog={(habit) => setActiveHabitLog(habit)}
       />
 
-      {/* Full 3-Row Soft Blue Bento Workspace (lg+ / Laptop & Desktop) */}
-      <div className="hidden lg:block max-w-[1440px] mx-auto px-6 lg:px-8 pt-5 pb-8 space-y-5 animate-fade-in">
-        {/* Row 1: Greeting + Quick Add Tile + 3 Stat Cards */}
+      {/* Executive 4-Row Soft Blue Bento Command Center (lg+ / Laptop & Desktop) */}
+      <div className="hidden lg:block max-w-[1440px] mx-auto px-6 lg:px-8 pt-6 pb-10 space-y-5 animate-fade-in">
+        {/* Row 1: Executive Greeting + Quick Add Tile + 3 Equal-Height KPI Cards */}
         <BentoHeroRow
           user={user}
           financialStats={data.financialStats}
@@ -78,10 +89,11 @@ const Dashboard = () => {
           habitStats={data.habitStats}
           pendingCount={data.pendingTasks.length}
           routinePct={routinePct}
+          isSyncing={data.isSyncing}
           onQuickAdd={() => openQuickAdd('expense')}
         />
 
-        {/* Row 2: Smart Alerts + Priority Focus + Weekly Routine */}
+        {/* Row 2: Smart Alerts + Priority Focus + Weekly Routine (equal height) */}
         <div className="grid grid-cols-12 gap-5 items-stretch">
           <SmartAlertsCard alerts={data.smartAlerts} />
           <PriorityFocusCard
@@ -97,7 +109,7 @@ const Dashboard = () => {
           />
         </div>
 
-        {/* Row 3: Today's Progress + Blue XP Spotlight + Right Metric Rings & Checkpoint */}
+        {/* Row 3: Today's Progress + Blue XP Ring Spotlight + Right Metric Rings & Checkpoint */}
         <div className="grid grid-cols-12 gap-5 items-stretch">
           <TodayProgressCard
             habits={data.habits}
@@ -118,6 +130,18 @@ const Dashboard = () => {
             onConfirmCheckpoint={data.handleConfirmCheckpoint}
           />
         </div>
+
+        {/* Row 4: Financial Pulse (Unified ChartKit Area + Donut Drilldown) */}
+        <Suspense fallback={<ChartRowFallback />}>
+          <div className="grid grid-cols-12 gap-5 items-stretch">
+            <div className="col-span-7 min-w-0">
+              <FinancialAnalytics transactions={data.transactions} />
+            </div>
+            <div className="col-span-5 min-w-0">
+              <ExpenseBreakdown transactions={data.transactions} />
+            </div>
+          </div>
+        </Suspense>
       </div>
 
       {activeHabitLog && (

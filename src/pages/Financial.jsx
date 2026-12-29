@@ -259,7 +259,7 @@ const Financial = () => {
         }
         primaryAction={
           <Button leftIcon={Plus} onClick={() => { setEditData(null); setShowForm(true); }}>
-            Add Entry
+            Add Transaction
           </Button>
         }
       />
@@ -338,10 +338,8 @@ const Financial = () => {
 
           <div className="space-y-5">
             <FinancialAnalytics transactions={currentMonthTransactions} />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Card padding="lg" className="min-h-[300px]">
-                <ExpenseBreakdown transactions={currentMonthTransactions} />
-              </Card>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+              <ExpenseBreakdown transactions={currentMonthTransactions} />
               <PortfolioBreakdown transactions={allTransactions} />
             </div>
           </div>
@@ -355,6 +353,13 @@ const Financial = () => {
             allTransactions={allTransactions}
             bankAccounts={bankAccounts}
             onEdit={(t) => { setEditData(t); setShowForm(true); }}
+            onDuplicate={(t) => {
+              const copy = { ...t };
+              delete copy._id;
+              copy.title = `${t.title || 'Entry'} (Copy)`;
+              setEditData(copy);
+              setShowForm(true);
+            }}
             onDelete={handleDelete}
             monthLabel={formattedMonth}
             selectedSource={selectedSource}

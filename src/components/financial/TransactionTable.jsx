@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import Papa from 'papaparse';
 import {
-  SlidersHorizontal, Download, ChevronLeft, ChevronRight, Receipt, X,
+  SlidersHorizontal, Download, ChevronLeft, ChevronRight, Receipt, X, ArrowUpDown,
 } from 'lucide-react';
 import { Card, SearchInput, Button, Badge, EmptyState } from '../ui/ds';
 import { formatCurrency, formatDate } from '../../utils/helpers';
@@ -22,6 +22,7 @@ const TransactionTable = ({
   allTransactions,
   bankAccounts = [],
   onEdit,
+  onDuplicate,
   onDelete,
   monthLabel = '',
   selectedSource: controlledSource,
@@ -122,15 +123,49 @@ const TransactionTable = ({
   const setPage = (page) => setPagination({ page, key: filterKey });
   const currentItems = filteredData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  const activeFilterCount =
-    (selectedSource !== 'all' ? 1 : 0) +
-    (filterType !== 'all' ? 1 : 0) +
-    (filterScope !== 'all' ? 1 : 0) +
-    (effectiveFlow !== 'all' ? 1 : 0) +
-    selectedCategories.length +
-    (selectedInvestmentType !== 'all' ? 1 : 0) +
-    (dateFrom || dateTo ? 1 : 0) +
-    (minAmount !== '' || maxAmount !== '' ? 1 : 0);
+  const activeChips = useMemo(() => {
+    const chips = [];
+    if (selectedSource !== 'all') {
+      chips.push({ id: 'source', label: getSourceDisplayLabel(selectedSource), clear: () => setSelectedSource('all') });
+    }
+    if (filterType !== 'all') {
+      chips.push({ id: 'type', label: filterType.charAt(0).toUpperCase() + filterType.slice(1), clear: () => setFilterType('all') });
+    }
+    if (filterScope !== 'all') {
+      chips.push({ id: 'scope', label: filterScope === 'business' ? 'Business' : 'Personal', clear: () => setFilterScope('all') });
+    }
+    if (effectiveFlow !== 'all') {
+      chips.push({ id: 'flow', label: effectiveFlow === 'inflow' ? 'Money In' : 'Money Out', clear: () => setFlowDirection('all') });
+    }
+    selectedCategories.forEach((cat) => {
+      chips.push({
+        id: `cat-${cat}`,
+        label: cat,
+        clear: () => setSelectedCategories((prev) => prev.filter((x) => x !== cat)),
+      });
+    });
+    if (selectedInvestmentType !== 'all') {
+      chips.push({ id: 'inv', label: selectedInvestmentType, clear: () => setSelectedInvestmentType('all') });
+    }
+    if (dateFrom || dateTo) {
+      chips.push({
+        id: 'date',
+        label: `${dateFrom || '…'} → ${dateTo || '…'}`,
+        clear: () => { setDateFrom(''); setDateTo(''); },
+      });
+    }
+    if (minAmount !== '' || maxAmount !== '') {
+      chips.push({
+        id: 'amt',
+        label: `₹${minAmount || '0'}–${maxAmount || '∞'}`,
+        clear: () => { setMinAmount(''); setMaxAmount(''); },
+      });
+    }
+    return chips;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSource, filterType, filterScope, effectiveFlow, selectedCategories, selectedInvestmentType, dateFrom, dateTo, minAmount, maxAmount]);
+
+  const activeFilterCount = activeChips.length;
 
   const resetAll = () => {
     setSearchTerm('');
@@ -171,16 +206,46 @@ const TransactionTable = ({
 
   return (
     <Card className="overflow-hidden">
-      {/* Compact Single-Row Toolbar */}
-      <div className="p-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <SearchInput
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Search title, category, or bank..."
-          className="sm:max-w-xs"
-        />
+      {/* Sleek Single-Row Desktop Filter Toolbar */}
+      <div className="p-4 border-b border-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-1 min-w-0 flex-wrap lg:flex-nowrap">
+          <SearchInput
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search title, category, or bank..."
+            className="w-full sm:max-w-[260px] shrink-0"
+          />
 
-        <div className="flex items-center gap-2 flex-wrap">
+          {/* Compact Active Filter Chips inline on desktop */}
+          {activeChips.length > 0 && (
+            <div className="hidden lg:flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
+              {activeChips.slice(0, 4).map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={chip.clear}
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-accent-soft text-accent text-[11px] font-semibold whitespace-nowrap hover:bg-accent hover:text-white transition-colors shrink-0"
+                  title="Remove filter"
+                >
+                  <span>{chip.label}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              ))}
+              {activeChips.length > 4 && (
+                <Badge tone="neutral" className="num">+{activeChips.length - 4}</Badge>
+              )}
+              <button
+                type="button"
+                onClick={resetAll}
+                className="text-[11px] font-semibold text-ink-muted hover:text-ink whitespace-nowrap px-1.5"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
           <div className="inline-flex p-0.5 rounded-[9px] bg-subtle border border-line">
             {[
               { id: 'month', label: 'Month' },
@@ -199,6 +264,21 @@ const TransactionTable = ({
                 {s.label}
               </button>
             ))}
+          </div>
+
+          <div className="hidden lg:inline-flex items-center relative h-8 rounded-[9px] bg-surface border border-line hover:border-accent/40 transition-colors">
+            <ArrowUpDown className="w-3.5 h-3.5 text-ink-muted ml-2.5 shrink-0 pointer-events-none" />
+            <select
+              aria-label="Sort transactions"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value)}
+              className="appearance-none bg-transparent text-[12px] font-medium text-ink pl-1.5 pr-3 h-full outline-none cursor-pointer"
+            >
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="highest">Highest ₹</option>
+              <option value="lowest">Lowest ₹</option>
+            </select>
           </div>
 
           <Button
@@ -225,29 +305,6 @@ const TransactionTable = ({
         </div>
       </div>
 
-      {/* Subtle Active Summary + Filter Clear Bar */}
-      <div className="px-4 py-2.5 bg-subtle/40 border-b border-line flex flex-wrap items-center justify-between gap-2 text-[12px]">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="num text-ink-muted">{filteredData.length} rows</span>
-          <span className="num font-medium text-positive">In {formatCurrency(summary.inflow ?? 0)}</span>
-          <span className="num font-medium text-negative">Out {formatCurrency(summary.outflow ?? 0)}</span>
-          <span className="num font-semibold text-ink">
-            Net {(summary.net ?? 0) >= 0 ? '+' : '−'}{formatCurrency(Math.abs(summary.net ?? 0))}
-          </span>
-        </div>
-
-        {activeFilterCount > 0 && (
-          <button
-            type="button"
-            onClick={resetAll}
-            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-accent hover:underline"
-          >
-            <X className="w-3 h-3" />
-            Clear {selectedSource !== 'all' ? `(${getSourceDisplayLabel(selectedSource)})` : 'filters'}
-          </button>
-        )}
-      </div>
-
       {/* Data View */}
       {currentItems.length > 0 ? (
         <>
@@ -255,6 +312,7 @@ const TransactionTable = ({
             items={currentItems}
             selectedSource={selectedSource}
             onEdit={onEdit}
+            onDuplicate={onDuplicate}
             onDelete={onDelete}
           />
           <MobileWalletList
@@ -268,7 +326,11 @@ const TransactionTable = ({
         <EmptyState
           icon={Receipt}
           title="No transactions found"
-          description={activeFilterCount > 0 || searchTerm ? 'Try adjusting or clearing your filters.' : 'Record your first transaction to populate the ledger.'}
+          description={
+            activeFilterCount > 0 || searchTerm
+              ? 'Try adjusting or clearing your filters.'
+              : 'Record your first transaction to populate the ledger.'
+          }
           action={
             activeFilterCount > 0 || searchTerm ? (
               <Button variant="secondary" size="sm" onClick={resetAll}>Reset Filters</Button>
@@ -277,34 +339,61 @@ const TransactionTable = ({
         />
       )}
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="px-4 py-3 border-t border-line flex items-center justify-between text-[12px]">
-          <span className="num text-ink-muted">
-            Page {currentPage} of {totalPages}
+      {/* Sticky Bottom Filtered Totals & Pagination Bar */}
+      <div className="px-4 sm:px-5 py-3 bg-subtle/50 border-t border-line flex flex-wrap items-center justify-between gap-3 text-[12px]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span className="num text-ink-muted font-medium">
+            {filteredData.length} {filteredData.length === 1 ? 'entry' : 'entries'}
           </span>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={currentPage <= 1}
-              onClick={() => setPage(currentPage - 1)}
-              aria-label="Previous page"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={currentPage >= totalPages}
-              onClick={() => setPage(currentPage + 1)}
-              aria-label="Next page"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          </div>
+          <span className="num font-semibold text-positive">
+            In {formatCurrency(summary.inflow ?? 0)}
+          </span>
+          <span className="num font-semibold text-negative">
+            Out {formatCurrency(summary.outflow ?? 0)}
+          </span>
+          <span className="num font-bold text-ink">
+            Net {(summary.net ?? 0) >= 0 ? '+' : '−'}
+            {formatCurrency(Math.abs(summary.net ?? 0))}
+          </span>
         </div>
-      )}
+
+        <div className="flex items-center gap-3 ml-auto">
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              onClick={resetAll}
+              className="lg:hidden inline-flex items-center gap-1 text-[11.5px] font-medium text-accent hover:underline"
+            >
+              <X className="w-3 h-3" /> Clear
+            </button>
+          )}
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1.5">
+              <span className="num text-ink-muted mr-1">
+                {currentPage} / {totalPages}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={currentPage <= 1}
+                onClick={() => setPage(currentPage - 1)}
+                aria-label="Previous page"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage(currentPage + 1)}
+                aria-label="Next page"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
 
       <FilterPopover
         isOpen={filtersOpen}

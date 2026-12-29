@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LayoutGrid, Repeat, Coins, TrendingUp } from 'lucide-react';
+import { LayoutGrid, Repeat, Coins, TrendingUp, Plus } from 'lucide-react';
 import API from '../services/api';
 import useAssets from '../hooks/useAssets';
 import useCategories from '../hooks/useCategories';
 import { useToast } from '../context/ToastContext';
-import { PageContainer, PageHeader, SegmentedTabs } from '../components/ui/ds';
+import { PageContainer, PageHeader, SegmentedTabs, Button } from '../components/ui/ds';
 import AssetSkeleton from '../components/assets/AssetSkeleton';
 import InvestorKpiStrip from '../components/assets/InvestorKpiStrip';
 import HoldingsTab from '../components/assets/HoldingsTab';
@@ -84,7 +84,12 @@ const AssetWatcher = () => {
       <PageHeader
         eyebrow="Wealth · Investments"
         title="Portfolio, SIPs & IPOs"
-        subtitle="Multi-broker holdings, recurring SIP schedules, metals, and Mainboard IPO tracking (manual prices)."
+        subtitle="Multi-broker holdings, recurring SIP schedules, metals hedge, and Mainboard IPO tracking (manual prices)."
+        primaryAction={
+          <Button leftIcon={Plus} onClick={() => openAdd(activeTab === 'metals' ? 'Gold ETF' : null)}>
+            Add Holding
+          </Button>
+        }
       />
 
       <InvestorKpiStrip assets={assets} sips={sips} ipos={ipos} />

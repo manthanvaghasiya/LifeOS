@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   Plus, Pencil, Trash2, CheckCircle2, Calendar, Landmark,
-  AlertCircle, Save, X, Loader2, Link2, Repeat
+  AlertCircle, Save, X, Link2, Repeat, Clock
 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/helpers';
+import { Card, Badge, Button, Input, Select, EmptyState } from '../ui/ds';
 import {
   BROKER_BADGE_STYLES,
   FUND_CATEGORIES,
@@ -46,21 +47,29 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
     return map;
   }, [assets]);
 
-  const categoryTotals = useMemo(() => {
+  const { categoryTotals, totalMonthlySip } = useMemo(() => {
     const map = {};
+    let total = 0;
     sips.filter((s) => s.isActive !== false).forEach((s) => {
+      const amt = Number(s.amount) || 0;
       const key = s.fundCategory || 'Other';
-      map[key] = (map[key] || 0) + (Number(s.amount) || 0);
+      map[key] = (map[key] || 0) + amt;
+      total += amt;
     });
-    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+    return {
+      categoryTotals: Object.entries(map).sort((a, b) => b[1] - a[1]),
+      totalMonthlySip: total,
+    };
   }, [sips]);
 
   const filteredSips = useMemo(() => {
-    return sips.filter((s) => {
-      if (categoryFilter !== 'All' && (s.fundCategory || 'Other') !== categoryFilter) return false;
-      if (brokerFilter !== 'All' && (s.broker || 'Groww') !== brokerFilter) return false;
-      return true;
-    });
+    return [...sips]
+      .filter((s) => {
+        if (categoryFilter !== 'All' && (s.fundCategory || 'Other') !== categoryFilter) return false;
+        if (brokerFilter !== 'All' && (s.broker || 'Groww') !== brokerFilter) return false;
+        return true;
+      })
+      .sort((a, b) => (Number(a.dayOfMonth) || 1) - (Number(b.dayOfMonth) || 1));
   }, [sips, categoryFilter, brokerFilter]);
 
   const resetForm = () => {
@@ -175,154 +184,198 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
     }
   };
 
+  const renderStatus = (sip) => {
+    const isLogged = sip.lastLoggedMonth === currentMonthStr;
+    const day = Number(sip.dayOfMonth) || 1;
+    if (isLogged) {
+      return (
+        <Badge tone="success">
+          <CheckCircle2 className="w-3 h-3" /> Logged
+        </Badge>
+      );
+    }
+    if (day < todayDay) {
+      return (
+        <Badge tone="danger">
+          <AlertCircle className="w-3 h-3" /> Overdue
+        </Badge>
+      );
+    }
+    if (day === todayDay) {
+      return (
+        <Badge tone="warning">
+          <Clock className="w-3 h-3" /> Due Today
+        </Badge>
+      );
+    }
+    return (
+      <Badge tone="neutral" className="num">
+        <Calendar className="w-3 h-3" /> Due {day}
+      </Badge>
+    );
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Category Summary Chips */}
+    <div className="space-y-4">
+      {/* Compact Category Allocation Summary Bar */}
       {categoryTotals.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {categoryTotals.map(([cat, total]) => (
-            <div
-              key={cat}
-              className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-sm"
-            >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                {cat}
-              </div>
-              <div className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-                {formatCurrency(total)}<span className="text-[10px] font-semibold text-slate-400"> /mo</span>
-              </div>
-            </div>
-          ))}
-        </div>
+        <Card padding="md" className="space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-secondary">
+              Monthly SIP Allocation by Category
+            </span>
+            <span className="num text-[13px] font-semibold text-ink">
+              {formatCurrency(totalMonthlySip)} <span className="text-ink-muted font-normal">/ mo</span>
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {categoryTotals.map(([cat, total]) => {
+              const share = totalMonthlySip > 0 ? Math.round((total / totalMonthlySip) * 100) : 0;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter((prev) => (prev === cat ? 'All' : cat))}
+                  className={`text-left p-3 rounded-xl border transition-colors ${
+                    categoryFilter === cat
+                      ? 'bg-accent-soft border-accent/40'
+                      : 'bg-subtle/60 border-line hover:border-accent/30'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 text-[10.5px] font-semibold text-ink-secondary">
+                    <span className="truncate">{cat}</span>
+                    <span className="num text-accent">{share}%</span>
+                  </div>
+                  <div className="num text-[15px] font-bold text-ink mt-1">
+                    {formatCurrency(total)}
+                  </div>
+                  <div className="w-full h-1 bg-surface rounded-full overflow-hidden mt-2">
+                    <div className="h-full bg-accent rounded-full" style={{ width: `${share}%` }} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
       )}
 
-      {/* Toolbar & Add Form */}
-      <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 space-y-3">
+      {/* Main Console Card */}
+      <Card className="overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-line space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-sky-100 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400">
-                <Repeat size={18} />
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                <Repeat className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">Recurring SIP Schedules</h3>
-                <p className="text-xs text-slate-500">Index, Mid-Cap, Flexi-Cap, Liquid funds with opt-in holding sync</p>
+                <h3 className="text-[15px] font-semibold text-ink leading-tight">
+                  Recurring SIP Schedules
+                </h3>
+                <p className="text-[12px] text-ink-muted">
+                  Index, Mid-Cap, Flexi-Cap, Liquid funds with opt-in holding sync
+                </p>
               </div>
             </div>
-            <button
-              type="button"
+
+            <Button
+              variant={showForm ? 'secondary' : 'primary'}
+              leftIcon={showForm ? X : Plus}
               onClick={() => {
                 if (showForm) resetForm();
                 else setShowForm(true);
               }}
-              className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl text-xs font-bold shadow-sm w-fit"
             >
-              {showForm ? <X size={14} /> : <Plus size={14} />}
-              <span>{showForm ? 'Close' : 'Add SIP'}</span>
-            </button>
+              {showForm ? 'Close' : 'Add SIP'}
+            </Button>
           </div>
 
           {showForm && (
             <form
               onSubmit={handleSave}
-              className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3"
+              className="p-4 rounded-2xl bg-subtle/50 border border-line space-y-3.5"
             >
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                <input
-                  required
-                  type="text"
-                  placeholder="SIP Name (e.g. UTI Nifty 50 Index)"
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="sm:col-span-2 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
-                />
-                <input
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Fund / SIP Name"
+                    required
+                    placeholder="e.g. UTI Nifty 50 Index"
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  />
+                </div>
+                <Input
+                  label="Amount (₹)"
                   required
                   type="number"
                   min="1"
                   step="any"
-                  placeholder="Amount ₹"
+                  placeholder="0"
                   value={form.amount}
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                  className="px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
+                  inputClassName="num"
                 />
-                <input
+                <Input
+                  label="Due Day (1–31)"
                   required
                   type="number"
                   min="1"
                   max="31"
-                  placeholder="Due Day (1-31)"
                   value={form.dayOfMonth}
                   onChange={(e) => setForm({ ...form, dayOfMonth: e.target.value })}
-                  className="px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-900 dark:text-white outline-none"
+                  inputClassName="num"
                 />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <select
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Select
+                  label="Category"
                   value={form.fundCategory}
                   onChange={(e) => setForm({ ...form, fundCategory: e.target.value })}
-                  className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-                >
-                  {FUND_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-
-                <select
+                  options={FUND_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                />
+                <Select
+                  label="Broker"
                   value={form.broker}
                   onChange={(e) => setForm({ ...form, broker: e.target.value })}
-                  className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-                >
-                  {SIP_BROKERS.map((b) => <option key={b} value={b}>{b}</option>)}
-                </select>
-
+                  options={SIP_BROKERS.map((b) => ({ value: b, label: b }))}
+                />
                 {bankAccounts.length > 0 ? (
-                  <select
-                    value={form.bankAccountName}
+                  <Select
+                    label="Bank Mandate"
+                    value={form.bankAccountName || defaultBank}
                     onChange={(e) => setForm({ ...form, bankAccountName: e.target.value })}
-                    className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-                  >
-                    {bankAccounts.map((b) => <option key={b} value={b}>{b}</option>)}
-                  </select>
+                    options={bankAccounts.map((b) => ({ value: b, label: b }))}
+                  />
                 ) : (
-                  <input
-                    type="text"
-                    placeholder="Bank Mandate (e.g. Kotak)"
+                  <Input
+                    label="Bank Mandate"
+                    placeholder="e.g. Kotak"
                     value={form.bankAccountName}
                     onChange={(e) => setForm({ ...form, bankAccountName: e.target.value })}
-                    className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white outline-none"
                   />
                 )}
-
-                <select
+                <Select
+                  label="Sync Holding (Opt)"
                   value={form.linkedAssetId}
                   onChange={(e) => setForm({ ...form, linkedAssetId: e.target.value })}
-                  className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none"
-                  title="Optional: auto-sync into a holding on Confirm & Log"
-                >
-                  <option value="">No holding sync</option>
-                  {assets.map((a) => (
-                    <option key={a._id} value={a._id}>Sync → {a.assetName}</option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: 'No holding sync' },
+                    ...assets.map((a) => ({ value: a._id, label: `Sync → ${a.assetName}` })),
+                  ]}
+                />
               </div>
 
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={resetForm} className="px-4 py-2 text-xs font-bold text-slate-500">
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex items-center gap-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
-                >
-                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                  <span>{editId ? 'Update SIP' : 'Save SIP'}</span>
-                </button>
+              <div className="flex justify-end gap-2 pt-2 border-t border-line">
+                <Button variant="secondary" onClick={resetForm}>Cancel</Button>
+                <Button type="submit" loading={saving} leftIcon={Save}>
+                  {editId ? 'Update SIP' : 'Save SIP'}
+                </Button>
               </div>
             </form>
           )}
 
-          {/* Filters */}
+          {/* Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {['All', 'Index', 'Mid-Cap', 'Flexi-Cap', 'Liquid Fund', 'Gold/Silver ETF', 'Other'].map((cat) => (
@@ -330,10 +383,10 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition ${
+                  className={`h-8 px-3 rounded-full text-[11.5px] font-medium whitespace-nowrap border transition-colors ${
                     categoryFilter === cat
-                      ? 'bg-sky-600 text-white border-sky-600'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      ? 'bg-ink text-surface border-ink'
+                      : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'
                   }`}
                 >
                   {cat}
@@ -343,7 +396,8 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
             <select
               value={brokerFilter}
               onChange={(e) => setBrokerFilter(e.target.value)}
-              className="px-2.5 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none"
+              aria-label="Filter by broker"
+              className="h-8 px-3 rounded-[9px] bg-subtle border border-line text-[12px] font-medium text-ink outline-none"
             >
               <option value="All">All Brokers</option>
               {SIP_BROKERS.map((b) => <option key={b} value={b}>{b}</option>)}
@@ -351,91 +405,189 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
           </div>
         </div>
 
-        {/* SIP List */}
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {filteredSips.length > 0 ? filteredSips.map((sip) => {
-            const isLogged = sip.lastLoggedMonth === currentMonthStr;
-            const isOverdue = !isLogged && sip.dayOfMonth < todayDay;
-            const isDueToday = !isLogged && sip.dayOfMonth === todayDay;
-            const linked = sip.linkedAssetId ? assetById[sip.linkedAssetId] : null;
-            const brokerStyle = BROKER_BADGE_STYLES[sip.broker] || BROKER_BADGE_STYLES.Other;
+        {/* Desktop Table */}
+        {filteredSips.length > 0 ? (
+          <>
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="border-b border-line bg-subtle/40">
+                  <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+                    <th className="py-2.5 pl-5 pr-3 w-16">Day</th>
+                    <th className="py-2.5 px-3">Scheme / Fund</th>
+                    <th className="py-2.5 px-3">Category</th>
+                    <th className="py-2.5 px-3">Broker</th>
+                    <th className="py-2.5 px-3">Bank Mandate</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Amount</th>
+                    <th className="py-2.5 pl-3 pr-5 text-right w-52">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filteredSips.map((sip) => {
+                    const isLogged = sip.lastLoggedMonth === currentMonthStr;
+                    const isOverdue = !isLogged && (Number(sip.dayOfMonth) || 1) < todayDay;
+                    const isDueToday = !isLogged && (Number(sip.dayOfMonth) || 1) === todayDay;
+                    const linked = sip.linkedAssetId ? assetById[sip.linkedAssetId] : null;
+                    const brokerStyle = BROKER_BADGE_STYLES[sip.broker] || BROKER_BADGE_STYLES.Other;
+                    const dayStr = String(Number(sip.dayOfMonth) || 1).padStart(2, '0');
 
-            return (
-              <div
-                key={sip._id}
-                className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
-                  isLogged ? 'bg-emerald-50/30 dark:bg-emerald-900/10' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
-                }`}
-              >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-bold text-sm text-slate-900 dark:text-white">{sip.title}</span>
-                    <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${brokerStyle}`}>
-                      {sip.broker || 'Groww'}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
-                      {sip.fundCategory || 'Other'}
-                    </span>
-                    {isLogged ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 size={12} /> Logged ({currentMonthStr})
-                      </span>
-                    ) : isOverdue ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 dark:text-rose-400">
-                        <AlertCircle size={12} /> Day {sip.dayOfMonth} (Overdue)
-                      </span>
-                    ) : isDueToday ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                        <Calendar size={12} /> Due Today!
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400">
-                        <Calendar size={12} /> Day {sip.dayOfMonth}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-500">
-                    <span className="font-black text-slate-900 dark:text-white">{formatCurrency(sip.amount)}</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Landmark size={12} /> {sip.bankAccountName || 'Bank'}
-                    </span>
-                    {linked && (
-                      <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 text-[11px] font-bold">
-                        <Link2 size={12} /> Syncs → {linked.assetName}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {!isLogged && (
-                    <button
-                      type="button"
-                      onClick={() => handleClickConfirm(sip)}
-                      disabled={quickConfirmId === sip._id}
-                      className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm active:scale-95 disabled:opacity-60"
-                    >
-                      {quickConfirmId === sip._id ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
-                      <span>Confirm &amp; Log</span>
-                    </button>
-                  )}
-                  <button type="button" onClick={() => startEdit(sip)} className="p-2 text-slate-400 hover:text-blue-600 rounded-lg">
-                    <Pencil size={14} />
-                  </button>
-                  <button type="button" onClick={() => handleDelete(sip._id)} className="p-2 text-slate-400 hover:text-rose-600 rounded-lg">
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            );
-          }) : (
-            <div className="p-10 text-center text-xs font-semibold text-slate-400">
-              No SIP schedules yet. Add your Index, Mid-Cap, Flexi-Cap, or Liquid fund SIPs above.
+                    return (
+                      <tr
+                        key={sip._id}
+                        className={`group transition-colors ${
+                          isLogged ? 'bg-positive-soft/20' : 'hover:bg-subtle/45'
+                        }`}
+                      >
+                        <td className="py-3 pl-5 pr-3">
+                          <div
+                            className={`num w-9 h-9 rounded-xl border flex items-center justify-center text-[13px] font-bold ${
+                              isLogged
+                                ? 'bg-positive-soft/60 border-positive/25 text-positive'
+                                : isOverdue
+                                ? 'bg-negative-soft/60 border-negative/25 text-negative'
+                                : isDueToday
+                                ? 'bg-warning-soft/70 border-warning/30 text-warning'
+                                : 'bg-subtle border-line text-ink'
+                            }`}
+                          >
+                            {dayStr}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className="font-semibold text-[13.5px] text-ink">{sip.title}</div>
+                          {linked && (
+                            <div className="inline-flex items-center gap-1 text-[11px] text-accent mt-0.5">
+                              <Link2 className="w-3 h-3" /> Syncs → {linked.assetName}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3">
+                          <Badge tone="accent">{sip.fundCategory || 'Other'}</Badge>
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className={`inline-flex px-2 py-0.5 rounded-md border text-[11px] font-medium ${brokerStyle}`}>
+                            {sip.broker || 'Groww'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-secondary">
+                            <Landmark className="w-3.5 h-3.5 text-ink-muted" />
+                            {sip.bankAccountName || 'Bank'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3">{renderStatus(sip)}</td>
+                        <td className="py-3 px-3 text-right num text-[13.5px] font-semibold text-ink whitespace-nowrap">
+                          {formatCurrency(sip.amount)}
+                        </td>
+                        <td className="py-3 pl-3 pr-5">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {!isLogged && (
+                              <Button
+                                size="sm"
+                                variant={isOverdue || isDueToday ? 'primary' : 'secondary'}
+                                loading={quickConfirmId === sip._id}
+                                leftIcon={CheckCircle2}
+                                onClick={() => handleClickConfirm(sip)}
+                              >
+                                Confirm &amp; Log
+                              </Button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => startEdit(sip)}
+                              aria-label={`Edit ${sip.title}`}
+                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 transition-all"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(sip._id)}
+                              aria-label={`Delete ${sip.title}`}
+                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 transition-all"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          )}
-        </div>
-      </div>
+
+            {/* Mobile & Tablet Rows */}
+            <div className="lg:hidden divide-y divide-line">
+              {filteredSips.map((sip) => {
+                const isLogged = sip.lastLoggedMonth === currentMonthStr;
+                const linked = sip.linkedAssetId ? assetById[sip.linkedAssetId] : null;
+                const brokerStyle = BROKER_BADGE_STYLES[sip.broker] || BROKER_BADGE_STYLES.Other;
+
+                return (
+                  <div
+                    key={sip._id}
+                    className={`p-4 flex flex-col gap-3 ${isLogged ? 'bg-positive-soft/20' : ''}`}
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-[14px] text-ink">{sip.title}</span>
+                        <span className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${brokerStyle}`}>
+                          {sip.broker || 'Groww'}
+                        </span>
+                        <Badge tone="accent">{sip.fundCategory || 'Other'}</Badge>
+                        {renderStatus(sip)}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-[12px] text-ink-secondary">
+                        <span className="num font-semibold text-ink">{formatCurrency(sip.amount)}</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Landmark className="w-3 h-3" /> {sip.bankAccountName || 'Bank'}
+                        </span>
+                        {linked && (
+                          <span className="inline-flex items-center gap-1 text-accent text-[11px]">
+                            <Link2 className="w-3 h-3" /> Syncs → {linked.assetName}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => startEdit(sip)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle">
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => handleDelete(sip._id)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {!isLogged && (
+                        <Button
+                          size="sm"
+                          loading={quickConfirmId === sip._id}
+                          leftIcon={CheckCircle2}
+                          onClick={() => handleClickConfirm(sip)}
+                        >
+                          Confirm &amp; Log
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <EmptyState
+            icon={Repeat}
+            title="No SIP schedules yet"
+            description="Add your Index, Mid-Cap, Flexi-Cap, or Liquid fund SIPs to track monthly debit dates."
+            action={
+              <Button leftIcon={Plus} onClick={() => setShowForm(true)}>
+                Add SIP
+              </Button>
+            }
+          />
+        )}
+      </Card>
 
       <ConfirmSipModal
         sip={confirmTarget}

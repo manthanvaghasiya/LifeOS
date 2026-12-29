@@ -8,21 +8,19 @@ import GamificationShowcase from '../components/landing/GamificationShowcase';
 import FinalCTA from '../components/landing/FinalCTA';
 import PublicFooter from '../components/landing/PublicFooter';
 
-const Home = () => {
-  return (
-    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-white overflow-hidden selection:bg-blue-500/20 transition-colors duration-500">
-      <PublicNavbar />
-      <main>
-        <HeroSection />
-        <SocialProof />
-        <FeaturesGrid />
-        <HowItWorks />
-        <GamificationShowcase />
-        <FinalCTA />
-      </main>
-      <PublicFooter />
-    </div>
-  );
-};
+const Home = () => (
+  <div className="min-h-screen bg-canvas text-ink overflow-x-hidden selection:bg-accent-soft selection:text-accent transition-colors duration-200">
+    <PublicNavbar />
+    <main>
+      <HeroSection />
+      <SocialProof />
+      <FeaturesGrid />
+      <HowItWorks />
+      <GamificationShowcase />
+      <FinalCTA />
+    </main>
+    <PublicFooter />
+  </div>
+);
 
 export default Home;

@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, Clock, Mountain } from 'lucide-react';
+import { Plus, Target, Clock, Mountain, CheckCircle2 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
+import { Card, Button, EmptyState } from '../ui/ds';
 import GoalCard from '../goals/GoalCard';
 import GoalForm from '../goals/GoalForm';
 
@@ -16,24 +17,43 @@ const isGoalExpired = (goal) => {
   return !Number.isNaN(ts) && Date.now() - ts >= GOAL_RETENTION_MS;
 };
 
-const GoalsTab = ({ goals = [], setGoals, tasks = [] }) => {
+const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenProp }) => {
   const toast = useToast();
-  const [showForm, setShowForm] = useState(false);
+  const [filter, setFilter] = useState('all'); // 'all' | 'short' | 'long' | 'completed'
+  const [localShowForm, setLocalShowForm] = useState(false);
   const [editGoal, setEditGoal] = useState(null);
+
+  const showForm = formOpenProp !== undefined ? formOpenProp : localShowForm;
+  const setShowForm = (val) => {
+    if (setFormOpenProp) setFormOpenProp(val);
+    else setLocalShowForm(val);
+  };
 
   const visibleGoals = useMemo(
     () => goals.filter((g) => !isGoalExpired(g)),
     [goals]
   );
 
-  const shortTermGoals = useMemo(
-    () => visibleGoals.filter((g) => g.type === 'Short Term').sort((a, b) => new Date(a.deadline) - new Date(b.deadline)),
-    [visibleGoals]
-  );
-  const longTermGoals = useMemo(
-    () => visibleGoals.filter((g) => g.type === 'Long Term').sort((a, b) => new Date(a.deadline) - new Date(b.deadline)),
-    [visibleGoals]
-  );
+  const counts = useMemo(() => ({
+    all: visibleGoals.filter((g) => !g.isCompleted).length,
+    short: visibleGoals.filter((g) => !g.isCompleted && g.type === 'Short Term').length,
+    long: visibleGoals.filter((g) => !g.isCompleted && g.type === 'Long Term').length,
+    completed: visibleGoals.filter((g) => g.isCompleted).length,
+  }), [visibleGoals]);
+
+  const filteredGoals = useMemo(() => {
+    return visibleGoals
+      .filter((g) => {
+        if (filter === 'completed') return g.isCompleted;
+        if (filter === 'short') return !g.isCompleted && g.type === 'Short Term';
+        if (filter === 'long') return !g.isCompleted && g.type === 'Long Term';
+        return true;
+      })
+      .sort((a, b) => {
+        if (Boolean(a.isCompleted) !== Boolean(b.isCompleted)) return a.isCompleted ? 1 : -1;
+        return new Date(a.deadline) - new Date(b.deadline);
+      });
+  }, [visibleGoals, filter]);
 
   const handleSubmit = async (goalData) => {
     try {
@@ -93,72 +113,81 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [] }) => {
 
   const getLinkedStats = (goalId) => {
     const linked = tasks.filter((t) => String(t.linkedGoal?._id || t.linkedGoal) === String(goalId));
+    if (linked.length === 0) return null;
     const done = linked.filter((t) => t.isCompleted).length;
-    return linked.length > 0 ? { done, total: linked.length } : null;
+    return { done, total: linked.length, pct: Math.round((done / linked.length) * 100) };
   };
-
-  const renderColumn = (title, Icon, colorClass, list) => (
-    <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-          <Icon size={18} className={colorClass} /> {title}
-        </h3>
-        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-          {list.filter((g) => !g.isCompleted).length} Active
-        </span>
-      </div>
-      <div className="space-y-3">
-        {list.length > 0 ? list.map((goal) => {
-          const linked = getLinkedStats(goal._id);
-          return (
-            <div key={goal._id} className="space-y-1.5">
-              <GoalCard
-                goal={goal}
-                handleToggle={handleToggle}
-                handleEdit={(g) => { setEditGoal(g); setShowForm(true); }}
-                handleDelete={handleDelete}
-              />
-              {linked && (
-                <div className="px-2 flex items-center gap-2">
-                  <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-blue-500 rounded-full transition-all"
-                      style={{ width: `${Math.round((linked.done / linked.total) * 100)}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] font-bold text-slate-400">
-                    {linked.done}/{linked.total} tasks
-                  </span>
-                </div>
-              )}
-            </div>
-          );
-        }) : (
-          <p className="py-10 text-center text-xs font-semibold text-slate-400">No {title.toLowerCase()} yet.</p>
-        )}
-      </div>
-    </div>
-  );
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs sm:text-sm font-semibold text-slate-500">
-          {visibleGoals.filter((g) => !g.isCompleted).length} active goals · Completed goals auto-remove after 24h
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'all', label: 'All Goals', icon: Target, count: counts.all },
+            { id: 'short', label: 'Short Term', icon: Clock, count: counts.short },
+            { id: 'long', label: 'Long Term', icon: Mountain, count: counts.long },
+            { id: 'completed', label: 'Completed', icon: CheckCircle2, count: counts.completed },
+          ].map((chip) => {
+            const Icon = chip.icon;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setFilter(chip.id)}
+                className={`num h-8 px-3 rounded-full text-[12px] font-medium whitespace-nowrap border inline-flex items-center gap-1.5 transition-colors ${
+                  filter === chip.id
+                    ? 'bg-ink text-surface border-ink'
+                    : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{chip.label}</span>
+                <span
+                  className={`num text-[10px] font-semibold px-1.5 py-0.5 rounded-full leading-none ${
+                    filter === chip.id ? 'bg-surface/20 text-surface' : 'bg-subtle text-ink-muted'
+                  }`}
+                >
+                  {chip.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="hidden lg:block text-[12px] text-ink-muted">
+          Completed goals auto-remove after 24 hours
         </p>
-        <button
-          type="button"
-          onClick={() => { setEditGoal(null); setShowForm(true); }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-sm"
-        >
-          <Plus size={14} /> New Goal
-        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {renderColumn('Short Term', Clock, 'text-amber-500', shortTermGoals)}
-        {renderColumn('Long Term', Mountain, 'text-blue-500', longTermGoals)}
-      </div>
+      {/* Spacious Editorial Goals Board (2–3 col on lg+) */}
+      {filteredGoals.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+          {filteredGoals.map((goal) => (
+            <GoalCard
+              key={goal._id}
+              goal={goal}
+              linkedStats={getLinkedStats(goal._id)}
+              handleToggle={handleToggle}
+              handleEdit={(g) => { setEditGoal(g); setShowForm(true); }}
+              handleDelete={handleDelete}
+            />
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <EmptyState
+            icon={Target}
+            title="No goals in this view"
+            description="Create a short-term milestone or long-term vision and link daily tasks to track progress."
+            action={
+              <Button leftIcon={Plus} onClick={() => { setEditGoal(null); setShowForm(true); }}>
+                New Goal
+              </Button>
+            }
+          />
+        </Card>
+      )}
 
       {showForm && (
         <GoalForm

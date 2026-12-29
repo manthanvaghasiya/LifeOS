@@ -63,7 +63,7 @@ export const SegmentedTabs = ({
               }
             }}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`relative inline-flex items-center justify-center gap-1.5 rounded-[9px] font-medium whitespace-nowrap transition-colors shrink-0 ${
+            className={`relative inline-flex items-center justify-center gap-1.5 rounded-[9px] font-medium whitespace-nowrap transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               fullWidth ? 'flex-1' : ''
             } ${sizes[size] || sizes.md} ${
               isActive

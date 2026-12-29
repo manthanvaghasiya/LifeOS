@@ -19,9 +19,8 @@ const InvestorKpiStrip = ({ assets = [], sips = [], ipos = [] }) => {
     const pnl = hasCostBasis ? totalValue - totalInvested : 0;
     const pnlPct = hasCostBasis ? (pnl / totalInvested) * 100 : 0;
 
-    const monthlySip = sips
-      .filter((s) => s.isActive !== false)
-      .reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+    const activeSips = sips.filter((s) => s.isActive !== false);
+    const monthlySip = activeSips.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
 
     // Strict UPI Mandate Locked KPI: only Applied + Approved / Locked
     const lockedIpos = ipos.filter(
@@ -39,7 +38,7 @@ const InvestorKpiStrip = ({ assets = [], sips = [], ipos = [] }) => {
       pnl,
       pnlPct,
       monthlySip,
-      activeSipCount: sips.filter((s) => s.isActive !== false).length,
+      activeSipCount: activeSips.length,
       upiLockedAmount,
       lockedCount: lockedIpos.length,
     };
@@ -58,7 +57,7 @@ const InvestorKpiStrip = ({ assets = [], sips = [], ipos = [] }) => {
       />
 
       <KpiCard
-        label="Unrealized P&L"
+        label="Invested & Overall P&L"
         value={
           stats.hasCostBasis
             ? `${isPositive ? '+' : '−'}${formatCurrency(Math.abs(stats.pnl))}`
@@ -69,18 +68,18 @@ const InvestorKpiStrip = ({ assets = [], sips = [], ipos = [] }) => {
         delta={
           stats.hasCostBasis
             ? {
-                value: `${isPositive ? '+' : ''}${stats.pnlPct.toFixed(1)}%`,
+                value: `${isPositive ? '+' : ''}${stats.pnlPct.toFixed(2)}%`,
                 tone: isPositive ? 'positive' : 'negative',
               }
             : undefined
         }
         sublabel={
-          stats.hasCostBasis ? `Cost ${formatCurrency(stats.totalInvested)}` : 'Add buy price'
+          stats.hasCostBasis ? `Invested ${formatCurrency(stats.totalInvested)}` : 'Add avg buy price'
         }
       />
 
       <KpiCard
-        label="Monthly SIP"
+        label="Monthly SIP Commitment"
         value={formatCurrency(stats.monthlySip)}
         icon={Repeat}
         iconTone="accent"
@@ -92,7 +91,11 @@ const InvestorKpiStrip = ({ assets = [], sips = [], ipos = [] }) => {
         value={formatCurrency(stats.upiLockedAmount)}
         icon={Lock}
         iconTone={stats.lockedCount > 0 ? 'warning' : 'neutral'}
-        sublabel={`${stats.lockedCount} applied ${stats.lockedCount === 1 ? 'mandate' : 'mandates'}`}
+        sublabel={
+          stats.lockedCount > 0
+            ? `${stats.lockedCount} applied ${stats.lockedCount === 1 ? 'mandate' : 'mandates'}`
+            : 'No blocked capital'
+        }
       />
     </div>
   );

@@ -1,161 +1,96 @@
 import React, { useState, useEffect } from 'react';
 import { Flame, Trophy, Zap, TrendingUp, Wallet, Sparkles } from 'lucide-react';
 
-const ease = 'ease-[cubic-bezier(0.22,1,0.36,1)]';
-
 const bullets = [
-  { icon: Zap, text: 'Earn XP from every habit, transaction, and goal' },
-  { icon: Trophy, text: 'Unlock achievement badges as you progress' },
-  { icon: TrendingUp, text: 'Watch your character grow over time' },
-  { icon: Sparkles, text: 'Celebrate every milestone with a satisfying win' },
+  { icon: Zap, text: 'Earn XP from every routine block, habit check-in, and task' },
+  { icon: Trophy, text: 'Track active streaks across your top daily commitments' },
+  { icon: TrendingUp, text: 'Review real month-over-month consistency improvements' },
+  { icon: Sparkles, text: 'Stay motivated without noisy, cluttered gamification' },
 ];
 
 const GamificationShowcase = () => {
   const [xpWidth, setXpWidth] = useState(0);
-  const [showToast, setShowToast] = useState(false);
 
   useEffect(() => {
-    // Fill the XP bar shortly after mount so it reads as "live".
-    const t = setTimeout(() => setXpWidth(78.5), 400);
-    return () => clearTimeout(t);
-  }, []);
-
-  useEffect(() => {
-    // The +50 XP toast slides in after a beat, reinforcing the reward loop.
-    const t = setTimeout(() => setShowToast(true), 2000);
+    const t = setTimeout(() => setXpWidth(78.5), 350);
     return () => clearTimeout(t);
   }, []);
 
   return (
-    <section className="relative py-20 md:py-32 px-6 overflow-hidden">
-      {/* Ambient amber→purple wash behind the card */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute top-1/2 right-0 lg:right-[8%] -translate-y-1/2 w-[600px] h-[500px] bg-gradient-to-br from-amber-500/10 via-orange-500/[0.06] to-sky-500/10 rounded-full blur-[120px]" />
-      </div>
-
-      <div className="max-w-7xl mx-auto relative z-10">
+    <section className="py-20 lg:py-24 px-5 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-          {/* Left: copy */}
+          {/* Left Copy */}
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-200/60 dark:border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-medium uppercase tracking-wider mb-7">
-              <Zap size={13} className="fill-amber-500/30" />
-              <span>Gamified Experience</span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-soft text-accent text-[11px] font-semibold uppercase tracking-wider mb-6">
+              <Zap className="w-3.5 h-3.5" />
+              <span>Momentum System</span>
             </div>
 
-            <h2 className="text-4xl lg:text-6xl font-black text-slate-900 dark:text-white mb-7 tracking-tight" style={{ lineHeight: '1.05' }}>
-              Level Up Your
+            <h2 className="text-[34px] lg:text-[48px] font-bold text-ink tracking-[-0.03em] leading-[1.08] mb-5">
+              Consistency that
               <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 dark:from-amber-400 dark:via-orange-400 dark:to-amber-400">
-                Actual Life
-              </span>
+              <span className="text-accent">actually compounds.</span>
             </h2>
 
-            <p className="text-lg text-slate-500 dark:text-slate-400 mb-9 leading-relaxed font-light max-w-lg">
-              Discipline meets dopamine. Every habit completed, rupee saved, and goal crushed earns
-              real experience — so staying consistent finally feels rewarding.
+            <p className="text-[15.5px] text-ink-secondary mb-8 leading-relaxed max-w-lg">
+              Subtle XP progression and streak feedback reward showing up every day — keeping discipline sustainable without distracting gimmicks.
             </p>
 
-            <div className="space-y-4">
-              {bullets.map((item, idx) => {
+            <div className="space-y-3.5">
+              {bullets.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <div key={idx} className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200/50 dark:border-amber-500/15 flex items-center justify-center flex-shrink-0">
-                      <Icon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <div key={item.text} className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-[10px] bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4" />
                     </div>
-                    <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">{item.text}</span>
+                    <span className="text-[13.5px] text-ink-secondary font-medium">{item.text}</span>
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* Right: live-feeling card */}
-          <div className="relative">
-            {/* +50 XP toast */}
-            <div
-              className={`absolute -top-3 right-4 lg:right-6 z-20 transition-all duration-500 ${ease} motion-reduce:transition-none ${
-                showToast ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3 pointer-events-none'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 px-4 py-2.5 bg-white dark:bg-slate-800 border border-amber-200/60 dark:border-amber-500/25 rounded-xl shadow-lg shadow-amber-500/10">
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
-                  <Zap className="w-3.5 h-3.5 text-white fill-white" />
-                </div>
-                <div className="leading-tight">
-                  <p className="text-sm font-black text-amber-600 dark:text-amber-400">+50 XP</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Habit completed</p>
-                </div>
+          {/* Right Preview Card */}
+          <div className="rounded-3xl bg-[#161C29] text-[#F3F5FA] p-7 sm:p-8 border border-[#263147] shadow-elevated space-y-7">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#2563EB] flex flex-col items-center justify-center shrink-0">
+                <span className="text-[9px] font-semibold text-white/75 uppercase tracking-wider leading-none">Lvl</span>
+                <span className="num text-[22px] font-bold text-white leading-none mt-0.5">12</span>
+              </div>
+              <div>
+                <p className="text-[10.5px] text-[#9CA3B8] font-semibold uppercase tracking-wider mb-0.5">Profile Rank</p>
+                <p className="text-white font-bold text-[19px] tracking-tight leading-none">Focused Builder</p>
               </div>
             </div>
 
-            {/* Card */}
-            <div className="relative bg-slate-900 rounded-3xl p-7 sm:p-8 border border-white/10 shadow-2xl dark:shadow-[0_0_80px_rgba(245,158,11,0.07)]">
-              {/* Level + class */}
-              <div className="flex items-center gap-4 mb-8">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex flex-col items-center justify-center shadow-lg shadow-amber-500/30 flex-shrink-0">
-                  <span className="text-[9px] font-bold text-white/80 uppercase tracking-wider leading-none">Level</span>
-                  <span className="text-2xl font-black text-white leading-none mt-0.5">12</span>
-                </div>
-                <div>
-                  <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mb-0.5">Class</p>
-                  <p className="text-white font-black text-xl tracking-tight leading-none">Wealth Architect</p>
-                </div>
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-[11px] text-[#9CA3B8] font-semibold uppercase tracking-wider">Experience</span>
+                <span className="num text-[13px] text-[#3B82F6] font-semibold">7,850 / 10,000 XP</span>
               </div>
+              <div className="h-2.5 bg-[#1D2638] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#2563EB] rounded-full transition-[width] duration-1000 ease-out"
+                  style={{ width: `${xpWidth}%` }}
+                />
+              </div>
+              <p className="num text-[11px] text-[#6B728A] mt-1.5 font-medium">2,150 XP to Level 13</p>
+            </div>
 
-              {/* XP progress */}
-              <div className="mb-8">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Experience</span>
-                  <span className="text-sm text-amber-400 font-bold">7,850 / 10,000</span>
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { icon: Flame, label: 'Streak', value: '18d', color: 'text-[#F59E0B]' },
+                { icon: Trophy, label: 'Habits', value: '92%', color: 'text-[#2DD4BF]' },
+                { icon: Wallet, label: 'Saved', value: '₹2.4L', color: 'text-[#3B82F6]' },
+              ].map(({ icon, label, value, color }) => (
+                <div key={label} className="rounded-2xl bg-[#1D2638] border border-[#263147] p-3.5 text-center">
+                  {React.createElement(icon, { className: `w-4 h-4 mx-auto mb-1.5 ${color}` })}
+                  <p className="num text-[18px] font-bold text-white leading-none">{value}</p>
+                  <p className="text-[10.5px] text-[#9CA3B8] mt-1 font-medium">{label}</p>
                 </div>
-                <div className="h-3 bg-white/10 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-[width] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                    style={{ width: `${xpWidth}%` }}
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1.5 font-medium">2,150 XP to Level 13</p>
-              </div>
-
-              {/* Badges */}
-              <div className="mb-8">
-                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-3">Recent Badges</p>
-                <div className="flex gap-2.5">
-                  {[
-                    { icon: Flame, label: 'Streak', gradient: 'from-orange-500 to-amber-500' },
-                    { icon: Trophy, label: 'Milestone', gradient: 'from-amber-500 to-yellow-500' },
-                    { icon: Wallet, label: 'Wealth', gradient: 'from-emerald-500 to-teal-500' },
-                  ].map((badge) => {
-                    const BadgeIcon = badge.icon;
-                    return (
-                      <div
-                        key={badge.label}
-                        className={`flex-1 bg-gradient-to-br ${badge.gradient} rounded-2xl p-3 text-center hover:scale-105 transition-transform duration-300 ${ease}`}
-                      >
-                        <BadgeIcon className="w-5 h-5 text-white mx-auto mb-1.5" />
-                        <p className="text-white text-[10px] font-bold">{badge.label}</p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Stats footer */}
-              <div className="grid grid-cols-3 gap-3 pt-6 border-t border-white/10">
-                <div className="text-center">
-                  <p className="text-amber-400 text-xl font-black">156</p>
-                  <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wider">Habits</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-emerald-400 text-xl font-black">₹2.4L</p>
-                  <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wider">Saved</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-sky-400 text-xl font-black">24</p>
-                  <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wider">Goals</p>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
         </div>

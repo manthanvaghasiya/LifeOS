@@ -16,6 +16,7 @@ const SettlePartyModal = ({
 }) => {
   const balance = Number(party?.balance) || 0;
   const isReceivable = balance > 0;
+  const absBalance = Math.abs(balance);
 
   return (
     <ResponsiveModal
@@ -27,13 +28,27 @@ const SettlePartyModal = ({
     >
       {party && (
         <div className="space-y-4">
-          <div className="p-4 rounded-xl bg-subtle/70 border border-line flex items-center justify-between">
-            <span className="text-[12.5px] text-ink-secondary">
-              {isReceivable ? 'Amount to receive' : 'Amount to pay'}
-            </span>
-            <span className={`num text-[22px] font-semibold ${isReceivable ? 'text-positive' : 'text-negative'}`}>
-              {formatCurrency(Math.abs(balance))}
-            </span>
+          <div className="p-4 rounded-2xl bg-subtle/70 border border-line space-y-2.5">
+            <div className="flex items-center justify-between text-[12.5px]">
+              <span className="text-ink-secondary">Current Balance</span>
+              <span className={`num font-semibold ${isReceivable ? 'text-positive' : 'text-negative'}`}>
+                {isReceivable ? '+' : '−'}{formatCurrency(absBalance)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[12.5px]">
+              <span className="text-ink-secondary">
+                {isReceivable ? 'Payment to Receive' : 'Payment to Pay'}
+              </span>
+              <span className="num font-semibold text-ink">
+                {isReceivable ? '−' : '+'}{formatCurrency(absBalance)}
+              </span>
+            </div>
+            <div className="pt-2.5 border-t border-line flex items-center justify-between">
+              <span className="text-[12px] font-medium text-ink-muted">New Balance Preview</span>
+              <span className="num text-[18px] font-bold text-positive">
+                ₹0 <span className="text-[11px] font-medium text-ink-muted">(Settled)</span>
+              </span>
+            </div>
           </div>
 
           <Select
@@ -55,7 +70,7 @@ const SettlePartyModal = ({
             />
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 border-t border-line">
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
             <Button loading={settling} leftIcon={CheckCircle2} onClick={onConfirmSettle}>
               Settle &amp; Log
