@@ -182,6 +182,7 @@ app.use('/api/users', require('./routes/users'));
 app.use('/api/health', require('./routes/health'));
 app.use('/api/assets', require('./routes/assets'));
 app.use('/api/ai', require('./routes/ai'));
+app.use('/api/calendar', require('./routes/calendar'));
 
 // Standardized 404 & error responses for /api/*
 app.use('/api', notFoundHandler);

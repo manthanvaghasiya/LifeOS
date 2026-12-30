@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  LayoutDashboard, TrendingUp, Briefcase, CalendarCheck,
+  LayoutDashboard, TrendingUp, Briefcase, CalendarCheck, CalendarDays,
   ClipboardList, Target, Activity, StickyNote, BarChart3,
   Settings, Search, Sun, Moon, Bell, Plus,
   LayoutGrid, Receipt, BookOpen, Repeat, Coins, CheckSquare,
@@ -19,6 +19,7 @@ const MotionSpan = motion.span;
 // (Settings, Light/Dark mode toggle, and Profile now live in the top navbar)
 const RAIL_ITEMS = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true, shortcut: 'G D', chord: 'd' },
+  { path: '/calendar', label: 'Calendar', icon: CalendarDays, shortcut: 'G C', chord: 'c' },
   { path: '/routine', label: 'Routine & Focus', icon: ClipboardList, matchTab: 'routine', shortcut: 'G R', chord: 'r' },
   { path: '/habits', label: 'Habits', icon: CalendarCheck, shortcut: 'G H', chord: 'h' },
   { path: '/routine?tab=goals', label: 'Goals', icon: Target, matchTab: 'goals', shortcut: 'G G', chord: 'g' },

@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  LayoutDashboard, CalendarCheck, StickyNote,
+  LayoutDashboard, CalendarCheck, CalendarDays, StickyNote,
   TrendingUp, Moon, Sun, Activity, Briefcase,
   ClipboardList, Grid, BarChart3, Bell, Settings as SettingsIcon,
   Search, BookOpen, Plus
@@ -26,6 +26,7 @@ const RIGHT_TABS = [
 ];
 
 const MORE_SHEET_ITEMS = [
+  { path: '/calendar', label: 'Calendar', desc: 'Google Calendar, tasks & SIP dates', icon: CalendarDays },
   { path: '/routine', label: 'Routine & Focus', desc: 'Daily blocks, tasks & goals', icon: ClipboardList },
   { path: '/assets', label: 'Investments & IPOs', desc: 'Holdings, SIPs & mandates', icon: Briefcase },
   { path: '/transactions?tab=khata', label: 'Business Khata', desc: 'Party credit & debit ledger', icon: BookOpen },
@@ -54,6 +55,7 @@ const resolvePageTitle = (pathname, search) => {
   if (pathname.startsWith('/habits')) return 'Habits';
   if (pathname.startsWith('/health')) return 'Health';
   if (pathname.startsWith('/notes')) return 'Notes';
+  if (pathname.startsWith('/calendar')) return 'Calendar';
   if (pathname.startsWith('/review')) return 'Weekly Review';
   if (pathname.startsWith('/settings')) return 'Settings';
   return 'LifeOS';
@@ -69,7 +71,7 @@ const Navbar = ({ onQuickAdd }) => {
     [location.pathname, location.search]
   );
 
-  const isMoreActive = ['/routine', '/assets', '/health', '/notes', '/review', '/settings'].some((p) =>
+  const isMoreActive = ['/calendar', '/routine', '/assets', '/health', '/notes', '/review', '/settings'].some((p) =>
     location.pathname.startsWith(p)
   );
 

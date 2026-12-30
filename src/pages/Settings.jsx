@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import {
   User, Mail, Lock, Trash2, LogOut, Shield,
   Moon, Sun, Monitor, AlertTriangle, Camera,
-  Trophy, Database, Bell, Tags
+  Trophy, Database, Bell, Tags, CalendarDays
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import API from '../services/api';
 import RemindersSettings from '../components/settings/RemindersSettings';
+import CalendarSettingsTab from '../components/settings/CalendarSettingsTab';
 import DataBackupTab from '../components/settings/DataBackupTab';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -19,6 +20,7 @@ import { PageContainer, PageHeader, Card, Button, Input, ProgressBar, Badge } fr
 const MOBILE_LABELS = {
   profile: 'Profile',
   appearance: 'Appearance',
+  calendar: 'Calendar',
   categories: 'Categories',
   reminders: 'Reminders',
   data: 'Backup',
@@ -32,6 +34,7 @@ const SETTINGS_GROUPS = [
     items: [
       { id: 'profile', label: 'Profile & Account', icon: User },
       { id: 'appearance', label: 'Appearance', icon: Monitor },
+      { id: 'calendar', label: 'Google Calendar', icon: CalendarDays },
       { id: 'categories', label: 'Categories & Wallets', icon: Tags },
     ],
   },
@@ -333,6 +336,9 @@ const Settings = () => {
               removeCategory={removeCategory}
             />
           )}
+
+          {/* GOOGLE CALENDAR */}
+          {activeTab === 'calendar' && <CalendarSettingsTab />}
 
           {/* REMINDERS */}
           {activeTab === 'reminders' && <RemindersSettings />}

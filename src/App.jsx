@@ -26,6 +26,7 @@ const HealthDashboard = lazy(() => import('./pages/HealthDashboard'));
 const AssetWatcher = lazy(() => import('./pages/AssetWatcher'));
 const Review = lazy(() => import('./pages/Review'));
 const Notes = lazy(() => import('./pages/Notes'));
+const Calendar = lazy(() => import('./pages/Calendar'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
@@ -96,6 +97,7 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
         <Route path="/goals" element={<Navigate to="/routine?tab=goals" replace />} />
         <Route path="/review" element={isAuthenticated ? <NativePageTransition><Review /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/notes" element={isAuthenticated ? <NativePageTransition><Notes /></NativePageTransition> : <Navigate to="/login" />} />
+        <Route path="/calendar" element={isAuthenticated ? <NativePageTransition><Calendar /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/settings" element={isAuthenticated ? <NativePageTransition><Settings /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="*" element={<NativePageTransition><NotFound /></NativePageTransition>} />
       </Routes>

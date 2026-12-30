@@ -35,6 +35,19 @@ const TaskSchema = new mongoose.Schema({
     ref: 'Goal',
     default: null
   },
+  // Optional 2-way link to Google Calendar event
+  googleEventId: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 200
+  },
+  googleCalendarId: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 200
+  },
   createdAt: {
     type: Date,
     default: Date.now
