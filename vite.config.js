@@ -21,26 +21,54 @@ export default defineConfig({
       output: {
         // Split heavy libraries so mobile WebView parses only what the first screen needs
         manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-vendor')) {
-            return 'charts';
-          }
-          if (id.includes('framer-motion')) {
-            return 'motion';
-          }
-          if (id.includes('lucide-react')) {
-            return 'icons';
-          }
-          if (id.includes('@tanstack') || id.includes('axios') || id.includes('/idb/')) {
-            return 'data';
-          }
-          if (id.includes('papaparse') || id.includes('canvas-confetti')) {
-            return 'utils-vendor';
-          }
-          if (id.includes('react-dom') || id.includes('react-router') || id.includes('/react/')) {
+          const normalized = id.replace(/\\/g, '/');
+          // Keep Rollup's CJS interop helper inside react-vendor so no vendor chunk cycles back into charts
+          if (normalized.includes('commonjsHelpers')) {
             return 'react-vendor';
           }
-          return 'vendor';
+          if (!normalized.includes('/node_modules/')) return undefined;
+          if (
+            normalized.includes('/node_modules/recharts/') ||
+            normalized.includes('/node_modules/d3-') ||
+            normalized.includes('/node_modules/victory-vendor/')
+          ) {
+            return 'charts';
+          }
+          if (
+            normalized.includes('/node_modules/framer-motion/') ||
+            normalized.includes('/node_modules/motion-dom/') ||
+            normalized.includes('/node_modules/motion-utils/')
+          ) {
+            return 'motion';
+          }
+          if (normalized.includes('/node_modules/lucide-react/')) {
+            return 'icons';
+          }
+          if (
+            normalized.includes('/node_modules/@tanstack/') ||
+            normalized.includes('/node_modules/axios/') ||
+            normalized.includes('/node_modules/idb/')
+          ) {
+            return 'data';
+          }
+          if (
+            normalized.includes('/node_modules/papaparse/') ||
+            normalized.includes('/node_modules/canvas-confetti/')
+          ) {
+            return 'utils-vendor';
+          }
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/scheduler/') ||
+            normalized.includes('/node_modules/react-router/') ||
+            normalized.includes('/node_modules/react-router-dom/') ||
+            normalized.includes('/node_modules/react-is/') ||
+            normalized.includes('/node_modules/react-hot-toast/')
+          ) {
+            return 'react-vendor';
+          }
+          return undefined;
         },
       },
     },
