@@ -40,14 +40,14 @@ const SmartAlertsCard = ({ alerts = [] }) => {
       </div>
 
       {visible.length > 0 ? (
-        <div className="flex-1 overflow-y-auto max-h-[248px] pr-1 space-y-2">
+        <div className="flex-1 overflow-y-auto max-h-[252px] pr-1 space-y-2.5">
           {visible.map((item, idx) => (
             <div
               key={item.id}
-              className={`group rounded-2xl border p-3 flex items-start justify-between gap-2.5 transition-all duration-150 ${
-                idx === 0 && item.urgent
-                  ? 'bg-surface border-negative/25 shadow-xs'
-                  : 'bg-subtle/50 border-line/70 hover:bg-subtle hover:border-line'
+              className={`group rounded-2xl border p-3.5 flex items-start justify-between gap-2.5 transition-all duration-150 ${
+                idx === 0
+                  ? 'bg-white/95 dark:bg-white/[0.06] border-white/90 dark:border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_12px_28px_-8px_rgba(30,58,138,0.12)] dark:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.42)]'
+                  : 'glass-well hover:bg-white/85 dark:hover:bg-white/[0.06]'
               }`}
             >
               <div className="flex items-start gap-2.5 min-w-0">

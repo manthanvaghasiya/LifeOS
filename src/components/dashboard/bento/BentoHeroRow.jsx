@@ -3,15 +3,6 @@ import { Link } from 'react-router-dom';
 import { Plus, Wallet, Briefcase, Flame, ArrowUpRight, Sparkles } from 'lucide-react';
 import { formatCurrency } from '../../../utils/helpers';
 
-const getIstGreeting = () => {
-  const hour = Number(
-    new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false })
-  );
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-};
-
 const BentoHeroRow = ({
   user,
   financialStats,
@@ -45,6 +36,7 @@ const BentoHeroRow = ({
       badgeTone: netCashflow >= 0 ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative',
       icon: Wallet,
       iconBg: 'bg-accent-soft text-accent',
+      glow: 'from-blue-500/[0.11] via-transparent to-transparent dark:from-blue-400/[0.15]',
       to: '/transactions',
     },
     {
@@ -57,6 +49,7 @@ const BentoHeroRow = ({
       badgeTone: Number(portfolioPnlPct) >= 0 ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative',
       icon: Briefcase,
       iconBg: 'bg-[#2DD4BF]/15 text-[#0D9488] dark:text-[#2DD4BF]',
+      glow: 'from-teal-400/[0.14] via-transparent to-transparent dark:from-teal-400/[0.14]',
       to: '/assets',
     },
     {
@@ -67,6 +60,7 @@ const BentoHeroRow = ({
       badgeTone: habitStats.pct >= 75 ? 'bg-positive-soft text-positive' : 'bg-warning-soft text-warning',
       icon: Flame,
       iconBg: 'bg-negative-soft text-negative',
+      glow: 'from-rose-500/[0.10] via-transparent to-transparent dark:from-rose-400/[0.13]',
       to: '/habits',
     },
   ];
@@ -76,12 +70,12 @@ const BentoHeroRow = ({
       {/* Executive Greeting Strip */}
       <div className="col-span-12 lg:col-span-4 flex flex-col justify-center gap-2.5 pr-2 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="num text-[11.5px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
+          <span className="num text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
             {istDate}
           </span>
           {habitStats.bestStreak > 0 && (
-            <span className="num inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-soft text-warning text-[10.5px] font-semibold">
-              <Flame className="w-3 h-3" /> {habitStats.bestStreak}d
+            <span className="num inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[10.5px] font-semibold">
+              <Flame className="w-3 h-3" /> {habitStats.bestStreak}d streak
             </span>
           )}
           {isSyncing && (
@@ -92,8 +86,9 @@ const BentoHeroRow = ({
           )}
         </div>
 
-        <h1 className="text-[28px] xl:text-[31px] font-bold tracking-[-0.03em] leading-[1.15] text-ink truncate" title={`${getIstGreeting()}, ${firstName}`}>
-          {getIstGreeting()}, {firstName}
+        <h1 className="text-[28px] xl:text-[32px] font-bold tracking-[-0.035em] leading-[1.14] text-ink">
+          Hi, {firstName}!
+          <span className="block font-semibold text-ink/90 mt-0.5">What are your plans for today?</span>
         </h1>
 
         <p className="num text-[13px] text-ink-secondary leading-snug">
@@ -102,15 +97,15 @@ const BentoHeroRow = ({
         </p>
       </div>
 
-      {/* Tactile Quick-Add Tile */}
+      {/* Tactile Glass Quick-Add Tile */}
       <button
         type="button"
         onClick={onQuickAdd}
-        className="col-span-12 sm:col-span-4 lg:col-span-2 h-full min-h-[144px] bento-tint rounded-3xl border border-line/80 hover:border-accent/40 flex sm:flex-col items-center justify-center gap-2.5 p-5 group hover:bg-[#E2EAF8] dark:hover:bg-[#25324A] transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="col-span-12 sm:col-span-4 lg:col-span-2 h-full min-h-[144px] bento-tint rounded-[24px] border border-white/80 dark:border-white/[0.08] hover:border-accent/45 flex sm:flex-col items-center justify-center gap-2.5 p-5 group transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         title="Quick Add (Expense, Task, Habit, Note, or AI)"
       >
-        <div className="w-11 h-11 rounded-2xl bg-accent text-white flex items-center justify-center shadow-[0_8px_20px_rgba(37,99,235,0.3)] group-hover:scale-105 transition-transform duration-150">
-          <Plus size={21} strokeWidth={2.5} />
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_10px_24px_rgba(37,99,235,0.34)] group-hover:scale-105 transition-transform duration-150">
+          <Plus size={22} strokeWidth={2.5} />
         </div>
         <div className="text-center">
           <span className="block text-[12.5px] font-semibold text-ink">Quick Add</span>
@@ -120,16 +115,20 @@ const BentoHeroRow = ({
         </div>
       </button>
 
-      {/* 3 Equal-Height Executive Stat Cards */}
+      {/* 3 Equal-Height Glass Stat Cards */}
       <div className="col-span-12 sm:col-span-8 lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 items-stretch">
         {tiles.map((t) => (
           <Link
             key={t.label}
             to={t.to}
-            className="bento-card h-full min-h-[144px] p-4 xl:p-5 flex flex-col justify-between group hover:border-accent/40 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(15,23,42,0.07)] transition-all duration-150 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="bento-card relative overflow-hidden h-full min-h-[144px] p-4 xl:p-5 flex flex-col justify-between group hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${t.iconBg}`}>
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-gradient-to-br ${t.glow}`}
+            />
+            <div className="relative z-10 flex items-start justify-between gap-2">
+              <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] ${t.iconBg}`}>
                 {React.createElement(t.icon, { size: 17, strokeWidth: 2 })}
               </div>
               <ArrowUpRight
@@ -138,7 +137,7 @@ const BentoHeroRow = ({
               />
             </div>
 
-            <div className="mt-3 min-w-0">
+            <div className="relative z-10 mt-3 min-w-0">
               <div className="flex items-center justify-between gap-1.5">
                 <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.04em] truncate">
                   {t.label}

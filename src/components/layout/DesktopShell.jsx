@@ -1,47 +1,41 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, TrendingUp, Briefcase, CalendarCheck,
   ClipboardList, Target, Activity, StickyNote, BarChart3,
-  Settings, Search, Sun, Moon, Bell, Plus, ChevronRight,
-  PanelLeftClose, PanelLeftOpen, LayoutGrid, Receipt, BookOpen, Repeat,
-  Coins, CheckSquare
+  Settings, Search, Sun, Moon, Bell, Plus,
+  LayoutGrid, Receipt, BookOpen, Repeat, Coins, CheckSquare,
+  User, LogOut, Sparkles
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import OfflineSyncPill from '../ui/OfflineSyncPill';
 
-export const SIDEBAR_STORAGE_KEY = 'lifeos_sidebar_collapsed';
-export const SIDEBAR_EVENT = 'lifeos-sidebar-toggle';
+const MotionDiv = motion.div;
+const MotionSpan = motion.span;
 
-const NAV_GROUPS = [
-  {
-    label: 'Core',
-    items: [
-      { path: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true, shortcut: 'G D', chord: 'd' },
-      { path: '/routine', label: 'Routine & Focus', icon: ClipboardList, matchTab: 'routine', shortcut: 'G R', chord: 'r' },
-      { path: '/habits', label: 'Habits', icon: CalendarCheck, shortcut: 'G H', chord: 'h' },
-      { path: '/routine?tab=goals', label: 'Goals', icon: Target, matchTab: 'goals', shortcut: 'G G', chord: 'g' },
-    ],
-  },
-  {
-    label: 'Wealth',
-    items: [
-      { path: '/transactions', label: 'Finance & Khata', icon: TrendingUp, shortcut: 'G F', chord: 'f' },
-      { path: '/assets', label: 'Investments & IPOs', icon: Briefcase, shortcut: 'G A', chord: 'a' },
-    ],
-  },
-  {
-    label: 'Personal',
-    items: [
-      { path: '/health', label: 'Health', icon: Activity, shortcut: 'G L', chord: 'l' },
-      { path: '/notes', label: 'Notes', icon: StickyNote, shortcut: 'G N', chord: 'n' },
-      { path: '/review', label: 'Weekly Review', icon: BarChart3, shortcut: 'G V', chord: 'v' },
-    ],
-  },
+// Pure navigation modules inside the curved blue left icon rail
+// (Settings, Light/Dark mode toggle, and Profile now live in the top navbar)
+const RAIL_ITEMS = [
+  { path: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true, shortcut: 'G D', chord: 'd' },
+  { path: '/routine', label: 'Routine & Focus', icon: ClipboardList, matchTab: 'routine', shortcut: 'G R', chord: 'r' },
+  { path: '/habits', label: 'Habits', icon: CalendarCheck, shortcut: 'G H', chord: 'h' },
+  { path: '/routine?tab=goals', label: 'Goals', icon: Target, matchTab: 'goals', shortcut: 'G G', chord: 'g' },
+  { path: '/transactions', label: 'Finance & Khata', icon: TrendingUp, shortcut: 'G F', chord: 'f' },
+  { path: '/assets', label: 'Investments & IPOs', icon: Briefcase, shortcut: 'G A', chord: 'a' },
+  { path: '/health', label: 'Health', icon: Activity, shortcut: 'G L', chord: 'l' },
+  { path: '/notes', label: 'Notes', icon: StickyNote, shortcut: 'G N', chord: 'n' },
+  { path: '/review', label: 'Weekly Review', icon: BarChart3, shortcut: 'G V', chord: 'v' },
 ];
 
-const ALL_SHORTCUT_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+// Minimal top-bar quick workspace links (shown when route has no dedicated sub-tabs)
+const QUICK_WORKSPACES = [
+  { path: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+  { path: '/transactions', label: 'Finance', icon: TrendingUp },
+  { path: '/assets', label: 'Investments', icon: Briefcase },
+  { path: '/routine', label: 'Routine', icon: ClipboardList },
+];
 
 const TOPBAR_SUBTABS = [
   {
@@ -79,88 +73,33 @@ const TOPBAR_SUBTABS = [
   },
 ];
 
-const getBreadcrumbs = (pathname, search) => {
-  const tab = new URLSearchParams(search).get('tab');
-  const todayLabel = new Date().toLocaleDateString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-
-  if (pathname === '/') return { title: 'Dashboard', trail: todayLabel };
-  if (pathname.startsWith('/transactions')) {
-    const sub =
-      tab === 'khata' ? 'Business Khata'
-      : tab === 'budgets' ? 'Budgets'
-      : tab === 'transactions' ? 'Transactions'
-      : tab === 'bills' || tab === 'ipo' ? 'Bills'
-      : 'Overview';
-    return { title: 'Finance & Khata', trail: sub };
-  }
-  if (pathname.startsWith('/assets')) {
-    const sub =
-      tab === 'sips' ? 'SIP Schedules'
-      : tab === 'metals' ? 'Gold & Silver'
-      : tab === 'ipos' ? 'Mainboard IPOs'
-      : 'Holdings';
-    return { title: 'Investments', trail: sub };
-  }
-  if (pathname.startsWith('/routine')) {
-    const sub = tab === 'tasks' ? 'Tasks' : tab === 'goals' ? 'Goals' : 'Daily Routine';
-    return { title: 'Routine & Focus', trail: sub };
-  }
-  if (pathname.startsWith('/habits')) return { title: 'Habits', trail: 'Streaks & consistency' };
-  if (pathname.startsWith('/health')) return { title: 'Health', trail: 'Daily wellness' };
-  if (pathname.startsWith('/notes')) return { title: 'Notes', trail: 'Ideas & client chats' };
-  if (pathname.startsWith('/review')) return { title: 'Weekly Review', trail: 'Digest & reports' };
-  if (pathname.startsWith('/settings')) {
-    const sub =
-      tab === 'categories' ? 'Categories & Wallets'
-      : tab === 'reminders' ? 'Reminders'
-      : tab === 'data' ? 'Data & Backup'
-      : tab === 'appearance' ? 'Appearance'
-      : tab === 'security' ? 'Security'
-      : tab === 'danger' ? 'Danger Zone'
-      : 'Profile & XP';
-    return { title: 'Settings', trail: sub };
-  }
-  return { title: 'LifeOS', trail: todayLabel };
-};
-
-const readCollapsedInitial = () => {
-  try {
-    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-};
-
 /**
- * DesktopShell — Laptop / Desktop (lg+) precision collapsible sidebar + 56px 3-zone sticky header.
+ * DesktopShell — Curved Soft Blue Icon Rail (pure nav) + Clean Single-Row Top Navbar
+ * with workspace tabs, ⌘K command pill, Light/Dark segmented pill, Bell, Settings, Profile menu & + Quick Add.
  * Strictly desktop-only (`hidden lg:flex`); `< lg` mobile/Capacitor Android layouts stay untouched.
  */
 const DesktopShell = ({ onQuickAdd }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme() || { theme: 'light', toggleTheme: () => {} };
-  const { user } = useAuth() || {};
+  const { theme, setTheme } = useTheme() || { theme: 'light', setTheme: () => { } };
+  const { user, logout } = useAuth() || {};
 
-  const [collapsed, setCollapsed] = useState(readCollapsedInitial);
   const [scrolled, setScrolled] = useState(false);
+  const routeKey = `${location.pathname}${location.search}`;
+  const [profileOpenFor, setProfileOpenFor] = useState(null);
+  const profileOpen = profileOpenFor === routeKey;
+  const setProfileOpen = (next) => {
+    setProfileOpenFor((prev) => {
+      const isOpen = prev === routeKey;
+      const resolved = typeof next === 'function' ? next(isOpen) : next;
+      return resolved ? routeKey : null;
+    });
+  };
+  const profileRef = useRef(null);
   const chordTimerRef = useRef(null);
   const waitingForGTargetRef = useRef(false);
 
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try { localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next)); } catch { /* ignore */ }
-      window.dispatchEvent(new CustomEvent(SIDEBAR_EVENT, { detail: { collapsed: next } }));
-      return next;
-    });
-  };
-
-  // Scroll-aware header hairline & elevation
+  // Scroll-aware header frosted surface & hairline
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -168,7 +107,26 @@ const DesktopShell = ({ onQuickAdd }) => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Global `G` + key Linear-style navigation chords (desktop only, ignores inputs)
+  // Close profile dropdown on outside click or Escape
+  useEffect(() => {
+    if (!profileOpen) return undefined;
+    const onPointerDown = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileOpenFor(null);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setProfileOpenFor(null);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [profileOpen]);
+
+  // Global `G` + key navigation chords (desktop only, ignores inputs)
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -179,7 +137,7 @@ const DesktopShell = ({ onQuickAdd }) => {
       if (waitingForGTargetRef.current) {
         clearTimeout(chordTimerRef.current);
         waitingForGTargetRef.current = false;
-        const match = ALL_SHORTCUT_ITEMS.find((i) => i.chord === key);
+        const match = RAIL_ITEMS.find((i) => i.chord === key);
         if (match) {
           e.preventDefault();
           navigate(match.path);
@@ -212,11 +170,6 @@ const DesktopShell = ({ onQuickAdd }) => {
     [location.search]
   );
 
-  const breadcrumbs = useMemo(
-    () => getBreadcrumbs(location.pathname, location.search),
-    [location.pathname, location.search]
-  );
-
   const activeSubtabGroup = useMemo(() => {
     const group = TOPBAR_SUBTABS.find(
       (g) => location.pathname === g.prefix || location.pathname.startsWith(`${g.prefix}/`)
@@ -242,246 +195,61 @@ const DesktopShell = ({ onQuickAdd }) => {
     window.dispatchEvent(new CustomEvent('lifeos-open-command-palette'));
   };
 
+  const handleLogout = () => {
+    setProfileOpen(false);
+    logout?.();
+    navigate('/login');
+  };
+
+  const handleThemeSelect = (mode) => {
+    if (typeof setTheme === 'function') {
+      setTheme(mode);
+    }
+  };
+
   const level = Number(user?.level) || 1;
   const currentXP = Number(user?.currentXP) || 0;
   const requiredXP = Math.max(1, Number(user?.requiredXP) || 100);
   const xpPct = Math.min(100, Math.round((currentXP / requiredXP) * 100));
   const userName = user?.name && user.name !== 'User' ? user.name.trim() : 'Account';
+  const userEmail = user?.email || '';
   const userInitial = userName.charAt(0).toUpperCase();
   const isSettingsActive = location.pathname.startsWith('/settings');
+  const isRemindersActive = isSettingsActive && currentTab === 'reminders';
 
   return (
     <>
-      {/* PRECISION COLLAPSIBLE SIDEBAR (240px expanded / 68px collapsed) */}
-      <aside
-        aria-label="Primary sidebar"
-        className={`hidden lg:flex flex-col fixed top-0 bottom-0 left-0 z-40 bg-surface border-r border-line transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none print:hidden ${
-          collapsed ? 'w-[68px]' : 'w-[240px]'
+      {/* TOP UTILITY NAVBAR (Frosted Glass — Brand + Workspace Tabs | Centered ⌘K Search | Light/Dark Pill, Bell, Settings, Profile, + Quick Add) */}
+      <header
+        className={`hidden lg:flex items-center justify-between gap-4 fixed top-0 left-0 right-0 z-40 h-16 px-5 xl:px-7 backdrop-blur-2xl border-b transition-[background-color,border-color,box-shadow] duration-200 print:hidden ${
+          scrolled
+            ? 'bg-white/75 dark:bg-[#0D1321]/78 border-white/80 dark:border-white/[0.08] shadow-[0_10px_30px_-14px_rgba(30,58,138,0.18)]'
+            : 'bg-white/55 dark:bg-[#0D1321]/55 border-white/55 dark:border-white/[0.05]'
         }`}
       >
-        {/* Top Brand Row + Subtle Collapse Toggle */}
-        <div
-          className={`h-14 shrink-0 flex items-center border-b border-line/70 ${
-            collapsed ? 'justify-center px-2' : 'justify-between px-4'
-          }`}
-        >
+        {/* Left Zone: Brand Logo + Inline Module Sub-Tabs / Workspace Links */}
+        <div className="flex items-center gap-4 min-w-0 shrink-0">
           <Link
             to="/"
-            title="LifeOS"
-            className="flex items-center gap-2.5 min-w-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
+            title="LifeOS Home"
+            className="flex items-center gap-2 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
           >
             <img
               src={theme === 'dark' ? '/logo-white.webp' : '/logo.webp'}
               alt="LifeOS"
               className="w-7 h-7 object-contain shrink-0 transition-transform duration-150 group-hover:scale-105"
             />
-            {!collapsed && (
-              <span className="text-[15px] font-bold tracking-[-0.025em] text-ink truncate">
-                LifeOS
-              </span>
-            )}
+            <span className="text-[15.5px] font-bold tracking-[-0.025em] text-ink hidden xl:inline">
+              LifeOS
+            </span>
           </Link>
 
-          {!collapsed && (
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              title="Collapse sidebar"
-              aria-label="Collapse sidebar"
-              className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-subtle transition-colors shrink-0"
-            >
-              <PanelLeftClose className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+          <span className="h-5 w-px bg-line/80 shrink-0" aria-hidden="true" />
 
-        {/* Nav Groups (balanced density so 768px-tall laptops never crowd) */}
-        <nav
-          aria-label="Main modules"
-          className={`flex-1 py-2.5 space-y-3 overflow-y-auto no-scrollbar ${
-            collapsed ? 'px-2 overflow-visible' : 'px-3'
-          }`}
-        >
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label} className="space-y-0.5">
-              {!collapsed ? (
-                <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                  {group.label}
-                </div>
-              ) : (
-                <div className="h-px bg-line/70 mx-2 my-1.5" aria-hidden="true" />
-              )}
-
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item);
-                return (
-                  <div key={item.path} className="relative group/item">
-                    <Link
-                      to={item.path}
-                      aria-label={item.label}
-                      aria-current={active ? 'page' : undefined}
-                      className={`relative flex items-center rounded-[10px] text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                        collapsed
-                          ? 'justify-center w-11 h-9 mx-auto'
-                          : 'gap-2.5 px-2.5 h-[34px]'
-                      } ${
-                        active
-                          ? 'bg-accent-soft text-accent font-semibold'
-                          : 'text-ink-secondary font-medium hover:text-ink hover:bg-subtle'
-                      }`}
-                    >
-                      {active && !collapsed && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-accent"
-                        />
-                      )}
-                      <Icon
-                        className={`w-[17px] h-[17px] shrink-0 transition-transform duration-150 ${
-                          active ? 'text-accent' : 'text-ink-muted group-hover/item:text-ink'
-                        }`}
-                        strokeWidth={active ? 2.2 : 1.85}
-                      />
-                      {!collapsed && (
-                        <>
-                          <span className="flex-1 truncate">{item.label}</span>
-                          <kbd className="opacity-0 group-hover/item:opacity-100 text-[9.5px] font-semibold text-ink-muted px-1 py-0.5 rounded bg-surface/80 border border-line/70 transition-opacity">
-                            {item.shortcut}
-                          </kbd>
-                        </>
-                      )}
-                    </Link>
-
-                    {/* Collapsed Hover Tooltip with Keyboard Chord */}
-                    {collapsed && (
-                      <div className="pointer-events-none opacity-0 group-hover/item:opacity-100 translate-x-1 group-hover/item:translate-x-0 transition-all duration-150 absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 z-50 flex items-center gap-2 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-[#141522] text-white text-[11.5px] font-medium shadow-popover">
-                        <span>{item.label}</span>
-                        <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-[9.5px] font-semibold text-white/90 tracking-wide">
-                          {item.shortcut}
-                        </kbd>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-
-        {/* Compact Bottom Dock (Profile XP + Settings + Theme + Expand) */}
-        <div className={`shrink-0 border-t border-line/70 py-2.5 space-y-1.5 ${collapsed ? 'px-2' : 'px-3'}`}>
-          {collapsed && (
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              title="Expand sidebar"
-              aria-label="Expand sidebar"
-              className="w-11 h-9 mx-auto rounded-[10px] flex items-center justify-center text-ink-muted hover:text-ink hover:bg-subtle transition-colors"
-            >
-              <PanelLeftOpen className="w-4 h-4" />
-            </button>
-          )}
-
-          {/* Settings + Theme Row */}
-          {collapsed ? (
-            <>
-              <div className="relative group/item">
-                <Link
-                  to="/settings"
-                  aria-label="Settings"
-                  aria-current={isSettingsActive ? 'page' : undefined}
-                  className={`w-11 h-9 mx-auto rounded-[10px] flex items-center justify-center transition-colors ${
-                    isSettingsActive ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:text-ink hover:bg-subtle'
-                  }`}
-                >
-                  <Settings className="w-[17px] h-[17px]" />
-                </Link>
-                <div className="pointer-events-none opacity-0 group-hover/item:opacity-100 absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 z-50 flex items-center gap-2 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-[#141522] text-white text-[11.5px] font-medium shadow-popover">
-                  <span>Settings</span>
-                  <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-[9.5px] font-semibold">G S</kbd>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={toggleTheme}
-                title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                aria-label="Toggle theme"
-                className="w-11 h-9 mx-auto rounded-[10px] flex items-center justify-center text-ink-muted hover:text-ink hover:bg-subtle transition-colors"
-              >
-                {theme === 'dark' ? <Sun className="w-[17px] h-[17px]" /> : <Moon className="w-[17px] h-[17px]" />}
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="flex items-center gap-1">
-                <Link
-                  to="/settings"
-                  aria-current={isSettingsActive ? 'page' : undefined}
-                  className={`flex-1 flex items-center gap-2.5 px-2.5 h-[34px] rounded-[10px] text-[13px] transition-colors ${
-                    isSettingsActive
-                      ? 'bg-accent-soft text-accent font-semibold'
-                      : 'text-ink-secondary font-medium hover:text-ink hover:bg-subtle'
-                  }`}
-                >
-                  <Settings className="w-[16px] h-[16px] shrink-0" />
-                  <span className="truncate">Settings</span>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                  aria-label="Toggle theme"
-                  className="w-[34px] h-[34px] rounded-[10px] inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-subtle transition-colors shrink-0"
-                >
-                  {theme === 'dark' ? <Sun className="w-[16px] h-[16px]" /> : <Moon className="w-[16px] h-[16px]" />}
-                </button>
-              </div>
-
-              {/* Compact Profile & XP Mini-Card */}
-              <Link
-                to="/settings?tab=profile"
-                className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-subtle/75 hover:bg-subtle border border-line/70 transition-colors"
-              >
-                <span className="w-7 h-7 rounded-lg bg-accent text-white text-[12px] font-bold inline-flex items-center justify-center shrink-0">
-                  {userInitial}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-semibold text-ink truncate">{userName}</span>
-                    <span className="num text-[10px] font-semibold text-accent shrink-0">Lv {level}</span>
-                  </div>
-                  <div className="w-full h-1 rounded-full bg-surface overflow-hidden mt-1">
-                    <div
-                      className="h-full rounded-full bg-accent transition-all duration-300"
-                      style={{ width: `${xpPct}%` }}
-                    />
-                  </div>
-                </div>
-              </Link>
-            </>
-          )}
-        </div>
-      </aside>
-
-      {/* ULTRA-CLEAN 56PX STICKY TOP HEADER (Module Tabs Left + Compact Search & Actions Right) */}
-      <header
-        className={`hidden lg:flex items-center justify-between gap-4 fixed top-0 right-0 z-30 h-14 px-6 xl:px-8 backdrop-blur-xl border-b transition-[left,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] print:hidden ${
-          collapsed ? 'left-[68px]' : 'left-[240px]'
-        } ${
-          scrolled
-            ? 'bg-canvas/90 border-line shadow-[0_4px_20px_rgba(15,23,42,0.04)]'
-            : 'bg-canvas/70 border-transparent'
-        }`}
-      >
-        {/* Left: Module Sub-Tabs (Finance / Investments / Routine) OR Breadcrumbs */}
-        <div className="flex items-center gap-1.5 min-w-0">
           {activeSubtabGroup ? (
             <nav
               aria-label="Section tabs"
-              className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-surface/90 border border-line shadow-xs overflow-x-auto no-scrollbar"
+              className="flex items-center gap-1 overflow-x-auto no-scrollbar"
             >
               {activeSubtabGroup.tabs.map((tab) => {
                 const Icon = tab.icon;
@@ -491,67 +259,242 @@ const DesktopShell = ({ onQuickAdd }) => {
                     key={tab.id}
                     to={tab.to}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative h-8 px-3 rounded-[9px] inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                      active
-                        ? 'bg-accent-soft text-accent border border-accent/15 font-semibold shadow-xs'
-                        : 'text-ink-secondary border border-transparent font-medium hover:text-ink hover:bg-subtle/70'
-                    }`}
+                    className={`relative h-8 px-2.5 xl:px-3 rounded-xl inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${active
+                      ? 'text-ink font-semibold bg-surface border border-line/80 shadow-xs'
+                      : 'text-ink-muted font-medium hover:text-ink hover:bg-subtle/70'
+                      }`}
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-accent' : ''}`} />
                     <span>{tab.label}</span>
                   </Link>
                 );
               })}
             </nav>
           ) : (
-            <>
-              <span className="text-[14px] font-semibold tracking-[-0.015em] text-ink truncate">
-                {breadcrumbs.title}
-              </span>
-              {breadcrumbs.trail && (
-                <>
-                  <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
-                  <span className="text-[13px] font-medium text-ink-muted truncate">
-                    {breadcrumbs.trail}
-                  </span>
-                </>
-              )}
-            </>
+            <nav aria-label="Workspace navigation" className="flex items-center gap-1">
+              {QUICK_WORKSPACES.map((ws) => {
+                const Icon = ws.icon;
+                const active = ws.exact
+                  ? location.pathname === '/'
+                  : location.pathname.startsWith(ws.path);
+                return (
+                  <Link
+                    key={ws.path}
+                    to={ws.path}
+                    aria-current={active ? 'page' : undefined}
+                    className={`h-8 px-2.5 xl:px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${active
+                      ? 'text-ink font-semibold bg-surface/90 border border-line/70 shadow-xs'
+                      : 'text-ink-muted font-medium hover:text-ink hover:bg-subtle/70'
+                      }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-accent' : ''}`} />
+                    <span>{ws.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
           )}
         </div>
 
-        {/* Right: Compact Search ⌘K + Sync Pill + Bell + Primary + Quick Add */}
-        <div className="flex items-center justify-end gap-2 shrink-0">
+        {/* Center Zone: Sleek Rounded-Full Search / AI Command Pill */}
+        <div className="flex-1 flex justify-center min-w-0 px-2">
           <button
             type="button"
             onClick={openCommandPalette}
             aria-label="Open command and AI capture palette"
             title="Search or run AI command (Ctrl+K)"
-            className="h-9 px-3 rounded-full bg-surface border border-line hover:border-accent/45 shadow-xs inline-flex items-center gap-2 text-[12.5px] text-ink-muted hover:text-ink transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="w-full max-w-[300px] xl:max-w-[360px] h-9 px-3.5 rounded-full bg-surface border border-line/90 hover:border-accent/45 shadow-xs inline-flex items-center justify-between gap-2 text-[12.5px] text-ink-muted hover:text-ink transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <Search className="w-3.5 h-3.5 text-accent shrink-0" />
-            <span className="hidden xl:inline whitespace-nowrap">Search...</span>
-            <kbd className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-subtle border border-line text-[10px] font-semibold text-ink-secondary shrink-0">
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <Search className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+              <span className="truncate">Search or type command...</span>
+            </span>
+            <kbd className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-subtle border border-line/80 text-[10px] font-semibold text-ink-secondary shrink-0">
               ⌘K
             </kbd>
           </button>
+        </div>
+
+        {/* Right Zone: Light|Dark Segmented Pill + Sync + Bell + Settings + Profile + Dark Quick Add CTA */}
+        <div className="flex items-center justify-end gap-2 shrink-0">
+          {/* Segmented Light | Dark Pill Toggle (in Soft Blue theme) */}
+          <div
+            role="group"
+            aria-label="Color theme"
+            className="inline-flex items-center p-0.5 h-9 rounded-full bg-surface border border-line/90 shadow-xs"
+          >
+            <button
+              type="button"
+              onClick={() => handleThemeSelect('light')}
+              aria-pressed={theme !== 'dark'}
+              title="Light mode"
+              className={`relative h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition-colors duration-150 ${theme !== 'dark' ? 'text-white' : 'text-ink-muted hover:text-ink'
+                }`}
+            >
+              {theme !== 'dark' && (
+                <MotionSpan
+                  layoutId="topbar-theme-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-full bg-accent shadow-[0_2px_8px_rgba(37,99,235,0.3)]"
+                />
+              )}
+              <Sun className="relative z-10 w-3.5 h-3.5" />
+              <span className="relative z-10 hidden xl:inline">Light</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleThemeSelect('dark')}
+              aria-pressed={theme === 'dark'}
+              title="Dark mode"
+              className={`relative h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition-colors duration-150 ${theme === 'dark' ? 'text-white' : 'text-ink-muted hover:text-ink'
+                }`}
+            >
+              {theme === 'dark' && (
+                <MotionSpan
+                  layoutId="topbar-theme-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-full bg-accent shadow-[0_2px_8px_rgba(37,99,235,0.35)]"
+                />
+              )}
+              <Moon className="relative z-10 w-3.5 h-3.5" />
+              <span className="relative z-10 hidden xl:inline">Dark</span>
+            </button>
+          </div>
 
           <OfflineSyncPill variant="inline" />
 
+          {/* Reminders / Bell */}
           <Link
             to="/settings?tab=reminders"
             aria-label="Reminders and notifications"
             title="Reminders"
-            className="w-9 h-9 rounded-full bg-surface border border-line hover:border-accent/40 hover:text-accent text-ink-secondary inline-flex items-center justify-center transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={`w-9 h-9 rounded-full border inline-flex items-center justify-center transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${isRemindersActive
+              ? 'bg-accent-soft border-accent/25 text-accent'
+              : 'bg-surface border-line/90 hover:border-accent/40 hover:text-accent text-ink-secondary'
+              }`}
           >
             <Bell className="w-4 h-4" />
           </Link>
 
+          {/* Settings (moved from sidebar to top navbar) */}
+          <Link
+            to="/settings"
+            aria-label="Settings"
+            title="Settings (G S)"
+            aria-current={isSettingsActive && !isRemindersActive ? 'page' : undefined}
+            className={`w-9 h-9 rounded-full border inline-flex items-center justify-center transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${isSettingsActive && !isRemindersActive
+              ? 'bg-accent-soft border-accent/25 text-accent'
+              : 'bg-surface border-line/90 hover:border-accent/40 hover:text-accent text-ink-secondary'
+              }`}
+          >
+            <Settings className="w-4 h-4" />
+          </Link>
+
+          {/* Profile Avatar & Popover Menu (moved from sidebar to top navbar) */}
+          <div ref={profileRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setProfileOpen((prev) => !prev)}
+              aria-label="Open profile menu"
+              aria-expanded={profileOpen}
+              title={`${userName} · Lv ${level}`}
+              className={`h-9 pl-1 pr-2.5 rounded-full border inline-flex items-center gap-2 transition-all duration-150 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${profileOpen
+                ? 'bg-accent-soft border-accent/35 text-ink'
+                : 'bg-surface border-line/90 hover:border-accent/40 text-ink'
+                }`}
+            >
+              <span className="w-7 h-7 rounded-full bg-accent text-white text-[12px] font-bold inline-flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(37,99,235,0.28)]">
+                {userInitial}
+              </span>
+              <span className="hidden 2xl:inline text-[12.5px] font-semibold max-w-[100px] truncate">
+                {userName.split(' ')[0]}
+              </span>
+            </button>
+
+            <AnimatePresence>
+              {profileOpen && (
+                <MotionDiv
+                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                  transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                  role="menu"
+                  aria-label="Profile menu"
+                  className="absolute right-0 mt-2 w-64 rounded-2xl bg-surface border border-line shadow-popover p-2 z-50"
+                >
+                  {/* User Summary + XP Mini-Bar */}
+                  <div className="px-3 py-2.5 rounded-xl bg-subtle/75 border border-line/60 mb-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-9 h-9 rounded-xl bg-accent text-white text-[14px] font-bold inline-flex items-center justify-center shrink-0">
+                        {userInitial}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-bold text-ink truncate">{userName}</div>
+                        {userEmail && (
+                          <div className="text-[11px] text-ink-muted truncate">{userEmail}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5">
+                      <div className="flex items-center justify-between text-[10.5px] font-semibold mb-1">
+                        <span className="inline-flex items-center gap-1 text-accent">
+                          <Sparkles className="w-3 h-3" /> Level {level}
+                        </span>
+                        <span className="num text-ink-muted">{currentXP} / {requiredXP} XP</span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-surface overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-accent transition-all duration-300"
+                          style={{ width: `${xpPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/settings?tab=profile"
+                    role="menuitem"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium text-ink hover:bg-subtle transition-colors"
+                  >
+                    <User className="w-4 h-4 text-ink-muted" />
+                    <span>Profile &amp; Account</span>
+                  </Link>
+
+                  <Link
+                    to="/settings"
+                    role="menuitem"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium text-ink hover:bg-subtle transition-colors"
+                  >
+                    <Settings className="w-4 h-4 text-ink-muted" />
+                    <span>Preferences &amp; Backup</span>
+                  </Link>
+
+                  <div className="h-px bg-line/70 my-1.5 mx-1" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold text-negative hover:bg-negative-soft transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Sign out</span>
+                  </button>
+                </MotionDiv>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Primary High-Contrast Rounded-Full Quick Add CTA (mirrors reference dark pill) */}
           {onQuickAdd && (
             <button
               type="button"
               onClick={onQuickAdd}
-              className="h-9 px-3.5 rounded-full bg-accent hover:bg-accent-hover text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-[0_4px_14px_rgba(37,99,235,0.28)] transition-all duration-150 active:scale-[0.97] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
+              className="h-9 px-4 rounded-full bg-[#141522] hover:bg-[#1E2235] dark:bg-accent dark:hover:bg-accent-hover text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-[0_6px_18px_rgba(20,21,34,0.2)] dark:shadow-[0_6px_18px_rgba(37,99,235,0.32)] transition-all duration-150 active:scale-[0.97] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
               <span>Quick Add</span>
@@ -560,8 +503,90 @@ const DesktopShell = ({ onQuickAdd }) => {
         </div>
       </header>
 
+      {/* CURVED BLUE LEFT ICON RAIL (Pure Navigation Icons — mirrors reference organic wave dock in Soft Blue theme) */}
+      <aside
+        aria-label="Primary sidebar"
+        className="hidden lg:flex fixed top-16 bottom-0 left-0 w-[64px] z-30 flex-col items-center justify-center pointer-events-none select-none print:hidden"
+      >
+        <div className="pointer-events-auto relative flex flex-col items-center w-[64px] drop-shadow-[0_18px_36px_rgba(37,99,235,0.34)]">
+          {/* Top Smooth Organic Wave Cap */}
+          <svg
+            width="64"
+            height="42"
+            viewBox="0 0 64 42"
+            fill="none"
+            aria-hidden="true"
+            className="block -mb-px shrink-0"
+          >
+            <path
+              d="M0 0 C0 16, 64 14, 64 42 L0 42 Z"
+              fill="#3B82F6"
+            />
+          </svg>
+
+          {/* Main Vertical Curved Blue Body */}
+          <nav
+            aria-label="Main modules"
+            className="w-[64px] bg-gradient-to-b from-[#3B82F6] via-[#2563EB] to-[#1D4ED8] py-2.5 flex flex-col items-center gap-1.5"
+          >
+            {RAIL_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item);
+              return (
+                <div key={item.path} className="relative group/item">
+                  <Link
+                    to={item.path}
+                    aria-label={item.label}
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative w-11 h-10 rounded-2xl flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${active
+                      ? 'text-accent'
+                      : 'text-white/80 hover:text-white hover:bg-white/15'
+                      }`}
+                  >
+                    {active && (
+                      <MotionSpan
+                        layoutId="desktop-rail-active"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-2xl bg-white shadow-[0_8px_20px_rgba(15,23,42,0.20)]"
+                      />
+                    )}
+                    <Icon
+                      className="relative z-10 w-[19px] h-[19px] shrink-0"
+                      strokeWidth={active ? 2.25 : 1.9}
+                    />
+                  </Link>
+
+                  {/* Hover Tooltip with Keyboard Chord */}
+                  <div className="pointer-events-none opacity-0 group-hover/item:opacity-100 translate-x-1 group-hover/item:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-50 flex items-center gap-2 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-[#141522] text-white text-[11.5px] font-medium shadow-popover">
+                    <span>{item.label}</span>
+                    <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-[9.5px] font-semibold text-white/90 tracking-wide">
+                      {item.shortcut}
+                    </kbd>
+                  </div>
+                </div>
+              );
+            })}
+          </nav>
+
+          {/* Bottom Smooth Organic Wave Cap */}
+          <svg
+            width="64"
+            height="42"
+            viewBox="0 0 64 42"
+            fill="none"
+            aria-hidden="true"
+            className="block -mt-px shrink-0"
+          >
+            <path
+              d="M0 0 L64 0 C64 28, 0 26, 0 42 Z"
+              fill="#1D4ED8"
+            />
+          </svg>
+        </div>
+      </aside>
+
       {/* Desktop Top Header Spacer */}
-      <div className="hidden lg:block h-14 w-full print:hidden" />
+      <div className="hidden lg:block h-16 w-full print:hidden" />
     </>
   );
 };

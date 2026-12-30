@@ -323,9 +323,10 @@ const Financial = () => {
 
           {/* Personal vs Business P&L Split */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card padding="md" className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-warning-soft text-warning flex items-center justify-center shrink-0">
+            <Card padding="md" className="relative overflow-hidden flex items-center justify-between gap-4">
+              <span aria-hidden="true" className="hidden lg:block pointer-events-none absolute -top-10 -left-10 w-36 h-36 rounded-full bg-gradient-to-br from-amber-500/[0.11] via-transparent to-transparent dark:from-amber-400/[0.14]" />
+              <div className="relative z-10 flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-warning-soft text-warning flex items-center justify-center shrink-0 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]">
                   <Briefcase className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -338,14 +339,15 @@ const Financial = () => {
                   </div>
                 </div>
               </div>
-              <div className={`num text-[20px] font-semibold shrink-0 ${bizProfit >= 0 ? 'text-positive' : 'text-negative'}`}>
+              <div className={`relative z-10 num text-[20px] font-semibold shrink-0 ${bizProfit >= 0 ? 'text-positive' : 'text-negative'}`}>
                 {bizProfit >= 0 ? '+' : '−'}{formatCurrency(Math.abs(bizProfit))}
               </div>
             </Card>
 
-            <Card padding="md" className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+            <Card padding="md" className="relative overflow-hidden flex items-center justify-between gap-4">
+              <span aria-hidden="true" className="hidden lg:block pointer-events-none absolute -top-10 -left-10 w-36 h-36 rounded-full bg-gradient-to-br from-blue-500/[0.11] via-transparent to-transparent dark:from-blue-400/[0.15]" />
+              <div className="relative z-10 flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]">
                   <User className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -358,7 +360,7 @@ const Financial = () => {
                   </div>
                 </div>
               </div>
-              <div className={`num text-[20px] font-semibold shrink-0 ${(personalIncome - personalExpense) >= 0 ? 'text-ink' : 'text-negative'}`}>
+              <div className={`relative z-10 num text-[20px] font-semibold shrink-0 ${(personalIncome - personalExpense) >= 0 ? 'text-ink' : 'text-negative'}`}>
                 {(personalIncome - personalExpense) >= 0 ? '+' : '−'}{formatCurrency(Math.abs(personalIncome - personalExpense))}
               </div>
             </Card>

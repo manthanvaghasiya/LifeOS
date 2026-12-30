@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import ModalBottomSheet from '../ModalBottomSheet';
@@ -104,38 +105,38 @@ export const ResponsiveModal = ({
     );
   }
 
-  return (
+  const dialog = (
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center p-6"
           role="dialog"
           aria-modal="true"
           aria-label={title || 'Dialog'}
         >
-          {/* Scrim */}
+          {/* Frosted Scrim */}
           <Motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={onClose}
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#0B101B]/45 backdrop-blur-sm"
           />
 
-          {/* Centered Crisp Dialog */}
+          {/* Centered Crisp Glass Dialog */}
           <Motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className={`relative z-10 w-full ${MODAL_SIZES[size] || MODAL_SIZES.md} bg-surface border border-line rounded-2xl shadow-popover flex flex-col max-h-[88vh] overflow-hidden`}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className={`relative z-10 w-full ${MODAL_SIZES[size] || MODAL_SIZES.md} bg-white/95 dark:bg-[#141B2B]/95 backdrop-blur-2xl border border-white/80 dark:border-white/[0.1] rounded-3xl shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_32px_70px_-16px_rgba(15,23,42,0.32)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_32px_72px_-12px_rgba(0,0,0,0.75)] flex flex-col max-h-[86dvh] overflow-hidden`}
           >
             {(title || showCloseButton) && (
-              <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-line shrink-0">
+              <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-line/70 shrink-0">
                 <div className="min-w-0">
                   {title && (
-                    <h2 className="text-[16px] font-semibold text-ink tracking-[-0.015em] truncate">
+                    <h2 className="text-[16.5px] font-bold text-ink tracking-[-0.02em] truncate">
                       {title}
                     </h2>
                   )}
@@ -148,7 +149,7 @@ export const ResponsiveModal = ({
                     type="button"
                     onClick={onClose}
                     aria-label="Close dialog"
-                    className="w-8 h-8 rounded-[9px] text-ink-muted hover:text-ink hover:bg-subtle inline-flex items-center justify-center shrink-0 transition-colors"
+                    className="w-8 h-8 rounded-xl text-ink-muted hover:text-ink hover:bg-subtle inline-flex items-center justify-center shrink-0 transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -159,7 +160,7 @@ export const ResponsiveModal = ({
             <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
 
             {footer && (
-              <div className="px-6 py-3.5 border-t border-line bg-subtle/40 flex items-center justify-end gap-2 shrink-0">
+              <div className="px-6 py-3.5 border-t border-line/70 bg-subtle/40 flex items-center justify-end gap-2 shrink-0">
                 {footer}
               </div>
             )}
@@ -168,4 +169,6 @@ export const ResponsiveModal = ({
       )}
     </AnimatePresence>
   );
+
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 };

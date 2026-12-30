@@ -76,6 +76,8 @@ export default {
       boxShadow: {
         xs: '0 1px 2px 0 rgba(15, 23, 42, 0.04)',
         card: '0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.02)',
+        bento: '0 10px 32px -6px rgba(20, 21, 34, 0.048), 0 2px 8px -2px rgba(20, 21, 34, 0.025)',
+        'bento-hover': '0 18px 40px -10px rgba(37, 99, 235, 0.12), 0 4px 12px -4px rgba(20, 21, 34, 0.05)',
         elevated: '0 8px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04)',
         popover: '0 14px 36px -10px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.08)',
       },

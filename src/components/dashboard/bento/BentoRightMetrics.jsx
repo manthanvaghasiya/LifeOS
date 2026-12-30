@@ -62,8 +62,9 @@ const BentoRightMetrics = ({ habitStats, budgetRing, nextCheckpoint, onConfirmCh
       <div className="grid grid-cols-2 gap-4 shrink-0">
         <Link
           to="/habits"
-          className="bento-card p-4 flex flex-col items-center text-center justify-between gap-2.5 group hover:border-[#2DD4BF]/50 transition-all duration-150"
+          className="bento-card relative overflow-hidden p-4 flex flex-col items-center text-center justify-between gap-2.5 group hover:border-[#2DD4BF]/50 hover:-translate-y-0.5 transition-all duration-200"
         >
+          <span aria-hidden="true" className="pointer-events-none absolute -top-8 -right-8 w-24 h-24 rounded-full bg-gradient-to-br from-teal-400/[0.15] via-transparent to-transparent" />
           <ProgressRing pct={habitStats.pct} color="#2DD4BF" />
           <div className="min-w-0 w-full">
             <div className="text-[12.5px] font-bold text-ink truncate">Habits</div>
@@ -71,15 +72,16 @@ const BentoRightMetrics = ({ habitStats, budgetRing, nextCheckpoint, onConfirmCh
               {habitStats.doneToday}/{habitStats.total} done
             </div>
           </div>
-          <span className="w-full py-1.5 rounded-full bg-subtle group-hover:bg-[#2DD4BF]/15 text-[#0D9488] dark:text-[#2DD4BF] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors">
+          <span className="w-full py-1.5 rounded-full glass-well group-hover:bg-[#2DD4BF]/15 text-[#0D9488] dark:text-[#2DD4BF] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors">
             Log <ArrowUpRight size={11} />
           </span>
         </Link>
 
         <Link
           to={budgetRing.path}
-          className="bento-card p-4 flex flex-col items-center text-center justify-between gap-2.5 group hover:border-[#FB7185]/50 transition-all duration-150"
+          className="bento-card relative overflow-hidden p-4 flex flex-col items-center text-center justify-between gap-2.5 group hover:border-[#FB7185]/50 hover:-translate-y-0.5 transition-all duration-200"
         >
+          <span aria-hidden="true" className="pointer-events-none absolute -top-8 -right-8 w-24 h-24 rounded-full bg-gradient-to-br from-rose-400/[0.14] via-transparent to-transparent" />
           <ProgressRing pct={budgetRing.pct} color="#FB7185" />
           <div className="min-w-0 w-full">
             <div title={budgetRing.label} className="text-[12.5px] font-bold text-ink truncate">
@@ -89,7 +91,7 @@ const BentoRightMetrics = ({ habitStats, budgetRing, nextCheckpoint, onConfirmCh
               {budgetRing.sublabel}
             </div>
           </div>
-          <span className="w-full py-1.5 rounded-full bg-subtle group-hover:bg-negative-soft text-negative text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors">
+          <span className="w-full py-1.5 rounded-full glass-well group-hover:bg-negative-soft text-negative text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors">
             View <ArrowUpRight size={11} />
           </span>
         </Link>

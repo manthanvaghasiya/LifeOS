@@ -40,7 +40,7 @@ const PriorityFocusCard = ({ pendingTasks = [], goals = [], onToggleTask, onQuic
 
         {topTask ? (
           <div className="space-y-3 flex-1 flex flex-col justify-between">
-            <div className="rounded-2xl bg-subtle/55 border border-line/80 p-3.5 space-y-2.5 group hover:border-accent/35 transition-colors">
+            <div className="rounded-2xl glass-well p-3.5 space-y-2.5 group hover:border-accent/35 transition-all">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
@@ -156,9 +156,11 @@ const PriorityFocusCard = ({ pendingTasks = [], goals = [], onToggleTask, onQuic
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="w-full h-10 rounded-xl bg-subtle hover:bg-[#E2EAF8] dark:hover:bg-[#25324A] border border-line/70 text-accent text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+          className="w-full h-11 rounded-2xl bento-tint hover:bg-[#E2EAF8] dark:hover:bg-[#25324A] border border-line/70 text-ink text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors shrink-0"
         >
-          <Plus size={15} strokeWidth={2.4} />
+          <span className="w-6 h-6 rounded-lg bg-accent text-white inline-flex items-center justify-center shadow-[0_4px_10px_rgba(37,99,235,0.28)]">
+            <Plus size={14} strokeWidth={2.6} />
+          </span>
           <span>Add priority task</span>
         </button>
       )}

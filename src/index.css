@@ -155,7 +155,7 @@
 @layer components {
   .bento-card {
     background-color: var(--bento-card);
-    @apply rounded-3xl border border-slate-200/50 dark:border-slate-800/60 shadow-[0_8px_30px_rgba(20,21,34,0.04)] transition-colors duration-150;
+    @apply rounded-[24px] border border-slate-200/50 dark:border-slate-800/70 shadow-[0_10px_32px_-6px_rgba(20,21,34,0.048),0_2px_8px_-2px_rgba(20,21,34,0.025)] transition-all duration-200;
   }
 
   .bento-tint {
@@ -166,8 +166,124 @@
   .glass-panel {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 18px;
-    box-shadow: 0 8px 30px rgba(20, 21, 34, 0.04);
+    border-radius: 22px;
+    box-shadow: 0 10px 30px -6px rgba(20, 21, 34, 0.045), 0 2px 8px -2px rgba(20, 21, 34, 0.02);
+  }
+
+  .glass-well {
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+  }
+
+  /* Laptop/Desktop-Only (lg+) Ambient Mesh Backdrop & Machined Frosted Glass Depth */
+  @media (min-width: 1024px) {
+    body {
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(62rem 36rem at 8% -6%, rgba(59, 130, 246, 0.12), transparent 62%),
+        radial-gradient(48rem 32rem at 92% 4%, rgba(45, 212, 191, 0.09), transparent 60%),
+        radial-gradient(52rem 34rem at 52% 102%, rgba(99, 102, 241, 0.08), transparent 62%);
+      background-attachment: fixed;
+    }
+
+    .dark body {
+      background-color: #0B101B;
+      background-image:
+        radial-gradient(58rem 34rem at 10% -4%, rgba(37, 99, 235, 0.2), transparent 60%),
+        radial-gradient(44rem 30rem at 92% 6%, rgba(45, 212, 191, 0.11), transparent 58%),
+        radial-gradient(54rem 36rem at 55% 104%, rgba(59, 130, 246, 0.12), transparent 62%);
+      background-attachment: fixed;
+    }
+
+    .bento-card,
+    .ds-card,
+    .glass-panel {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.86) 0%,
+        rgba(255, 255, 255, 0.72) 100%
+      );
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        0 18px 40px -22px rgba(30, 58, 138, 0.18),
+        0 6px 18px -8px rgba(15, 23, 42, 0.06),
+        0 0 0 1px rgba(148, 163, 184, 0.14);
+    }
+
+    .bento-card:hover {
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        0 24px 48px -22px rgba(37, 99, 235, 0.22),
+        0 8px 22px -8px rgba(15, 23, 42, 0.07),
+        0 0 0 1px rgba(37, 99, 235, 0.18);
+    }
+
+    .dark .bento-card,
+    .dark .ds-card,
+    .dark .glass-panel {
+      background: linear-gradient(
+        180deg,
+        rgba(26, 34, 52, 0.78) 0%,
+        rgba(17, 23, 36, 0.72) 100%
+      );
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.09),
+        0 24px 52px -22px rgba(0, 0, 0, 0.65),
+        0 8px 20px -8px rgba(0, 0, 0, 0.4),
+        0 0 0 1px rgba(148, 163, 184, 0.08);
+    }
+
+    .dark .bento-card:hover {
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 26px 56px -22px rgba(37, 99, 235, 0.34),
+        0 10px 24px -8px rgba(0, 0, 0, 0.48),
+        0 0 0 1px rgba(59, 130, 246, 0.28);
+    }
+
+    .bento-tint {
+      background: linear-gradient(
+        145deg,
+        rgba(239, 246, 255, 0.88) 0%,
+        rgba(224, 236, 255, 0.74) 100%
+      );
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        0 14px 30px -18px rgba(37, 99, 235, 0.22);
+    }
+
+    .dark .bento-tint {
+      background: linear-gradient(
+        145deg,
+        rgba(30, 41, 64, 0.78) 0%,
+        rgba(22, 30, 48, 0.72) 100%
+      );
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07),
+        0 16px 34px -18px rgba(0, 0, 0, 0.55);
+    }
+
+    .glass-well {
+      background: rgba(255, 255, 255, 0.56);
+      border-color: rgba(226, 232, 240, 0.75);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .dark .glass-well {
+      background: rgba(255, 255, 255, 0.035);
+      border-color: rgba(255, 255, 255, 0.07);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
   }
 
   .ds-card-hover {

@@ -3,11 +3,19 @@ import { Link } from 'react-router-dom';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
 const CARD_VARIANTS = {
-  default: 'bg-surface border border-line shadow-card',
-  subtle: 'bg-subtle border border-transparent',
+  default: 'bg-surface border border-line/80 shadow-bento lg:bg-white/80 lg:dark:bg-[#171F30]/75 lg:backdrop-blur-xl lg:border-white/80 lg:dark:border-white/[0.08] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_18px_38px_-22px_rgba(30,58,138,0.16),0_6px_16px_-8px_rgba(15,23,42,0.05),0_0_0_1px_rgba(148,163,184,0.14)] lg:dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_22px_46px_-20px_rgba(0,0,0,0.6),0_0_0_1px_rgba(148,163,184,0.08)]',
+  subtle: 'bg-subtle border border-transparent lg:bg-white/45 lg:dark:bg-white/[0.035] lg:border-white/70 lg:dark:border-white/[0.06] lg:backdrop-blur-md',
   interactive:
-    'bg-surface border border-line shadow-card hover:border-accent/35 hover:shadow-elevated transition-all duration-150 cursor-pointer',
-  elevated: 'bg-surface border border-line shadow-elevated',
+    'bg-surface border border-line/80 shadow-bento lg:bg-white/80 lg:dark:bg-[#171F30]/75 lg:backdrop-blur-xl lg:border-white/80 lg:dark:border-white/[0.08] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_18px_38px_-22px_rgba(30,58,138,0.16),0_6px_16px_-8px_rgba(15,23,42,0.05),0_0_0_1px_rgba(148,163,184,0.14)] lg:dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_22px_46px_-20px_rgba(0,0,0,0.6),0_0_0_1px_rgba(148,163,184,0.08)] hover:border-accent/40 hover:shadow-bento-hover hover:-translate-y-0.5 transition-all duration-200 cursor-pointer',
+  elevated: 'bg-surface border border-line/80 shadow-elevated lg:bg-white/88 lg:dark:bg-[#192235]/85 lg:backdrop-blur-2xl lg:border-white/90 lg:dark:border-white/[0.1]',
+};
+
+const KPI_GLOWS = {
+  accent: 'from-blue-500/[0.09] via-transparent to-transparent dark:from-blue-400/[0.12]',
+  positive: 'from-emerald-500/[0.09] via-transparent to-transparent dark:from-teal-400/[0.12]',
+  negative: 'from-rose-500/[0.09] via-transparent to-transparent dark:from-rose-400/[0.12]',
+  warning: 'from-amber-500/[0.09] via-transparent to-transparent dark:from-amber-400/[0.12]',
+  neutral: 'from-slate-400/[0.07] via-transparent to-transparent dark:from-slate-300/[0.07]',
 };
 
 const CARD_PADDING = {
@@ -18,7 +26,7 @@ const CARD_PADDING = {
 };
 
 /**
- * Card — uniform rounded-2xl surface with 1px hairline border and whisper-soft shadow.
+ * Card — uniform soft-bento surface with subtle hairline border and whisper-soft ambient shadow.
  */
 export const Card = ({
   children,
@@ -31,7 +39,7 @@ export const Card = ({
   const resolvedVariant = interactive && variant === 'default' ? 'interactive' : variant;
   return (
     <div
-      className={`rounded-2xl ${CARD_VARIANTS[resolvedVariant] || CARD_VARIANTS.default} ${CARD_PADDING[padding] || ''} ${className}`}
+      className={`rounded-2xl lg:rounded-[24px] ${CARD_VARIANTS[resolvedVariant] || CARD_VARIANTS.default} ${CARD_PADDING[padding] || ''} ${className}`}
       {...rest}
     >
       {children}
@@ -127,15 +135,21 @@ export const KpiCard = ({
   const content = (
     <Card
       variant={isInteractive ? 'interactive' : 'default'}
-      className={`p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 h-full ${className}`}
+      className={`relative overflow-hidden p-3.5 sm:p-4 lg:p-5 flex flex-col justify-between gap-2.5 h-full ${className}`}
     >
-      <div className="flex items-start justify-between gap-2">
+      <span
+        aria-hidden="true"
+        className={`hidden lg:block pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br ${
+          KPI_GLOWS[iconTone] || KPI_GLOWS.accent
+        }`}
+      />
+      <div className="relative z-10 flex items-start justify-between gap-2">
         <span className="text-[11.5px] sm:text-[12px] font-medium text-ink-secondary leading-snug truncate">
           {label}
         </span>
         {Icon && (
           <div
-            className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${
+            className={`w-8 h-8 lg:w-9 lg:h-9 rounded-[10px] lg:rounded-xl flex items-center justify-center shrink-0 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] lg:dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] ${
               iconTones[iconTone] || iconTones.accent
             }`}
           >
@@ -144,7 +158,7 @@ export const KpiCard = ({
         )}
       </div>
 
-      <div className="flex items-end justify-between gap-2">
+      <div className="relative z-10 flex items-end justify-between gap-2">
         <div className="min-w-0">
           <div className="num text-[20px] sm:text-[24px] font-semibold tracking-[-0.025em] text-ink leading-none truncate">
             {value}

@@ -42,12 +42,12 @@ There is only **one** theme architecture (`Light` / `Dark` mode via `ThemeContex
 ## 3. Navigation Shell & Unified Capture
 
 ### Desktop (`lg+`, `src/components/layout/DesktopShell.jsx`)
-- **Precision Collapsible Sidebar (`240px` expanded / `68px` collapsed):** Persisted in `localStorage['lifeos_sidebar_collapsed']`, uses `logo.webp` in light mode and `logo-white.webp` in dark mode, semantic groups (`Core`, `Wealth`, `Personal`) with live **`G` + key** navigation chords (`G D`, `G R`, `G H`, `G G`, `G F`, `G A`, `G L`, `G N`, `G V`, `G S`), left accent rail active indicator, collapsed hover tooltips with keycap chords, and compact bottom Profile/XP/Settings/Theme dock.
-- **Ultra-Clean `56px` 3-Zone Sticky Top Header:**
-  - Left: Dynamic page title + contextual breadcrumb.
-  - Center: Sleek **`⌘K`** Command & AI Capture trigger pill.
-  - Right: Conditional `OfflineSyncPill` (only shown when offline/syncing), notification bell, and primary **`+ Quick Add`** button.
-  - Scroll-aware hairline border & soft backing when `scrollY > 8`.
+- **Curved Soft Blue Left Icon Rail (`64px` wide, pure navigation):** Fixed organic wave-capped `#2563EB` icon dock below the top bar with crisp white monochrome Lucide icons, floating white rounded-2xl active pill tile (`layoutId="desktop-rail-active"`), live **`G` + key** navigation chords (`G D`, `G R`, `G H`, `G G`, `G F`, `G A`, `G L`, `G N`, `G V`, `G S`), and dark hover tooltips with keycap chords. Zero footer clutter — Settings, Theme, and Profile live in the top navbar.
+- **Single-Row `64px` Sticky Top Utility Bar:**
+  - Left: LifeOS brand logo (`logo.webp` light / `logo-white.webp` dark) + contextual module sub-tabs (`Finance`, `Investments`, `Routine`) or minimal quick workspace links (`Dashboard`, `Finance`, `Investments`, `Routine`).
+  - Center: Sleek rounded-full **`⌘K`** Command & AI Capture trigger pill.
+  - Right: Segmented **`Light | Dark`** pill toggle (`bg-accent` sliding pill), conditional `OfflineSyncPill`, notification bell, **Settings** icon button, **Profile** avatar dropdown (XP bar, Account, Preferences, Sign out), and high-contrast rounded-full **`+ Quick Add`** CTA (`#141522` light / `bg-accent` dark).
+  - Scroll-aware frosted backdrop & hairline border when `scrollY > 8`.
 
 ### Mobile & Capacitor Android (`< lg`, `src/components/layout/Navbar.jsx`)
 - **Slim Sticky Top Header:** Page title, conditional `OfflineSyncPill variant="dot"`, Search icon, and compact blue `+` Quick Add button.

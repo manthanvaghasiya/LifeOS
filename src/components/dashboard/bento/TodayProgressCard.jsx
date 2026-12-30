@@ -128,7 +128,7 @@ const TodayProgressCard = ({
             return (
               <div
                 key={item.id}
-                className="group flex items-center gap-3 px-2.5 py-2 rounded-2xl hover:bg-subtle/65 transition-colors"
+                className="group flex items-center gap-3 px-3 py-2.5 rounded-2xl glass-well hover:bg-white/85 dark:hover:bg-white/[0.06] hover:border-accent/25 hover:shadow-[0_8px_20px_-8px_rgba(37,99,235,0.14)] transition-all duration-150"
               >
                 <button
                   type="button"

@@ -15,9 +15,9 @@ const SpotlightXpCard = ({ user, bestStreak = 0 }) => {
   const offset = circ - (xpPct / 100) * circ;
 
   return (
-    <div className="col-span-12 sm:col-span-4 lg:col-span-2 rounded-3xl bg-[#2563EB] text-white p-5 flex flex-col justify-between shadow-[0_14px_34px_rgba(37,99,235,0.28)] relative overflow-hidden min-w-0">
-      <div className="pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full bg-white/10" />
-      <div className="pointer-events-none absolute -bottom-12 -left-10 w-24 h-24 rounded-full bg-sky-300/15" />
+    <div className="col-span-12 sm:col-span-4 lg:col-span-2 rounded-[26px] bg-gradient-to-br from-[#3B82F6] via-[#2563EB] to-[#1E40AF] border border-white/25 text-white p-5 flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_22px_46px_-12px_rgba(37,99,235,0.5)] relative overflow-hidden min-w-0">
+      <div className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full bg-white/15 blur-[4px]" />
+      <div className="pointer-events-none absolute -bottom-14 -left-10 w-32 h-32 rounded-full bg-cyan-300/20 blur-[6px]" />
 
       <div className="relative z-10 flex flex-col items-center text-center gap-3">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[10.5px] font-bold tracking-wide uppercase">

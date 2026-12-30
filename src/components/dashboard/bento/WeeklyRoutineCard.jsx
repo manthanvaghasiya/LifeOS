@@ -108,8 +108,10 @@ const WeeklyRoutineCard = ({ routines = [], todayStr, onToggleRoutine }) => {
               return (
                 <div
                   key={item._id}
-                  className={`group relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-colors ${
-                    isNextUp ? 'bg-accent-soft/65' : 'hover:bg-subtle/60'
+                  className={`group relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-all ${
+                    isNextUp
+                      ? 'bg-accent-soft/80 border border-accent/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]'
+                      : 'hover:bg-white/60 dark:hover:bg-white/[0.04]'
                   }`}
                 >
                   <span

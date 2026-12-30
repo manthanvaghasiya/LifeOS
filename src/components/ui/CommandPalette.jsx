@@ -510,7 +510,7 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[3px]"
+            className="fixed inset-0 bg-[#0B101B]/45 backdrop-blur-sm"
             onClick={closePalette}
           />
 
@@ -522,7 +522,7 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -8 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="relative w-full max-w-[620px] bg-surface border border-line rounded-2xl shadow-popover overflow-hidden z-10"
+            className="relative w-full max-w-[620px] bg-white/92 dark:bg-[#141B2B]/92 backdrop-blur-2xl border border-white/80 dark:border-white/[0.1] rounded-3xl shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_32px_70px_-16px_rgba(15,23,42,0.34)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_32px_72px_-12px_rgba(0,0,0,0.78)] overflow-hidden z-10"
           >
             {/* Top Search / AI Mode Input */}
             <div className="flex items-center gap-3 px-4 h-14 border-b border-line">

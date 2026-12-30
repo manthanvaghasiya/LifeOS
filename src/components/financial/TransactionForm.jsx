@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion as Motion } from 'framer-motion';
 import {
   X, ArrowRight, CreditCard, Tag, Check, Banknote, Loader2, ChevronDown, Plus,
@@ -703,42 +704,37 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
     );
   }
 
-  return (
+  const desktopDrawer = (
     <div
-      className="fixed inset-0 z-[60] flex items-end lg:items-stretch lg:justify-end"
+      className="fixed inset-0 z-[80] flex items-stretch justify-end"
       role="dialog"
       aria-modal="true"
       aria-label={isEditing ? 'Edit Transaction' : 'New Transaction'}
     >
-      {/* Scrim */}
+      {/* Frosted Scrim */}
       <Motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.16 }}
-        className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-[#0B101B]/45 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      {/* Responsive Container: Bottom Sheet (< lg) | Right-Docked Slide-Over Drawer (lg+) */}
+      {/* Right-Docked Frosted Glass Slide-Over Drawer (lg+ — portaled to body to escape page transforms) */}
       <Motion.div
-        initial={{ opacity: 0, x: typeof window !== 'undefined' && window.innerWidth >= 1024 ? 48 : 0, y: typeof window !== 'undefined' && window.innerWidth < 1024 ? 40 : 0 }}
-        animate={{ opacity: 1, x: 0, y: 0 }}
+        initial={{ opacity: 0, x: 52 }}
+        animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 w-full lg:max-w-[540px] bg-surface border-t lg:border-t-0 lg:border-l border-line rounded-t-[2rem] lg:rounded-none shadow-popover flex flex-col max-h-[94vh] lg:max-h-screen lg:h-full overflow-hidden"
+        className="relative z-10 w-full max-w-[540px] h-dvh bg-white/95 dark:bg-[#131A29]/95 backdrop-blur-2xl border-l border-white/80 dark:border-white/[0.1] shadow-[inset_1px_0_0_rgba(255,255,255,0.85),-24px_0_64px_-16px_rgba(15,23,42,0.28)] dark:shadow-[inset_1px_0_0_rgba(255,255,255,0.06),-24px_0_64px_-12px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden"
       >
-        {/* Mobile Grab Handle */}
-        <div className="w-full flex justify-center pt-3 pb-1 lg:hidden select-none">
-          <div className="w-10 h-1.5 rounded-full bg-line" />
-        </div>
-
         {/* HEADER */}
-        <div className="px-6 pt-4 lg:pt-6 pb-4 border-b border-line shrink-0 space-y-4">
+        <div className="px-6 pt-5 pb-3.5 border-b border-line/70 shrink-0 space-y-3.5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[19px] font-bold tracking-[-0.02em] text-ink">
                 {isEditing ? 'Edit Transaction' : initialData ? 'Duplicate Transaction' : 'New Transaction'}
               </h2>
-              <p className="text-[12.5px] text-ink-muted mt-0.5">
+              <p className="text-[12px] text-ink-muted mt-0.5">
                 Log income, expenses, transfers, or investments.
               </p>
             </div>
@@ -746,18 +742,18 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
               type="button"
               onClick={onClose}
               aria-label="Close drawer"
-              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-subtle transition-colors shrink-0"
+              className="w-8 h-8 rounded-xl inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-subtle transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Expense | Income | Transfer Segmented Switcher */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-subtle border border-line rounded-xl">
+          <div className="grid grid-cols-3 gap-1 p-1 bg-subtle/85 border border-line/80 rounded-xl">
             {[
-              { id: 'expense', label: 'Expense', activeClass: 'bg-surface text-negative shadow-xs border border-line' },
-              { id: 'income', label: 'Income', activeClass: 'bg-surface text-positive shadow-xs border border-line' },
-              { id: 'transfer', label: 'Transfer', activeClass: 'bg-surface text-accent shadow-xs border border-line' },
+              { id: 'expense', label: 'Expense', activeClass: 'bg-surface text-negative shadow-xs border border-line/80' },
+              { id: 'income', label: 'Income', activeClass: 'bg-surface text-positive shadow-xs border border-line/80' },
+              { id: 'transfer', label: 'Transfer', activeClass: 'bg-surface text-accent shadow-xs border border-line/80' },
             ].map((item) => (
               <button
                 key={item.id}
@@ -773,20 +769,20 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
           </div>
         </div>
 
-        {/* SCROLLABLE BODY */}
+        {/* SCROLLABLE BODY (compact rhythm so full form fits cleanly on 720p/768p laptops) */}
         <form
           ref={formRef}
           id="lifeos-tx-drawer-form"
           onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto px-6 py-5 space-y-6"
+          className="flex-1 overflow-y-auto px-6 py-4 space-y-4"
         >
           {/* 1. Hero Amount Input */}
-          <div className="rounded-2xl bg-subtle/60 border border-line px-5 py-5 flex flex-col items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <div className="rounded-2xl bento-tint border border-white/80 dark:border-white/[0.08] px-5 py-4 flex flex-col items-center gap-1.5">
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
               Amount
             </span>
             <div className="inline-flex items-baseline justify-center gap-1.5 max-w-full">
-              <span className={`text-[30px] font-semibold ${currencyColor}`}>₹</span>
+              <span className={`text-[28px] font-semibold ${currencyColor}`}>₹</span>
               <input
                 type="number"
                 step="any"
@@ -794,7 +790,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                 placeholder="0"
                 autoFocus
                 aria-label="Transaction amount"
-                className={`num w-48 sm:w-56 bg-transparent text-[44px] font-bold tracking-[-0.03em] text-center outline-none placeholder:text-ink-muted/35 ${amountColor}`}
+                className={`num w-48 sm:w-56 bg-transparent text-[40px] leading-none font-bold tracking-[-0.03em] text-center outline-none placeholder:text-ink-muted/35 ${amountColor}`}
                 value={formData.amount}
                 onChange={(e) => setFormData((prev) => ({ ...prev, amount: e.target.value }))}
               />
@@ -1122,18 +1118,15 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
         </form>
 
         {/* STICKY FOOTER ACTION BAR */}
-        <div
-          className="px-6 py-4 bg-surface border-t border-line flex items-center justify-between gap-3 shrink-0"
-          style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 1rem)' }}
-        >
-          <span className="hidden lg:inline text-[11.5px] text-ink-muted">
+        <div className="px-6 py-3.5 bg-white/85 dark:bg-[#131A29]/90 backdrop-blur-xl border-t border-line/70 flex items-center justify-between gap-3 shrink-0">
+          <span className="text-[11.5px] text-ink-muted">
             Press ⌘/Ctrl + Enter to save
           </span>
-          <div className="flex items-center gap-2 w-full lg:w-auto">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="ds-btn-secondary flex-1 lg:flex-none px-4"
+              className="ds-btn-secondary px-4"
             >
               Cancel
             </button>
@@ -1141,7 +1134,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
               type="submit"
               form="lifeos-tx-drawer-form"
               disabled={submitDisabled}
-              className="ds-btn-primary flex-1 lg:flex-none px-5 font-semibold"
+              className="ds-btn-primary px-5 font-semibold"
             >
               {loading ? (
                 <>
@@ -1152,7 +1145,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                 <>
                   <Check className="w-4 h-4" />
                   <span>{isEditing ? 'Update' : 'Save Transaction'}</span>
-                  <kbd className="hidden lg:inline-flex px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-semibold ml-1 leading-none">
+                  <kbd className="inline-flex px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-semibold ml-1 leading-none">
                     ⌘↵
                   </kbd>
                 </>
@@ -1163,6 +1156,8 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
       </Motion.div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(desktopDrawer, document.body) : desktopDrawer;
 };
 
 export default TransactionForm;
