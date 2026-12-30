@@ -174,7 +174,6 @@ const serializeConnection = (conn, req) => {
       googleEmail: '',
       googleName: '',
       googlePicture: '',
-      icsLabel: '',
       selectedCalendarIds: ['primary'],
       defaultCalendarId: 'primary',
       timeZone: 'Asia/Kolkata',
@@ -191,14 +190,13 @@ const serializeConnection = (conn, req) => {
     };
   }
   return {
-    connected: conn.mode === 'oauth' || conn.mode === 'ics',
+    connected: conn.mode === 'oauth',
     mode: conn.mode,
     oauthConfigured,
     redirectUri,
     googleEmail: conn.googleEmail || '',
     googleName: conn.googleName || '',
     googlePicture: conn.googlePicture || '',
-    icsLabel: conn.icsLabel || 'Google Calendar (iCal)',
     selectedCalendarIds: conn.selectedCalendarIds?.length ? conn.selectedCalendarIds : ['primary'],
     defaultCalendarId: conn.defaultCalendarId || 'primary',
     timeZone: conn.timeZone || 'Asia/Kolkata',
@@ -320,32 +318,6 @@ router.get('/callback', async (req, res) => {
   }
 });
 
-// Zero-OAuth secret .ics feed connection (validated immediately with SSRF guard)
-router.post('/ics', protect, async (req, res) => {
-  try {
-    const { url, label } = req.body || {};
-    const safeUrl = gcal.validateIcsUrl(url);
-    const previewEvents = await gcal.fetchAndParseIcsEvents(safeUrl);
-
-    let conn = await CalendarConnection.findOne({ user: req.user.id }).select('+encryptedIcsUrl');
-    if (!conn) conn = new CalendarConnection({ user: req.user.id });
-
-    conn.mode = 'ics';
-    conn.encryptedIcsUrl = gcal.encryptString(safeUrl);
-    conn.icsLabel = (label || 'Google Calendar (iCal)').trim().slice(0, 80);
-    conn.lastSyncedAt = new Date();
-    conn.lastSyncError = '';
-    await conn.save();
-
-    res.json({
-      ...serializeConnection(conn, req),
-      importedCount: previewEvents.length,
-    });
-  } catch (err) {
-    res.status(400).json({ message: err.message || 'Could not validate calendar feed URL.' });
-  }
-});
-
 router.post('/disconnect', protect, async (req, res) => {
   try {
     const conn = await CalendarConnection.findOne({ user: req.user.id }).select(
@@ -406,21 +378,8 @@ router.get('/calendars', protect, async (req, res) => {
     const conn = await CalendarConnection.findOne({ user: req.user.id }).select(
       '+encryptedAccessToken +encryptedRefreshToken'
     );
-    if (!conn || conn.mode === 'none') {
+    if (!conn || conn.mode !== 'oauth') {
       return res.json([]);
-    }
-    if (conn.mode === 'ics') {
-      return res.json([
-        {
-          id: 'ics',
-          summary: conn.icsLabel || 'Google Calendar (iCal)',
-          backgroundColor: '#2563EB',
-          foregroundColor: '#FFFFFF',
-          primary: true,
-          accessRole: 'reader',
-          timeZone: conn.timeZone || 'Asia/Kolkata',
-        },
-      ]);
     }
     const calendars = await gcal.listCalendars(conn);
     res.json(calendars);
@@ -439,7 +398,7 @@ router.get('/events', protect, async (req, res) => {
     const q = String(req.query.q || '');
 
     const conn = await CalendarConnection.findOne({ user: req.user.id }).select(
-      '+encryptedAccessToken +encryptedRefreshToken +encryptedIcsUrl'
+      '+encryptedAccessToken +encryptedRefreshToken'
     );
 
     const prefs = conn?.syncPreferences || {
@@ -456,47 +415,27 @@ router.get('/events', protect, async (req, res) => {
     let calendars = [];
     let syncError = '';
 
-    if (conn && prefs.showGoogleEvents !== false && (conn.mode === 'oauth' || conn.mode === 'ics')) {
+    if (conn && prefs.showGoogleEvents !== false && conn.mode === 'oauth') {
       try {
-        if (conn.mode === 'oauth') {
-          calendars = await gcal.listCalendars(conn);
-          const calMap = new Map(calendars.map((c) => [c.id, c]));
-          const targetIds = conn.selectedCalendarIds?.length ? conn.selectedCalendarIds : ['primary'];
-          const results = await Promise.allSettled(
-            targetIds.map((calId) =>
-              gcal.listEvents(conn, {
-                calendarId: calId,
-                timeMin: minDate,
-                timeMax: maxDate,
-                q,
-                calendarMeta: calMap.get(calId) || {},
-              })
-            )
-          );
-          results.forEach((r) => {
-            if (r.status === 'fulfilled') googleEvents.push(...r.value);
-            else syncError = r.reason?.message || 'Some calendars failed to load.';
-          });
-          googleEvents.sort((a, b) => new Date(a.start) - new Date(b.start));
-        } else if (conn.mode === 'ics') {
-          const icsUrl = gcal.decryptString(conn.encryptedIcsUrl);
-          if (icsUrl) {
-            googleEvents = await gcal.fetchAndParseIcsEvents(icsUrl, {
+        calendars = await gcal.listCalendars(conn);
+        const calMap = new Map(calendars.map((c) => [c.id, c]));
+        const targetIds = conn.selectedCalendarIds?.length ? conn.selectedCalendarIds : ['primary'];
+        const results = await Promise.allSettled(
+          targetIds.map((calId) =>
+            gcal.listEvents(conn, {
+              calendarId: calId,
               timeMin: minDate,
               timeMax: maxDate,
               q,
-            });
-            calendars = [
-              {
-                id: 'ics',
-                summary: conn.icsLabel || 'Google Calendar (iCal)',
-                backgroundColor: '#2563EB',
-                primary: true,
-                accessRole: 'reader',
-              },
-            ];
-          }
-        }
+              calendarMeta: calMap.get(calId) || {},
+            })
+          )
+        );
+        results.forEach((r) => {
+          if (r.status === 'fulfilled') googleEvents.push(...r.value);
+          else syncError = r.reason?.message || 'Some calendars failed to load.';
+        });
+        googleEvents.sort((a, b) => new Date(a.start) - new Date(b.start));
         conn.lastSyncedAt = new Date();
         conn.lastSyncError = syncError;
         await conn.save();

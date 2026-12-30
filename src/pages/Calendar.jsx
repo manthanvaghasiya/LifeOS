@@ -407,7 +407,7 @@ const Calendar = () => {
             {isConnected ? (
               <Badge tone="success" className="hidden sm:inline-flex">
                 <CheckCircle2 className="w-3 h-3" />
-                {isOAuth ? (connection.googleEmail || 'Google Connected') : 'iCal Synced'}
+                {connection.googleEmail || 'Google Connected'}
               </Badge>
             ) : (
               <Badge tone="warning" className="hidden sm:inline-flex">Not Connected</Badge>
@@ -446,7 +446,6 @@ const Calendar = () => {
         <CalendarConnectCard
           status={connection}
           returnTo="calendar"
-          onConnected={() => fetchFeed(false)}
         />
       )}
 

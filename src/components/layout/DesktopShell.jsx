@@ -2,8 +2,8 @@ import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  LayoutDashboard, TrendingUp, Briefcase, CalendarCheck, CalendarDays,
-  ClipboardList, Target, Activity, StickyNote, BarChart3,
+  LayoutDashboard, TrendingUp, Briefcase, CalendarCheck,
+  ClipboardList, Target, Activity, StickyNote,
   Settings, Search, Sun, Moon, Bell, Plus,
   LayoutGrid, Receipt, BookOpen, Repeat, Coins, CheckSquare,
   User, LogOut, Sparkles
@@ -16,10 +16,9 @@ const MotionDiv = motion.div;
 const MotionSpan = motion.span;
 
 // Pure navigation modules inside the curved blue left icon rail
-// (Settings, Light/Dark mode toggle, and Profile now live in the top navbar)
+// (Calendar & Weekly Review live inside the Dashboard Spotlight card; Settings, Theme & Profile live in the top navbar)
 const RAIL_ITEMS = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true, shortcut: 'G D', chord: 'd' },
-  { path: '/calendar', label: 'Calendar', icon: CalendarDays, shortcut: 'G C', chord: 'c' },
   { path: '/routine', label: 'Routine & Focus', icon: ClipboardList, matchTab: 'routine', shortcut: 'G R', chord: 'r' },
   { path: '/habits', label: 'Habits', icon: CalendarCheck, shortcut: 'G H', chord: 'h' },
   { path: '/routine?tab=goals', label: 'Goals', icon: Target, matchTab: 'goals', shortcut: 'G G', chord: 'g' },
@@ -27,7 +26,6 @@ const RAIL_ITEMS = [
   { path: '/assets', label: 'Investments & IPOs', icon: Briefcase, shortcut: 'G A', chord: 'a' },
   { path: '/health', label: 'Health', icon: Activity, shortcut: 'G L', chord: 'l' },
   { path: '/notes', label: 'Notes', icon: StickyNote, shortcut: 'G N', chord: 'n' },
-  { path: '/review', label: 'Weekly Review', icon: BarChart3, shortcut: 'G V', chord: 'v' },
 ];
 
 // Minimal top-bar quick workspace links (shown when route has no dedicated sub-tabs)
@@ -142,6 +140,16 @@ const DesktopShell = ({ onQuickAdd }) => {
         if (match) {
           e.preventDefault();
           navigate(match.path);
+          return;
+        }
+        if (key === 'c') {
+          e.preventDefault();
+          navigate('/calendar');
+          return;
+        }
+        if (key === 'v') {
+          e.preventDefault();
+          navigate('/review');
           return;
         }
         if (key === 's') {

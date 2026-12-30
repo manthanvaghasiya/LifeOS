@@ -40,59 +40,60 @@ const SmartAlertsCard = ({ alerts = [] }) => {
       </div>
 
       {visible.length > 0 ? (
-        <div className="flex-1 overflow-y-auto max-h-[252px] pr-1 space-y-2.5">
+        <div className="flex-1 overflow-y-auto max-h-[268px] pr-1 space-y-2.5">
           {visible.map((item, idx) => (
             <div
               key={item.id}
-              className={`group rounded-2xl border p-3.5 flex items-start justify-between gap-2.5 transition-all duration-150 ${
+              className={`group rounded-2xl border p-3.5 space-y-2 transition-all duration-150 ${
                 idx === 0
                   ? 'bg-white/95 dark:bg-white/[0.06] border-white/90 dark:border-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_12px_28px_-8px_rgba(30,58,138,0.12)] dark:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.42)]'
                   : 'glass-well hover:bg-white/85 dark:hover:bg-white/[0.06]'
               }`}
             >
-              <div className="flex items-start gap-2.5 min-w-0">
-                <span
-                  aria-hidden="true"
-                  className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
-                    item.urgent ? 'bg-negative' : 'bg-accent'
-                  }`}
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      title={item.title}
-                      className="text-[13px] font-semibold text-ink truncate"
-                    >
-                      {item.title}
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded bg-surface border border-line/70 text-[9.5px] font-semibold text-ink-muted uppercase shrink-0">
-                      {item.tag}
-                    </span>
-                  </div>
-                  <p title={item.subtitle} className="text-[11.5px] text-ink-secondary mt-0.5 line-clamp-2 leading-snug">
-                    {item.subtitle}
-                  </p>
+              {/* Row 1: Priority dot + Tag pill | Dismiss button */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      item.urgent ? 'bg-negative' : 'bg-accent'
+                    }`}
+                  />
+                  <span className="px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[10px] font-semibold uppercase tracking-[0.04em] truncate">
+                    {item.tag}
+                  </span>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-1 shrink-0 pt-0.5">
-                <Link
-                  to={item.linkTo}
-                  className="inline-flex items-center gap-0.5 h-7 px-2 rounded-lg bg-surface border border-line text-[11px] font-semibold text-ink-secondary hover:text-accent hover:border-accent/40 transition-colors"
-                  title="Open"
-                >
-                  <span className="hidden xl:inline">Open</span>
-                  <ArrowUpRight size={12} />
-                </Link>
                 <button
                   type="button"
                   onClick={() => dismissOne(item.id)}
-                  className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-positive hover:bg-positive-soft transition-colors"
+                  className="w-6 h-6 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-positive hover:bg-positive-soft transition-colors shrink-0"
                   title="Dismiss alert"
                   aria-label={`Dismiss ${item.title}`}
                 >
                   <Check size={13} strokeWidth={2.5} />
                 </button>
+              </div>
+
+              {/* Row 2: Full readable Title & Description (zero awkward clipping) */}
+              <div className="space-y-1">
+                <h3 className="text-[13.5px] font-bold text-ink leading-snug break-words">
+                  {item.title}
+                </h3>
+                <p className="text-[12px] text-ink-secondary leading-relaxed break-words">
+                  {item.subtitle}
+                </p>
+              </div>
+
+              {/* Row 3: Clean Action Pill */}
+              <div className="flex items-center justify-end pt-0.5">
+                <Link
+                  to={item.linkTo}
+                  className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-surface border border-line text-[11.5px] font-semibold text-ink-secondary hover:text-accent hover:border-accent/45 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <span>Open</span>
+                  <ArrowUpRight size={12} />
+                </Link>
               </div>
             </div>
           ))}

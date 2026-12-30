@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Flame, ArrowUpRight } from 'lucide-react';
+import { Sparkles, Flame, ArrowUpRight, CalendarDays, BarChart3 } from 'lucide-react';
 
 const SpotlightXpCard = ({ user, bestStreak = 0 }) => {
   const level = Number(user?.level) || 1;
@@ -15,18 +15,19 @@ const SpotlightXpCard = ({ user, bestStreak = 0 }) => {
   const offset = circ - (xpPct / 100) * circ;
 
   return (
-    <div className="col-span-12 sm:col-span-4 lg:col-span-2 rounded-[26px] bg-gradient-to-br from-[#3B82F6] via-[#2563EB] to-[#1E40AF] border border-white/25 text-white p-5 flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_22px_46px_-12px_rgba(37,99,235,0.5)] relative overflow-hidden min-w-0">
+    <div className="col-span-12 sm:col-span-4 lg:col-span-2 rounded-[26px] bg-gradient-to-br from-[#3B82F6] via-[#2563EB] to-[#1E40AF] border border-white/25 text-white p-4 xl:p-5 flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_22px_46px_-12px_rgba(37,99,235,0.5)] relative overflow-hidden min-w-0">
       <div className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full bg-white/15 blur-[4px]" />
       <div className="pointer-events-none absolute -bottom-14 -left-10 w-32 h-32 rounded-full bg-cyan-300/20 blur-[6px]" />
 
-      <div className="relative z-10 flex flex-col items-center text-center gap-3">
+      {/* Top: Level & XP Arc */}
+      <div className="relative z-10 flex flex-col items-center text-center gap-2">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[10.5px] font-bold tracking-wide uppercase">
           <Sparkles size={11} />
           <span>Level {level}</span>
         </div>
 
         {/* Circular SVG XP Progress Arc */}
-        <div className="relative inline-flex items-center justify-center my-1" style={{ width: ringSize, height: ringSize }}>
+        <div className="relative inline-flex items-center justify-center my-0.5" style={{ width: ringSize, height: ringSize }}>
           <svg width={ringSize} height={ringSize} className="-rotate-90" aria-hidden="true">
             <circle
               cx={ringSize / 2}
@@ -60,7 +61,32 @@ const SpotlightXpCard = ({ user, bestStreak = 0 }) => {
         </div>
       </div>
 
-      <div className="relative z-10 pt-3.5 mt-3.5 border-t border-white/15 space-y-3.5">
+      {/* Middle: Calendar & Weekly Review Quick Launchers (moved from sidebar) */}
+      <div className="relative z-10 space-y-1.5 my-3">
+        <Link
+          to="/calendar"
+          className="w-full h-9 px-3 rounded-xl bg-white/16 hover:bg-white/25 border border-white/20 text-white text-[12px] font-semibold inline-flex items-center justify-between gap-1.5 transition-all active:scale-[0.98]"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <CalendarDays size={14} className="shrink-0" />
+            <span className="truncate">Calendar</span>
+          </span>
+          <ArrowUpRight size={13} className="opacity-75 shrink-0" />
+        </Link>
+        <Link
+          to="/review"
+          className="w-full h-9 px-3 rounded-xl bg-white/16 hover:bg-white/25 border border-white/20 text-white text-[12px] font-semibold inline-flex items-center justify-between gap-1.5 transition-all active:scale-[0.98]"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <BarChart3 size={14} className="shrink-0" />
+            <span className="truncate">Weekly Review</span>
+          </span>
+          <ArrowUpRight size={13} className="opacity-75 shrink-0" />
+        </Link>
+      </div>
+
+      {/* Bottom: Best Streak + Open Review */}
+      <div className="relative z-10 pt-3 border-t border-white/15 space-y-2.5">
         <div className="flex items-center justify-between">
           <div>
             <div className="text-[10px] font-medium text-white/75">Best Streak</div>

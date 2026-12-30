@@ -4,7 +4,6 @@ export const calendarApi = {
   getStatus: () => API.get('/calendar/status').then((r) => r.data),
   getAuthUrl: (returnTo = 'calendar') =>
     API.get(`/calendar/auth-url?returnTo=${encodeURIComponent(returnTo)}`).then((r) => r.data),
-  connectIcs: (url, label) => API.post('/calendar/ics', { url, label }).then((r) => r.data),
   disconnect: () => API.post('/calendar/disconnect').then((r) => r.data),
   updatePreferences: (payload) => API.put('/calendar/preferences', payload).then((r) => r.data),
   listCalendars: () => API.get('/calendar/calendars').then((r) => r.data),

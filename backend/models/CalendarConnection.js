@@ -20,7 +20,7 @@ const CalendarConnectionSchema = new mongoose.Schema(
     },
     mode: {
       type: String,
-      enum: ['oauth', 'ics', 'none'],
+      enum: ['oauth', 'none'],
       default: 'none',
     },
     // Connected Google identity (OAuth mode)
@@ -32,9 +32,6 @@ const CalendarConnectionSchema = new mongoose.Schema(
     encryptedRefreshToken: { type: EncryptedFieldSchema, default: null, select: false },
     tokenExpiresAt: { type: Date, default: null },
     scope: { type: String, default: '' },
-    // Secret Google Calendar iCal URL (read-only fallback mode), encrypted at rest
-    encryptedIcsUrl: { type: EncryptedFieldSchema, default: null, select: false },
-    icsLabel: { type: String, default: 'Google Calendar (iCal)', trim: true, maxlength: 80 },
     // User display & sync preferences
     selectedCalendarIds: { type: [String], default: ['primary'] },
     defaultCalendarId: { type: String, default: 'primary', trim: true, maxlength: 200 },

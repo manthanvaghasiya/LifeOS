@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Calendar, CheckCircle2, RefreshCw, Unlink, Loader2, Link as LinkIcon, ShieldCheck
+  Calendar, CheckCircle2, RefreshCw, Unlink, Loader2, ShieldCheck
 } from 'lucide-react';
 import { Card, Button, Badge } from '../ui/ds';
 import MaterialSwitch from '../ui/MaterialSwitch';
@@ -9,7 +9,7 @@ import calendarApi from '../../services/calendarApi';
 import CalendarConnectCard from '../calendar/CalendarConnectCard';
 
 const OVERLAY_OPTIONS = [
-  { key: 'showGoogleEvents', title: 'Google Calendar Events', desc: 'Display synced Google / iCal events on the calendar.' },
+  { key: 'showGoogleEvents', title: 'Google Calendar Events', desc: 'Display synced Google Calendar events on the calendar.' },
   { key: 'showTasks', title: 'Tasks', desc: 'Show pending & completed LifeOS tasks by due date.' },
   { key: 'showSips', title: 'SIP Due Dates', desc: 'Project active monthly SIP schedules onto the grid.' },
   { key: 'showBills', title: 'Recurring Bills', desc: 'Show monthly bills & subscriptions.' },
@@ -108,18 +108,14 @@ const CalendarSettingsTab = () => {
         <Card padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-2xl bg-positive-soft text-positive flex items-center justify-center shrink-0">
-              {status.mode === 'oauth' ? <CheckCircle2 className="w-5 h-5" /> : <LinkIcon className="w-5 h-5" />}
+              <CheckCircle2 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-[14.5px] font-bold text-ink truncate">
-                  {status.mode === 'oauth'
-                    ? (status.googleEmail || 'Google Calendar Connected')
-                    : (status.icsLabel || 'iCal Feed Connected')}
+                  {status.googleEmail || 'Google Calendar Connected'}
                 </h3>
-                <Badge tone="success">
-                  {status.mode === 'oauth' ? '2-Way OAuth' : 'Read-Only .ics'}
-                </Badge>
+                <Badge tone="success">2-Way OAuth</Badge>
               </div>
               <p className="text-[12px] text-ink-muted mt-0.5 flex items-center gap-1.5 flex-wrap">
                 <ShieldCheck className="w-3.5 h-3.5 text-positive shrink-0" />
