@@ -309,7 +309,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
           {showForm && (
             <form
               onSubmit={handleSave}
-              className="hidden lg:block p-4 rounded-2xl bg-subtle/50 border border-line space-y-3.5"
+              className="hidden lg:block p-4 rounded-2xl glass-well space-y-3.5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div className="sm:col-span-2">

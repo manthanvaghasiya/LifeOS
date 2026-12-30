@@ -147,9 +147,9 @@ const Settings = () => {
         }
       />
 
-      {/* Linear-Style Desktop Settings Console (220px Sticky Sidebar + max-w-3xl Right Pane) */}
+      {/* Linear-Style Desktop Glass Settings Console (232px Sticky Sidebar + max-w-3xl Right Pane) */}
       <div className="flex flex-col lg:flex-row gap-6 items-start">
-        <aside className="w-full lg:w-[220px] shrink-0 lg:sticky lg:top-[76px]">
+        <aside className="w-full lg:w-[232px] shrink-0 lg:sticky lg:top-[84px] lg:p-3 lg:rounded-[24px] lg:bg-white/75 lg:dark:bg-[#161E30]/72 lg:backdrop-blur-xl lg:border lg:border-white/80 lg:dark:border-white/[0.08] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_18px_38px_-22px_rgba(30,58,138,0.16),0_0_0_1px_rgba(148,163,184,0.14)]">
           <nav
             aria-label="Settings sections"
             className="flex lg:flex-col gap-1 lg:gap-4 overflow-x-auto no-scrollbar pb-1 lg:pb-0"
@@ -195,7 +195,7 @@ const Settings = () => {
               <Card className="divide-y divide-line overflow-hidden">
                 <PrefRow
                   title="Avatar"
-                  description="Displayed in your sidebar dock and profile."
+                  description="Displayed in your top navbar and profile menu."
                 >
                   <div className="flex items-center gap-3">
                     <button

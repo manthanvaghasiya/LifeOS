@@ -306,8 +306,8 @@ const TransactionTable = ({
         </div>
       </div>
 
-      {/* Sleek Single-Row Desktop Filter Toolbar (lg+) — UNTOUCHED */}
-      <div className="hidden lg:flex p-4 border-b border-line flex-row items-center justify-between gap-3">
+      {/* Sleek Single-Row Desktop Glass Filter Toolbar (lg+) */}
+      <div className="hidden lg:flex p-4 border-b border-line/70 bg-white/30 dark:bg-white/[0.02] flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-1 min-w-0 flex-wrap lg:flex-nowrap">
           <SearchInput
             value={searchTerm}

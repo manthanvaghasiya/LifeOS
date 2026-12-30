@@ -75,7 +75,7 @@ const MonthlyFinanceCard = ({
                   ? Math.round((c.amount / monthlyReport.expense) * 100)
                   : 0;
               return (
-                <div key={c.name} className="p-3 rounded-xl bg-surface border border-line space-y-1.5">
+                <div key={c.name} className="p-3 rounded-xl glass-well space-y-1.5">
                   <div className="flex items-center justify-between text-[12.5px] gap-2">
                     <span className="font-medium text-ink truncate">{c.name}</span>
                     <span className="num text-ink-secondary shrink-0">

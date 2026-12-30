@@ -188,16 +188,22 @@ const HabitGrid = ({
                 <Card
                   key={habit._id}
                   padding="md"
-                  className={`group flex flex-col justify-between gap-4 h-full transition-all duration-150 ${
+                  className={`group relative overflow-hidden flex flex-col justify-between gap-4 h-full transition-all duration-200 ${
                     isTodayDone
-                      ? 'border-positive/30 bg-positive-soft/15'
-                      : 'hover:border-accent/40 hover:shadow-elevated'
+                      ? 'lg:border-positive/40 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_18px_38px_-22px_rgba(16,185,129,0.28)]'
+                      : 'hover:border-accent/40 hover:-translate-y-0.5'
                   }`}
                 >
+                  {isTodayDone && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br from-emerald-400/[0.16] via-transparent to-transparent"
+                    />
+                  )}
                   {/* Top Header */}
-                  <div className="flex items-start justify-between gap-2.5">
+                  <div className="relative z-10 flex items-start justify-between gap-2.5">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.bg}`}>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] ${meta.bg}`}>
                         <Icon className="w-[18px] h-[18px]" />
                       </div>
                       <div className="min-w-0">
@@ -243,7 +249,7 @@ const HabitGrid = ({
                   </div>
 
                   {/* 7-Day Mini Consistency Dots */}
-                  <div className="flex items-center justify-between gap-1 px-1 py-2.5 rounded-xl bg-subtle/50 border border-line/70">
+                  <div className="relative z-10 flex items-center justify-between gap-1 px-1.5 py-2.5 rounded-2xl glass-well">
                     {weekDays.map((date) => renderDayDot(habit, date))}
                   </div>
 

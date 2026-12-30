@@ -343,7 +343,7 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
           <Card className="hidden lg:block overflow-hidden">
             <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-surface/95 backdrop-blur-sm border-b border-line z-10">
+                <thead className="sticky top-0 bg-white/75 dark:bg-[#161E30]/75 backdrop-blur-xl border-b border-line/70 z-10">
                   <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
                     <th className="py-3 pl-5 pr-3">Asset / Ticker</th>
                     <th className="py-3 px-3 text-right">Qty &amp; Avg Cost</th>

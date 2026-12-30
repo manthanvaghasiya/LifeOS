@@ -763,7 +763,9 @@ const DailyRoutineTab = ({
                   <div
                     key={item._id}
                     className={`group relative flex items-start gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 transition-colors ${
-                      isActiveNow ? 'bg-accent-soft/45' : 'hover:bg-subtle/40'
+                      isActiveNow
+                        ? 'bg-accent-soft/75 border-l-2 border-accent'
+                        : 'hover:bg-accent/[0.04] dark:hover:bg-white/[0.03]'
                     }`}
                   >
                     {/* Left Tabular Slot / Time Column */}

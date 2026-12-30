@@ -350,11 +350,11 @@ const Notes = () => {
 
   return (
     <PageContainer className="animate-fade-in">
-      {/* DESKTOP: True Full-Height 2-Pane Apple Notes / Notion Workspace */}
-      <div className="hidden lg:flex h-[calc(100vh-108px)] min-h-[580px] rounded-2xl border border-line bg-surface shadow-card overflow-hidden">
+      {/* DESKTOP: True Full-Height 2-Pane Frosted Glass Apple Notes / Notion Workspace */}
+      <div className="hidden lg:flex h-[calc(100vh-112px)] min-h-[580px] bento-card overflow-hidden">
         {/* Left Pane (340px fixed) */}
-        <aside className="w-[340px] shrink-0 border-r border-line bg-subtle/20 flex flex-col">
-          <div className="p-4 border-b border-line space-y-3 bg-surface/80">
+        <aside className="w-[340px] shrink-0 border-r border-line/70 bg-white/35 dark:bg-white/[0.02] flex flex-col">
+          <div className="p-4 border-b border-line/70 space-y-3 bg-white/45 dark:bg-white/[0.025] backdrop-blur-xl">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <h1 className="text-[17px] font-bold text-ink tracking-tight">Notes</h1>

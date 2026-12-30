@@ -10,7 +10,7 @@ import {
 const DesktopLedgerTable = ({ items = [], selectedSource = 'all', onEdit, onDuplicate, onDelete }) => (
   <div className="hidden md:block overflow-x-auto max-h-[64vh]">
     <table className="w-full text-left border-collapse">
-      <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur-md border-b border-line">
+      <thead className="sticky top-0 z-10 bg-white/75 dark:bg-[#161E30]/75 backdrop-blur-xl border-b border-line/70">
         <tr className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
           <th className="py-3 pl-5 pr-3 whitespace-nowrap">Date</th>
           <th className="py-3 px-3">Transaction</th>
@@ -20,7 +20,7 @@ const DesktopLedgerTable = ({ items = [], selectedSource = 'all', onEdit, onDupl
           <th className="py-3 pl-3 pr-5 text-right w-28 whitespace-nowrap">Actions</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-line/80">
+      <tbody className="divide-y divide-line/60">
         {items.map((t) => {
           const scope = getTransactionScope(t);
           const source = t.paymentMode === 'Bank' ? (t.bankAccountName || 'Bank') : (t.paymentMode || 'Bank');
@@ -40,7 +40,7 @@ const DesktopLedgerTable = ({ items = [], selectedSource = 'all', onEdit, onDupl
           return (
             <tr
               key={t._id}
-              className="group h-[50px] hover:bg-subtle/55 transition-colors duration-100"
+              className="group h-[52px] hover:bg-accent/[0.045] dark:hover:bg-white/[0.04] transition-colors duration-150"
             >
               <td className="py-2.5 pl-5 pr-3 num text-[12.5px] font-medium text-ink-secondary whitespace-nowrap">
                 {formatDate(t.date)}
@@ -49,7 +49,7 @@ const DesktopLedgerTable = ({ items = [], selectedSource = 'all', onEdit, onDupl
               <td className="py-2.5 px-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className={`w-7 h-7 rounded-xl inline-flex items-center justify-center shrink-0 ${
+                    className={`w-7 h-7 rounded-xl inline-flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] ${
                       t.type === 'income'
                         ? 'bg-positive-soft text-positive'
                         : t.type === 'expense'

@@ -133,7 +133,7 @@ const ReflectionNotesCard = ({
                 placeholder={f.placeholder}
                 value={notes[f.key] || ''}
                 onChange={(e) => updateField(f.key, e.target.value)}
-                className="w-full px-3.5 py-3 rounded-xl bg-subtle/40 border border-transparent hover:border-line focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/15 text-[14px] leading-relaxed text-ink placeholder:text-ink-muted outline-none resize-none transition-all"
+                className="w-full px-3.5 py-3 rounded-xl glass-well focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/15 text-[14px] leading-relaxed text-ink placeholder:text-ink-muted outline-none resize-none transition-all"
               />
             </div>
           ))}

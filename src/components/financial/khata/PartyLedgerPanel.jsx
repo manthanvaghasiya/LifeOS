@@ -323,7 +323,7 @@ const PartyLedgerPanel = ({
             {/* Desktop table view */}
             <div className="hidden lg:block max-h-[340px] overflow-y-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-surface/95 backdrop-blur-sm border-b border-line z-10">
+                <thead className="sticky top-0 bg-white/75 dark:bg-[#161E30]/75 backdrop-blur-xl border-b border-line/70 z-10">
                   <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
                     <th className="py-2.5 px-4">Date</th>
                     <th className="py-2.5 px-3">Type</th>
@@ -340,7 +340,7 @@ const PartyLedgerPanel = ({
                     return (
                       <tr
                         key={entry._id}
-                        className="group hover:bg-subtle/50 transition-colors"
+                        className="group hover:bg-accent/[0.04] dark:hover:bg-white/[0.03] transition-colors"
                       >
                         <td className="py-2.5 px-4 num text-[12px] text-ink-secondary whitespace-nowrap">
                           {formatDate(entry.date)}

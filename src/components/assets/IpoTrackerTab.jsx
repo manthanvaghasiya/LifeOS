@@ -469,7 +469,7 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
           <>
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="border-b border-line bg-subtle/40">
+                <thead className="border-b border-line/70 bg-white/65 dark:bg-[#161E30]/70 backdrop-blur-xl">
                   <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
                     <th className="py-2.5 pl-5 pr-3">Company / Issue</th>
                     <th className="py-2.5 px-3">Applicant</th>

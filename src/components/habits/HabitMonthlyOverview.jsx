@@ -172,13 +172,13 @@ const HabitMonthlyOverview = ({
         </div>
       </div>
 
-      {/* DESKTOP GITHUB / NOTION PRECISION MATRIX (Habit × Days) */}
-      <div className="hidden lg:block border border-line rounded-2xl overflow-hidden bg-surface">
+      {/* DESKTOP GITHUB / NOTION GLASS PRECISION MATRIX (Habit × Days) */}
+      <div className="hidden lg:block bento-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-center">
             <thead>
-              <tr className="border-b border-line bg-subtle/40 text-[10px] font-semibold uppercase text-ink-muted">
-                <th className="sticky left-0 z-20 min-w-[210px] max-w-[230px] text-left py-2.5 px-4 bg-subtle border-r border-line">
+              <tr className="border-b border-line/70 bg-white/55 dark:bg-white/[0.03] backdrop-blur-xl text-[10px] font-semibold uppercase text-ink-muted">
+                <th className="sticky left-0 z-20 min-w-[210px] max-w-[230px] text-left py-2.5 px-4 bg-white/85 dark:bg-[#161E30]/90 backdrop-blur-xl border-r border-line/70">
                   Habit
                 </th>
                 {dayMetaList.map((d) => (
@@ -212,8 +212,8 @@ const HabitMonthlyOverview = ({
                 const pct = Math.round((doneInMonth / validDayCount) * 100);
 
                 return (
-                  <tr key={habit._id} className="hover:bg-subtle/30 transition-colors">
-                    <td className="sticky left-0 z-10 text-left py-2.5 px-4 bg-surface border-r border-line">
+                  <tr key={habit._id} className="hover:bg-accent/[0.04] dark:hover:bg-white/[0.03] transition-colors">
+                    <td className="sticky left-0 z-10 text-left py-2.5 px-4 bg-white/85 dark:bg-[#161E30]/90 backdrop-blur-xl border-r border-line/70">
                       <div className="text-[12.5px] font-semibold text-ink truncate max-w-[200px]" title={habit.title}>
                         {habit.title}
                       </div>
