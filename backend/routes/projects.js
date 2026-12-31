@@ -734,4 +734,166 @@ router.delete('/:id/milestones/:milestoneId', protect, async (req, res) => {
   }
 });
 
+// -----------------------------------------------------------------------------
+// 10. IDEMPOTENT BULK IMPORT (Budget + Missing Works + Past Payments + Upcoming)
+// -----------------------------------------------------------------------------
+router.post('/:id/bulk-import', protect, async (req, res) => {
+  try {
+    const project = await getOwnedProject(req.params.id, req.user.id);
+    if (!project) return res.status(404).json({ message: 'Project not found.' });
+
+    const {
+      totalBudget,
+      subtitle,
+      phases = [],
+      pastPayments = [],
+      plannedPayments = [],
+    } = req.body || {};
+
+    let projectDirty = false;
+    if (totalBudget !== undefined && Number(totalBudget) >= 0) {
+      project.totalBudget = Number(totalBudget);
+      projectDirty = true;
+    }
+    if (subtitle !== undefined && String(subtitle).trim()) {
+      project.subtitle = String(subtitle).trim().slice(0, 160);
+      projectDirty = true;
+    }
+
+    // Map existing phases by lowercase name
+    const existingPhases = await ProjectPhase.find({ user: req.user.id, project: project._id });
+    const phaseByLowerName = new Map(
+      existingPhases.map((p) => [String(p.name).trim().toLowerCase(), p])
+    );
+
+    const ensurePhase = async (name, defaults = {}) => {
+      if (!name || !String(name).trim()) return null;
+      const cleanName = String(name).trim();
+      const key = cleanName.toLowerCase();
+      const existing = phaseByLowerName.get(key);
+      if (existing) {
+        let changed = false;
+        if (defaults.estimatedBudget !== undefined && existing.estimatedBudget === 0 && Number(defaults.estimatedBudget) > 0) {
+          existing.estimatedBudget = Number(defaults.estimatedBudget);
+          changed = true;
+        }
+        if (defaults.status && existing.status === 'pending' && defaults.status !== 'pending') {
+          existing.status = defaults.status;
+          changed = true;
+        }
+        if (defaults.notes && !existing.notes) {
+          existing.notes = String(defaults.notes).trim().slice(0, 400);
+          changed = true;
+        }
+        if (defaults.bucket && existing.bucket !== defaults.bucket) {
+          existing.bucket = defaults.bucket;
+          changed = true;
+        }
+        if (changed) await existing.save();
+        return existing;
+      }
+      const created = await ProjectPhase.create({
+        user: req.user.id,
+        project: project._id,
+        name: cleanName.slice(0, 100),
+        bucket: ['property', 'interior', 'general'].includes(defaults.bucket) ? defaults.bucket : 'interior',
+        estimatedBudget: Math.max(0, Number(defaults.estimatedBudget) || 0),
+        status: ['pending', 'in_progress', 'done'].includes(defaults.status) ? defaults.status : 'pending',
+        notes: String(defaults.notes || '').trim().slice(0, 400),
+        order: defaults.order ?? phaseByLowerName.size,
+      });
+      phaseByLowerName.set(key, created);
+      return created;
+    };
+
+    let addedPhases = 0;
+    for (const ph of (Array.isArray(phases) ? phases : [])) {
+      if (!ph?.name) continue;
+      const existed = phaseByLowerName.has(String(ph.name).trim().toLowerCase());
+      await ensurePhase(ph.name, ph);
+      if (!existed) addedPhases += 1;
+    }
+
+    // Deduplicate past payments by lowercase title + amount
+    const existingTxs = await Transaction.find({
+      user: req.user.id,
+      projectId: project._id,
+      type: 'expense',
+    }).lean();
+    const txKeys = new Set(
+      existingTxs.map((t) => `${String(t.title).trim().toLowerCase()}|${Number(t.amount)}`)
+    );
+
+    let addedPayments = 0;
+    for (const pay of (Array.isArray(pastPayments) ? pastPayments : [])) {
+      const title = String(pay?.title || '').trim();
+      const amount = Number(pay?.amount);
+      if (!title || !amount || amount <= 0) continue;
+      const key = `${title.toLowerCase()}|${amount}`;
+      if (txKeys.has(key)) continue;
+
+      const phase = pay.phaseName ? await ensurePhase(pay.phaseName, { bucket: pay.bucket }) : null;
+      await Transaction.create({
+        user: req.user.id,
+        title: title.slice(0, 200),
+        amount,
+        type: 'expense',
+        scope: project.type === 'business' || project.type === 'software' ? 'business' : 'personal',
+        category: project.type === 'home' ? 'Home Capex' : 'Project Capex',
+        paymentMode: pay.paymentMode === 'Bank' ? 'Bank' : 'Cash',
+        bankAccountName: null,
+        date: pay.date || Date.now(),
+        excludeFromBalance: pay.excludeFromBalance !== false,
+        isCapex: true,
+        projectId: project._id,
+        phaseId: phase ? phase._id : null,
+        vendorId: null,
+        paymentKind: ['advance', 'milestone', 'material', 'labour', 'final', 'other'].includes(pay.paymentKind)
+          ? pay.paymentKind
+          : 'other',
+      });
+      txKeys.add(key);
+      addedPayments += 1;
+    }
+
+    // Deduplicate planned payments by lowercase label + amount
+    const plannedKeys = new Set(
+      (project.plannedPayments || []).map(
+        (m) => `${String(m.label).trim().toLowerCase()}|${Number(m.amount)}`
+      )
+    );
+    let addedPlanned = 0;
+    for (const mp of (Array.isArray(plannedPayments) ? plannedPayments : [])) {
+      const label = String(mp?.label || '').trim();
+      const amount = Number(mp?.amount);
+      if (!label || Number.isNaN(amount) || amount < 0) continue;
+      const key = `${label.toLowerCase()}|${amount}`;
+      if (plannedKeys.has(key)) continue;
+
+      const phase = mp.phaseName ? await ensurePhase(mp.phaseName, { bucket: mp.bucket }) : null;
+      project.plannedPayments.push({
+        label: label.slice(0, 140),
+        amount,
+        mode: ['bank', 'check', 'cash', 'estimate', 'other'].includes(mp.mode) ? mp.mode : 'other',
+        phaseId: phase ? phase._id : null,
+        dueNote: String(mp.dueNote || '').trim().slice(0, 220),
+        isPaid: false,
+      });
+      plannedKeys.add(key);
+      addedPlanned += 1;
+      projectDirty = true;
+    }
+
+    if (projectDirty) await project.save();
+
+    const bundle = await buildProjectBundle(req.user.id, project);
+    res.json({
+      ...bundle,
+      importSummary: { addedPhases, addedPayments, addedPlanned },
+    });
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Bulk import failed.' });
+  }
+});
+
 module.exports = router;

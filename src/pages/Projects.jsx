@@ -13,7 +13,7 @@ import {
   PageContainer, PageHeader, Card, Badge, Button, EmptyState, ProgressBar, SegmentedTabs
 } from '../components/ui/ds';
 import {
-  CreateProjectModal, LogPaymentModal, PhaseModal, VendorModal, BudgetModal, MilestoneModal
+  CreateProjectModal, LogPaymentModal, PhaseModal, VendorModal, BudgetModal, MilestoneModal, ImportDealModal
 } from '../components/projects/ProjectModals';
 
 const MILESTONE_MODE_LABELS = {
@@ -63,6 +63,7 @@ const Projects = () => {
   const [vendorModal, setVendorModal] = useState({ open: false, vendor: null, phaseId: '' });
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [milestoneModal, setMilestoneModal] = useState({ open: false, milestone: null });
+  const [showImportModal, setShowImportModal] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const loadFlatAndList = useCallback(async () => {
@@ -210,6 +211,25 @@ const Projects = () => {
       await refreshActive();
     } catch {
       toast.error('Could not remove item.');
+    }
+  };
+
+  const handleBulkImport = async (payload) => {
+    if (!activeProjectId) return;
+    setSaving(true);
+    try {
+      const res = await projectsApi.bulkImport(activeProjectId, payload);
+      const { addedPhases = 0, addedPayments = 0, addedPlanned = 0 } = res.importSummary || {};
+      toast.success(
+        `Imported: ${addedPayments} past payment(s), ${addedPlanned} upcoming, ${addedPhases} work(s).`
+      );
+      setShowImportModal(false);
+      await refreshActive();
+      window.dispatchEvent(new CustomEvent('lifeos-data-updated'));
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Import failed.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -921,13 +941,23 @@ const Projects = () => {
                   Track pending cheques, remaining cash, light meter, govt charges &amp; estimates — tap <strong>Pay Now</strong> when paid.
                 </p>
               </div>
-              <Button
-                size="sm"
-                leftIcon={Plus}
-                onClick={() => setMilestoneModal({ open: true, milestone: null })}
-              >
-                Add Upcoming
-              </Button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={UploadCloud}
+                  onClick={() => setShowImportModal(true)}
+                >
+                  Quick Import
+                </Button>
+                <Button
+                  size="sm"
+                  leftIcon={Plus}
+                  onClick={() => setMilestoneModal({ open: true, milestone: null })}
+                >
+                  Add Upcoming
+                </Button>
+              </div>
             </div>
 
             {(!activeData.project?.plannedPayments || activeData.project.plannedPayments.length === 0) ? (
@@ -1195,6 +1225,14 @@ const Projects = () => {
           initialMilestone={milestoneModal.milestone}
           phases={activeData.phases || []}
           onSave={handleSaveMilestone}
+          saving={saving}
+        />
+      )}
+      {showImportModal && activeData && (
+        <ImportDealModal
+          isOpen
+          onClose={() => setShowImportModal(false)}
+          onImport={handleBulkImport}
           saving={saving}
         />
       )}

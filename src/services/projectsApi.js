@@ -44,6 +44,9 @@ export const projectsApi = {
     API.put(`/projects/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestoneId)}`, payload).then((r) => r.data),
   deleteMilestone: (projectId, milestoneId) =>
     API.delete(`/projects/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestoneId)}`).then((r) => r.data),
+
+  bulkImport: (projectId, payload) =>
+    API.post(`/projects/${encodeURIComponent(projectId)}/bulk-import`, payload).then((r) => r.data),
 };
 
 export default projectsApi;

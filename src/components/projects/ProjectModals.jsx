@@ -222,6 +222,20 @@ export const LogPaymentModal = ({
           </div>
         </div>
 
+        <div className="p-3 rounded-2xl bg-accent-soft/60 border border-accent/25 flex items-center justify-between gap-3">
+          <div>
+            <div className="text-[12.5px] font-bold text-ink">Already paid earlier (Past Record)</div>
+            <div className="text-[11px] text-ink-secondary leading-snug">
+              ON = counts in My Flat total only; does <strong>not</strong> reduce your live Bank/Cash balance.
+            </div>
+          </div>
+          <MaterialSwitch
+            checked={excludeFromBalance}
+            onChange={setExcludeFromBalance}
+            ariaLabel="Exclude from live Bank or Cash balance"
+          />
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-[1fr,150px] gap-3">
           <Input
             label="Description"
@@ -303,20 +317,6 @@ export const LogPaymentModal = ({
             options={bankAccounts.map((b) => ({ value: b, label: b }))}
           />
         )}
-
-        <div className="p-3.5 rounded-2xl glass-well flex items-center justify-between gap-3">
-          <div>
-            <div className="text-[12.5px] font-semibold text-ink">Already paid earlier (Past Record)</div>
-            <div className="text-[11px] text-ink-muted">
-              Counts in My Flat total cost without reducing your live Bank/Cash balance.
-            </div>
-          </div>
-          <MaterialSwitch
-            checked={excludeFromBalance}
-            onChange={setExcludeFromBalance}
-            ariaLabel="Exclude from live Bank or Cash balance"
-          />
-        </div>
       </form>
     </ResponsiveModal>
   );
@@ -628,6 +628,59 @@ export const MilestoneModal = ({ isOpen, onClose, initialMilestone, phases = [],
           value={dueNote}
           onChange={(e) => setDueNote(e.target.value)}
         />
+      </form>
+    </ResponsiveModal>
+  );
+};
+
+export const ImportDealModal = ({ isOpen, onClose, onImport, saving }) => {
+  const [rawJson, setRawJson] = useState('');
+  const [error, setError] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    if (!rawJson.trim() || saving) return;
+    try {
+      const parsed = JSON.parse(rawJson.trim());
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setError('Please paste a valid JSON object.');
+        return;
+      }
+      onImport(parsed);
+    } catch {
+      setError('Invalid JSON. Make sure you copied the entire block cleanly.');
+    }
+  };
+
+  return (
+    <ResponsiveModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Quick Import Flat Sheet"
+      subtitle="Paste your JSON deal summary to add budget, past payments (no balance deduction), and upcoming payments in 1 click. Safe to run again (skips duplicates)."
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" form="lifeos-import-deal-form" loading={saving} leftIcon={Check} disabled={!rawJson.trim()}>
+            Import All
+          </Button>
+        </>
+      }
+    >
+      <form id="lifeos-import-deal-form" onSubmit={handleSubmit} className="space-y-3">
+        <textarea
+          rows={11}
+          autoFocus
+          value={rawJson}
+          onChange={(e) => { setRawJson(e.target.value); setError(''); }}
+          placeholder='{ "totalBudget": 4000000, "pastPayments": [...], "plannedPayments": [...] }'
+          className="w-full p-3.5 rounded-2xl bg-subtle border border-line font-mono text-[12px] text-ink outline-none focus:border-accent resize-y"
+        />
+        {error && (
+          <p className="text-[12px] font-semibold text-negative">{error}</p>
+        )}
       </form>
     </ResponsiveModal>
   );
