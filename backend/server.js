@@ -184,6 +184,7 @@ app.use('/api/assets', require('./routes/assets'));
 app.use('/api/ai', require('./routes/ai'));
 app.use('/api/calendar', require('./routes/calendar'));
 app.use('/api/projects', require('./routes/projects'));
+app.use('/api/crm-bridge', require('./routes/crmBridge'));
 
 // Standardized 404 & error responses for /api/*
 app.use('/api', notFoundHandler);

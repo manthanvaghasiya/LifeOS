@@ -6,8 +6,19 @@ const User = require('../models/User');
 const Habit = require('../models/Habit');
 const Goal = require('../models/Goal');
 const { protect } = require('../middleware/authMiddleware');
+const {
+  MODEL_CHAIN,
+  fingerprintKey,
+  encryptString,
+  decryptString,
+  formatMaskedKey,
+  getOrCreatePool,
+  getPoolStatus,
+  executeWithFailover,
+  testSingleKey,
+} = require('../services/geminiPool');
 
-const MODEL_ID = 'gemini-3.1-flash-lite';
+const MODEL_ID = MODEL_CHAIN[0];
 
 const aiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -141,32 +152,181 @@ const CAPTURE_JSON_SCHEMA = {
   required: ['entityType', 'detectedLanguage', 'confidence', 'summary'],
 };
 
-// Cached dynamic import for ESM @google/genai inside CommonJS
-let genAiModulePromise = null;
-const getGoogleGenAI = async () => {
-  if (!genAiModulePromise) {
-    genAiModulePromise = import('@google/genai');
+// 1. CHECK AI POOL STATUS (never exposes secrets)
+router.get('/status', protect, async (req, res) => {
+  try {
+    const status = await getPoolStatus(req.user.id);
+    res.json(status);
+  } catch (err) {
+    res.status(500).json({ configured: false, message: err.message });
   }
-  const mod = await genAiModulePromise;
-  return mod.GoogleGenAI;
-};
-
-// 1. CHECK AI CONFIGURATION STATUS (never exposes secret)
-router.get('/status', protect, (req, res) => {
-  res.json({
-    configured: Boolean(process.env.GEMINI_API_KEY),
-    model: MODEL_ID,
-  });
 });
 
-// 2. PARSE MULTILINGUAL NATURAL INPUT INTO STRICT LIFEOS PAYLOAD
+// 1b. LIST MASKED GEMINI API KEYS (auto-failover pool)
+router.get('/keys', protect, async (req, res) => {
+  try {
+    const [pool, status] = await Promise.all([
+      getOrCreatePool(req.user.id),
+      getPoolStatus(req.user.id),
+    ]);
+    res.json({
+      status,
+      keys: (pool.keys || []).map(formatMaskedKey),
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message || 'Failed to load AI keys.' });
+  }
+});
+
+// 1c. ADD ONE OR MULTIPLE GEMINI API KEYS (encrypted AES-256-GCM at rest)
+router.post('/keys', protect, async (req, res) => {
+  try {
+    const rawInput = typeof req.body?.apiKeys === 'string'
+      ? req.body.apiKeys
+      : (typeof req.body?.apiKey === 'string' ? req.body.apiKey : '');
+    const label = typeof req.body?.label === 'string' ? req.body.label.trim().slice(0, 60) : '';
+
+    const parts = rawInput
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 16);
+
+    if (parts.length === 0) {
+      return res.status(400).json({ message: 'Paste at least one valid Gemini API key.' });
+    }
+
+    const pool = await getOrCreatePool(req.user.id);
+    const existingFps = new Set((pool.keys || []).map((k) => k.fingerprint));
+
+    let added = 0;
+    let skipped = 0;
+    for (let i = 0; i < parts.length; i += 1) {
+      const rawKey = parts[i];
+      const fp = fingerprintKey(rawKey);
+      if (existingFps.has(fp)) {
+        skipped += 1;
+        continue;
+      }
+      const last4 = rawKey.slice(-4);
+      pool.keys.push({
+        label: parts.length === 1 && label ? label : (label ? `${label} #${i + 1}` : `Gemini ••••${last4}`),
+        last4,
+        encryptedKey: encryptString(rawKey),
+        fingerprint: fp,
+      });
+      existingFps.add(fp);
+      added += 1;
+    }
+
+    await pool.save();
+    const status = await getPoolStatus(req.user.id);
+    res.status(added > 0 ? 201 : 200).json({
+      added,
+      skipped,
+      status,
+      keys: (pool.keys || []).map(formatMaskedKey),
+    });
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Failed to save API key(s).' });
+  }
+});
+
+// 1d. ENABLE / DISABLE KEY
+router.post('/keys/:keyId/toggle', protect, async (req, res) => {
+  try {
+    const pool = await getOrCreatePool(req.user.id);
+    const entry = pool.keys.id(req.params.keyId);
+    if (!entry) return res.status(404).json({ message: 'Key not found.' });
+    entry.isDisabled = !entry.isDisabled;
+    await pool.save();
+    res.json({
+      status: await getPoolStatus(req.user.id),
+      keys: (pool.keys || []).map(formatMaskedKey),
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// 1e. RESET COOLDOWN / INVALID FLAG ON KEY
+router.post('/keys/:keyId/reset', protect, async (req, res) => {
+  try {
+    const pool = await getOrCreatePool(req.user.id);
+    const entry = pool.keys.id(req.params.keyId);
+    if (!entry) return res.status(404).json({ message: 'Key not found.' });
+    entry.isInvalid = false;
+    entry.exhaustedUntil = null;
+    entry.consecutive429s = 0;
+    entry.lastError = '';
+    await pool.save();
+    res.json({
+      status: await getPoolStatus(req.user.id),
+      keys: (pool.keys || []).map(formatMaskedKey),
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// 1f. TEST SINGLE KEY LIVE
+router.post('/keys/:keyId/test', protect, aiLimiter, async (req, res) => {
+  try {
+    const pool = await getOrCreatePool(req.user.id);
+    const entry = pool.keys.id(req.params.keyId);
+    if (!entry) return res.status(404).json({ message: 'Key not found.' });
+    const rawKey = decryptString(entry.encryptedKey);
+    if (!rawKey) return res.status(400).json({ message: 'Stored key could not be decrypted.' });
+
+    const outcome = await testSingleKey(rawKey);
+    entry.lastUsedAt = new Date();
+    if (outcome.ok) {
+      entry.isInvalid = false;
+      entry.exhaustedUntil = null;
+      entry.consecutive429s = 0;
+      entry.lastError = '';
+      entry.successCount = (entry.successCount || 0) + 1;
+    } else {
+      entry.errorCount = (entry.errorCount || 0) + 1;
+      entry.lastError = String(outcome.error || '').slice(0, 180);
+      if (outcome.kind === 'invalid_key') entry.isInvalid = true;
+    }
+    await pool.save();
+
+    res.json({
+      ...outcome,
+      status: await getPoolStatus(req.user.id),
+      keys: (pool.keys || []).map(formatMaskedKey),
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+// 1g. DELETE KEY
+router.delete('/keys/:keyId', protect, async (req, res) => {
+  try {
+    const pool = await getOrCreatePool(req.user.id);
+    const entry = pool.keys.id(req.params.keyId);
+    if (!entry) return res.status(404).json({ message: 'Key not found.' });
+    entry.deleteOne();
+    await pool.save();
+    res.json({
+      status: await getPoolStatus(req.user.id),
+      keys: (pool.keys || []).map(formatMaskedKey),
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// 2. PARSE MULTILINGUAL NATURAL INPUT INTO STRICT LIFEOS PAYLOAD (multi-key failover!)
 router.post('/quick-capture', protect, aiLimiter, async (req, res) => {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    const poolStatus = await getPoolStatus(req.user.id);
+    if (!poolStatus.configured) {
       return res.status(503).json({
         configured: false,
-        message: 'Gemini API is not configured yet. Add GEMINI_API_KEY to backend/.env (and Vercel env vars) to enable AI Quick-Capture.',
+        message: 'No Gemini API keys configured yet. Add one or more keys in Settings → AI Keys for auto-failover.',
       });
     }
 
@@ -228,20 +388,21 @@ router.post('/quick-capture', protect, aiLimiter, async (req, res) => {
       '- Use for reminders without concrete task intent, ideas, lead chat summaries, memos, or "note:/yaad rakhna" phrases.',
     ].filter(Boolean).join('\n');
 
-    const GoogleGenAI = await getGoogleGenAI();
-    const ai = new GoogleGenAI({ apiKey });
-
-    const interaction = await ai.interactions.create({
-      model: MODEL_ID,
-      store: false,
-      system_instruction: systemInstruction,
-      input: rawText,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: CAPTURE_JSON_SCHEMA,
-      },
-    });
+    const { result: interaction, model: usedModel } = await executeWithFailover(
+      req.user.id,
+      ({ ai, model }) =>
+        ai.interactions.create({
+          model,
+          store: false,
+          system_instruction: systemInstruction,
+          input: rawText,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: CAPTURE_JSON_SCHEMA,
+          },
+        })
+    );
 
     const outputText = interaction?.output_text;
     if (!outputText) {
@@ -281,12 +442,12 @@ router.post('/quick-capture', protect, aiLimiter, async (req, res) => {
 
     res.json({
       configured: true,
-      model: MODEL_ID,
+      model: usedModel || MODEL_ID,
       parsed,
     });
   } catch (err) {
     console.error('AI quick-capture error:', err.message);
-    res.status(500).json({ message: err.message || 'AI parsing failed.' });
+    res.status(err.status || 500).json({ message: err.message || 'AI parsing failed.' });
   }
 });
 

@@ -1,0 +1,169 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { PhoneCall, ExternalLink, RefreshCw, Flame, AlertCircle, CheckCircle2, Briefcase } from 'lucide-react';
+import API from '../../../services/api';
+import { Card, Badge, Button } from '../../ui/ds';
+
+const CrmTechPulseCard = () => {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadSummary = useCallback(async (force = false) => {
+    if (force) setRefreshing(true);
+    try {
+      const res = await API.get(`/crm-bridge/summary${force ? '?refresh=1' : ''}`);
+      setData(res.data || null);
+    } catch {
+      setData({ connected: false, configured: false, reason: 'Could not reach CRM bridge route.' });
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSummary(false);
+  }, [loadSummary]);
+
+  if (loading) return null;
+
+  const crmBase = data?.crmBaseUrl || 'https://leads.webiox.tech';
+
+  if (!data?.connected) {
+    return (
+      <Card padding="md" className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-9 h-9 rounded-xl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0">
+            <Briefcase className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-bold text-ink">Webiox Tech CRM Bridge</div>
+            <p className="text-[12px] text-ink-muted truncate">
+              {data?.reason || 'Set CRM_BRIDGE_SECRET in both Vercel projects to see live tech follow-ups here.'}
+            </p>
+          </div>
+        </div>
+        <a
+          href={crmBase}
+          target="_blank"
+          rel="noreferrer"
+          className="h-8 px-3 rounded-lg bg-subtle border border-line text-[12px] font-semibold text-ink-secondary hover:text-accent inline-flex items-center gap-1.5 shrink-0"
+        >
+          Open CRM <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      </Card>
+    );
+  }
+
+  const c = data.counts || {};
+  const calls = data.calls || {};
+  const followUps = Array.isArray(data.followUps) ? data.followUps.slice(0, 5) : [];
+
+  return (
+    <Card padding="md" className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-xl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0">
+            <PhoneCall className="w-4 h-4" />
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-[15px] font-bold text-ink">Webiox Tech CRM</h3>
+              <Badge tone="accent">Tech Only</Badge>
+            </div>
+            <p className="num text-[11.5px] text-ink-muted">
+              {calls.today || 0} calls today · {calls.last7d || 0} last 7d · {c.activePipeline || 0} active leads
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => loadSummary(true)}
+            disabled={refreshing}
+            className="w-8 h-8 rounded-lg hover:bg-subtle text-ink-muted hover:text-accent inline-flex items-center justify-center transition-colors"
+            aria-label="Refresh Webiox CRM pulse"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+          <a
+            href={crmBase}
+            target="_blank"
+            rel="noreferrer"
+            className="h-8 px-3 rounded-lg bg-accent-soft text-accent text-[12px] font-semibold inline-flex items-center gap-1 hover:bg-accent hover:text-white transition-colors"
+          >
+            Open CRM <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-5 gap-2.5">
+        <div className="p-2.5 rounded-xl bg-subtle/60 border border-line">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-negative inline-flex items-center gap-1">
+            <AlertCircle className="w-3 h-3" /> Overdue
+          </div>
+          <div className="num text-[20px] font-bold text-ink leading-tight mt-0.5">{c.overdue || 0}</div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-subtle/60 border border-line">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-warning">Today</div>
+          <div className="num text-[20px] font-bold text-ink leading-tight mt-0.5">{c.dueToday || 0}</div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-subtle/60 border border-line">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-negative inline-flex items-center gap-1">
+            <Flame className="w-3 h-3" /> Hot
+          </div>
+          <div className="num text-[20px] font-bold text-ink leading-tight mt-0.5">{c.hot || 0}</div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-subtle/60 border border-line">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-accent">Warm</div>
+          <div className="num text-[20px] font-bold text-ink leading-tight mt-0.5">{c.warm || 0}</div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-subtle/60 border border-line">
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-positive inline-flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3" /> Won
+          </div>
+          <div className="num text-[20px] font-bold text-positive leading-tight mt-0.5">{c.won || 0}</div>
+        </div>
+      </div>
+
+      {/* Top Priority Follow-ups */}
+      {followUps.length > 0 ? (
+        <div className="divide-y divide-line/60 border border-line/70 rounded-xl overflow-hidden bg-surface/60">
+          {followUps.map((f) => (
+            <a
+              key={f.id}
+              href={f.crmUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-accent/[0.04] dark:hover:bg-white/[0.03] transition-colors"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-semibold text-ink truncate">{f.name}</span>
+                  <Badge tone={f.isOverdue ? 'danger' : f.isDueToday ? 'warning' : 'neutral'}>
+                    {f.isOverdue ? 'Overdue' : f.isDueToday ? 'Today' : f.followupDate}
+                  </Badge>
+                  {f.type === 'Hot' && <Badge tone="danger">Hot</Badge>}
+                </div>
+                <div className="text-[11px] text-ink-muted truncate mt-0.5">
+                  {[f.businessType, f.city, f.followupTime, f.followupLabel].filter(Boolean).join(' · ')}
+                </div>
+              </div>
+              <Button size="sm" variant="secondary" rightIcon={ExternalLink}>
+                Open
+              </Button>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <div className="text-[12px] text-ink-muted py-1">
+          No overdue or upcoming tech follow-ups in the next 7 days.
+        </div>
+      )}
+    </Card>
+  );
+};
+
+export default CrmTechPulseCard;

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   User, Mail, Lock, Trash2, LogOut, Shield,
   Moon, Sun, Monitor, AlertTriangle, Camera,
-  Trophy, Database, Bell, Tags, CalendarDays
+  Trophy, Database, Bell, Tags, CalendarDays, Sparkles
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -10,6 +10,7 @@ import API from '../services/api';
 import RemindersSettings from '../components/settings/RemindersSettings';
 import CalendarSettingsTab from '../components/settings/CalendarSettingsTab';
 import DataBackupTab from '../components/settings/DataBackupTab';
+import AiKeysSettings from '../components/settings/AiKeysSettings';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import useCategories from '../hooks/useCategories';
@@ -21,6 +22,7 @@ const MOBILE_LABELS = {
   profile: 'Profile',
   appearance: 'Appearance',
   calendar: 'Calendar',
+  ai: 'AI Keys',
   categories: 'Categories',
   reminders: 'Reminders',
   data: 'Backup',
@@ -41,6 +43,7 @@ const SETTINGS_GROUPS = [
   {
     label: 'Workspace',
     items: [
+      { id: 'ai', label: 'AI Keys & Failover', icon: Sparkles },
       { id: 'reminders', label: 'Reminders', icon: Bell },
       { id: 'data', label: 'Data & Backup', icon: Database },
       { id: 'security', label: 'Security', icon: Shield },
@@ -339,6 +342,9 @@ const Settings = () => {
 
           {/* GOOGLE CALENDAR */}
           {activeTab === 'calendar' && <CalendarSettingsTab />}
+
+          {/* AI KEYS & FAILOVER */}
+          {activeTab === 'ai' && <AiKeysSettings />}
 
           {/* REMINDERS */}
           {activeTab === 'reminders' && <RemindersSettings />}

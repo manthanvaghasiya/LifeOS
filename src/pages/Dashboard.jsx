@@ -13,6 +13,7 @@ import WeeklyRoutineCard from '../components/dashboard/bento/WeeklyRoutineCard';
 import TodayProgressCard from '../components/dashboard/bento/TodayProgressCard';
 import SpotlightXpCard from '../components/dashboard/bento/SpotlightXpCard';
 import BentoRightMetrics from '../components/dashboard/bento/BentoRightMetrics';
+import CrmTechPulseCard from '../components/dashboard/bento/CrmTechPulseCard';
 
 // Lazy-load desktop pulse charts so mobile/Capacitor cold start never parses Recharts on launch
 const FinancialAnalytics = lazy(() => import('../components/dashboard/FinancialAnalytics'));
@@ -130,6 +131,9 @@ const Dashboard = () => {
             onConfirmCheckpoint={data.handleConfirmCheckpoint}
           />
         </div>
+
+        {/* Live Webiox Tech CRM Bridge (read-only follow-ups, calls & pipeline) */}
+        <CrmTechPulseCard />
 
         {/* Row 4: Financial Pulse (Unified ChartKit Area + Donut Drilldown) */}
         <Suspense fallback={<ChartRowFallback />}>
