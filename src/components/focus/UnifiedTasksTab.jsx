@@ -37,8 +37,8 @@ const PRIORITY_DOT = {
 
 const HORIZONS = [
   { id: 'today', label: 'Today' },
-  { id: 'week', label: 'This Week' },
-  { id: 'month', label: 'This Month' },
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
   { id: 'all', label: 'All' },
   { id: 'completed', label: 'Done' },
 ];
@@ -59,9 +59,13 @@ const UnifiedTasksTab = ({
   shortTermGoals = [],
   onRefreshUser,
   addSignal = 0,
+  horizon: controlledHorizon,
+  setHorizon: controlledSetHorizon,
 }) => {
   const toast = useToast();
-  const [horizon, setHorizon] = useState('today'); // DEFAULT: ONLY Today (+ Overdue section)
+  const [localHorizon, setLocalHorizon] = useState('today'); // DEFAULT: ONLY Today (+ Overdue + Completed Today)
+  const horizon = controlledHorizon ?? localHorizon;
+  const setHorizon = controlledSetHorizon ?? setLocalHorizon;
   const [subFilter, setSubFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -266,7 +270,7 @@ const UnifiedTasksTab = ({
       kind: 'goal',
       title: t.title,
       done: Boolean(t.isCompleted),
-      updatedKey: t.updatedAt ? toLocalDateKey(t.updatedAt) : null,
+      updatedKey: t.lastCompletedDate || (t.updatedAt ? toLocalDateKey(t.updatedAt) : null),
       priority: t.isUrgent ? 'High' : (t.priority || 'Medium'),
       isUrgent: Boolean(t.isUrgent),
       dueDate: t.dueDate || null,
@@ -287,7 +291,7 @@ const UnifiedTasksTab = ({
       kind: 'business',
       title: b.title,
       done: Boolean(b.isCompleted),
-      updatedKey: b.completedAt ? toLocalDateKey(b.completedAt) : null,
+      updatedKey: b.completedAt ? toLocalDateKey(b.completedAt) : (b.updatedAt ? toLocalDateKey(b.updatedAt) : null),
       priority: b.priority || 'Medium',
       isUrgent: b.priority === 'High',
       dueDate: b.dueDate || null,
@@ -329,11 +333,14 @@ const UnifiedTasksTab = ({
       .filter((r) => {
         if (horizon === 'completed') {
           if (!r.done) return false;
+        } else if (horizon === 'today') {
+          // Today shows: overdue + due today + tasks COMPLETED TODAY (auto-cleared tomorrow!)
+          const isCompletedToday = r.done && r.updatedKey === todayKey;
+          const isOpenForToday = !r.done && r.dueKey && r.dueKey <= todayKey;
+          if (!isCompletedToday && !isOpenForToday) return false;
         } else {
           if (r.done) return false;
-          if (horizon === 'today') {
-            if (!r.dueKey || r.dueKey > todayKey) return false;
-          } else if (horizon === 'week') {
+          if (horizon === 'week') {
             if (!r.dueKey || r.dueKey > weekEndKey) return false;
           } else if (horizon === 'month') {
             if (!r.dueKey || (r.dueKey >= todayKey && !r.dueKey.startsWith(monthPrefix))) return false;
@@ -352,6 +359,8 @@ const UnifiedTasksTab = ({
       })
       .sort((a, b) => {
         if (horizon !== 'completed') {
+          // On Today, completed-today items always sit at the bottom in their own section
+          if (a.done !== b.done) return a.done ? 1 : -1;
           // Overdue first, then earliest date, then urgent, then priority
           const aOver = a.dueKey && a.dueKey < todayKey ? 0 : 1;
           const bOver = b.dueKey && b.dueKey < todayKey ? 0 : 1;
@@ -371,11 +380,20 @@ const UnifiedTasksTab = ({
     }
     const buckets = new Map();
     filteredRows.forEach((r) => {
-      const bucketKey = r.dueKey && r.dueKey < todayKey ? '__overdue__' : (r.dueKey || '__none__');
+      const bucketKey = r.done && horizon === 'today'
+        ? '__done_today__'
+        : r.dueKey && r.dueKey < todayKey
+        ? '__overdue__'
+        : (r.dueKey || '__none__');
       if (!buckets.has(bucketKey)) {
         buckets.set(bucketKey, {
           key: bucketKey,
-          label: bucketKey === '__overdue__' ? 'Overdue' : getGroupLabel(r.dueKey, todayKey),
+          label:
+            bucketKey === '__done_today__'
+              ? 'Completed Today'
+              : bucketKey === '__overdue__'
+              ? 'Overdue'
+              : getGroupLabel(r.dueKey, todayKey),
           isOverdue: bucketKey === '__overdue__',
           rows: [],
         });
@@ -387,6 +405,32 @@ const UnifiedTasksTab = ({
 
   const todayTotalForBar = counts.dueToday + counts.doneToday;
   const todayPct = todayTotalForBar > 0 ? Math.round((counts.doneToday / todayTotalForBar) * 100) : 0;
+
+  // Live breakdown counts for desktop right rail
+  const breakdownCounts = useMemo(() => {
+    const open = allNormalized.filter((r) => !r.done);
+    return {
+      high: open.filter((r) => r.isUrgent || r.priority === 'High').length,
+      gcal: open.filter((r) => r.isGcal || r.crmUrl).length,
+      recurring: open.filter((r) => Boolean(r.recurrenceLabel)).length,
+      business: open.filter((r) => r.kind === 'business').length,
+    };
+  }, [allNormalized]);
+
+  const upcomingHighlights = useMemo(
+    () =>
+      allNormalized
+        .filter((r) => !r.done && r.dueKey && r.dueKey >= todayKey && (r.recurrenceLabel || r.reminderLabel || r.isGcal || r.crmUrl))
+        .sort((a, b) => (a.dueKey < b.dueKey ? -1 : a.dueKey > b.dueKey ? 1 : 0))
+        .slice(0, 4),
+    [allNormalized, todayKey]
+  );
+
+  const ringSize = 96;
+  const ringStroke = 8;
+  const ringR = (ringSize - ringStroke) / 2;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringOffset = ringCirc - (todayPct / 100) * ringCirc;
 
   const renderMetaChips = (row, compact = false) => (
     <div className={`flex flex-wrap items-center gap-1.5 ${compact ? 'mt-1' : ''}`}>
@@ -436,19 +480,21 @@ const UnifiedTasksTab = ({
   );
 
   return (
-    <div className="space-y-4">
-      {/* Compact Top Summary Strip + Horizon Switcher (Shared Clarity across Mobile & Desktop) */}
-      <div className="space-y-3">
-        {/* Mobile Header + Sync + AI Add */}
-        <div className="md:hidden flex items-center justify-between gap-2 px-0.5">
-          <div>
-            <h2 className="text-[22px] font-extrabold tracking-[-0.025em] text-[#0B0F19] dark:text-white leading-tight">
-              My Tasks
+    <div className="lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
+      {/* MAIN COLUMN (Full width on mobile/tablet; 8/12 -> 9/12 on desktop) */}
+      <div className="lg:col-span-8 xl:col-span-9 min-w-0 space-y-2.5 md:space-y-3">
+      {/* Tight Executive Toolbar: Header + Horizon Switcher + Search/Sync */}
+      <div className="space-y-2">
+        {/* Mobile Header (compact 1-row, zero redundant banners) */}
+        <div className="md:hidden flex items-center justify-between gap-2 px-0.5 pt-0.5">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <h2 className="text-[20px] font-extrabold tracking-[-0.025em] text-[#0B0F19] dark:text-white leading-none">
+              Tasks
             </h2>
-            <p className="num text-[11.5px] font-medium text-[#7C859B] mt-0.5">
-              {counts.overdue > 0 ? `${counts.overdue} overdue · ` : ''}
-              {counts.dueToday} today · {counts.doneToday} done
-            </p>
+            <span className="num text-[11.5px] font-semibold text-[#7C859B] truncate">
+              {counts.overdue > 0 ? `${counts.overdue} late · ` : ''}
+              {counts.doneToday}/{todayTotalForBar} done
+            </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
@@ -456,9 +502,9 @@ const UnifiedTasksTab = ({
               onClick={handleSyncCalendar}
               disabled={syncingCal}
               aria-label="Sync Google Calendar & Tasks"
-              className="w-9 h-9 rounded-full bg-white dark:bg-[#141926] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] inline-flex items-center justify-center text-[#0B0F19] dark:text-white tap-scale"
+              className="w-8 h-8 rounded-full bg-white dark:bg-[#141926] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] inline-flex items-center justify-center text-[#0B0F19] dark:text-white tap-scale"
             >
-              <RefreshCw className={`w-4 h-4 ${syncingCal ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingCal ? 'animate-spin' : ''}`} />
             </button>
             <button
               type="button"
@@ -466,32 +512,32 @@ const UnifiedTasksTab = ({
                 Haptics.light();
                 window.dispatchEvent(new CustomEvent('lifeos-open-quick-add', { detail: { tab: 'ai' } }));
               }}
-              className="h-9 px-3 rounded-full bg-[#0B0F19] dark:bg-white text-white dark:text-[#0B0F19] text-[12px] font-bold inline-flex items-center gap-1 tap-scale"
+              className="h-8 px-2.5 rounded-full bg-[#0B0F19] dark:bg-white text-white dark:text-[#0B0F19] text-[11.5px] font-bold inline-flex items-center gap-1 tap-scale"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3 h-3" />
               AI
             </button>
           </div>
         </div>
 
-        {/* Today Momentum Strip (Mobile + Desktop) */}
+        {/* Hairline Today Progress Bar (mobile/tablet only — desktop shows crisp ring in right rail) */}
         {todayTotalForBar > 0 && horizon === 'today' && (
-          <div className="px-4 py-2.5 rounded-2xl bg-white dark:bg-[#141926] md:bg-surface border border-[#0B0F19]/[0.05] md:border-line flex items-center gap-3 shadow-[0_1px_2px_rgba(11,15,25,0.03)]">
-            <div className="flex-1 h-[5px] rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] overflow-hidden">
+          <div className="lg:hidden flex items-center gap-2.5 px-0.5">
+            <div className="flex-1 h-[3.5px] rounded-full bg-[#0B0F19]/[0.06] dark:bg-white/[0.08] overflow-hidden">
               <div
                 className="h-full rounded-full bg-[#059669] transition-all duration-500"
                 style={{ width: `${todayPct}%` }}
               />
             </div>
-            <span className="num text-[11.5px] font-semibold text-ink-secondary shrink-0">
-              {counts.doneToday}/{todayTotalForBar} done today ({todayPct}%)
+            <span className="num text-[10.5px] font-bold text-[#059669] shrink-0">
+              {todayPct}%
             </span>
           </div>
         )}
 
-        {/* Primary Time-Horizon Switcher: Today (Default) | This Week | This Month | All | Done */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 flex-1">
+        {/* Primary Time-Horizon Switcher (mobile/tablet only — desktop uses sleek header dropdown!) */}
+        <div className="flex lg:hidden items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1">
             {HORIZONS.map((h) => {
               const active = horizon === h.id;
               return (
@@ -499,7 +545,7 @@ const UnifiedTasksTab = ({
                   key={h.id}
                   type="button"
                   onClick={() => { Haptics.selection(); setHorizon(h.id); }}
-                  className={`num h-9 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-all tap-scale border ${
+                  className={`num h-8 px-3 rounded-full text-[12px] font-semibold whitespace-nowrap inline-flex items-center gap-1 transition-all tap-scale border ${
                     active
                       ? 'bg-[#0B0F19] md:bg-ink text-white md:text-surface border-[#0B0F19] md:border-ink shadow-xs'
                       : 'bg-white dark:bg-[#141926] md:bg-surface text-[#5B6278] dark:text-[#9CA3B8] border-[#0B0F19]/[0.06] md:border-line hover:text-ink'
@@ -507,7 +553,7 @@ const UnifiedTasksTab = ({
                 >
                   <span>{h.label}</span>
                   <span
-                    className={`num text-[10.5px] font-bold px-1.5 py-[1px] rounded-full leading-none ${
+                    className={`num text-[10px] font-bold px-1.5 py-[1px] rounded-full leading-none ${
                       active
                         ? 'bg-white/20 text-white md:bg-surface/20 md:text-surface'
                         : 'bg-[#F1F3F7] dark:bg-white/[0.08] text-[#5B6278] dark:text-[#9CA3B8]'
@@ -519,38 +565,38 @@ const UnifiedTasksTab = ({
               );
             })}
           </div>
-
-          {/* Desktop Sync Button */}
-          <button
-            type="button"
-            onClick={handleSyncCalendar}
-            disabled={syncingCal}
-            className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-surface border border-line text-[12px] font-semibold text-ink-secondary hover:text-ink shrink-0 transition-colors"
-            title="Pull latest Google Calendar meetings & Google Tasks"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncingCal ? 'animate-spin' : ''}`} />
-            <span>Sync</span>
-          </button>
         </div>
 
-        {/* Mobile Search + Filter Sheet Trigger */}
-        <div className="md:hidden flex items-center gap-2">
-          <div className="flex-1 h-[42px] px-3.5 rounded-[14px] bg-white dark:bg-[#141926] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] flex items-center gap-2 min-w-0">
-            <Search className="w-4 h-4 text-[#7C859B] shrink-0" />
+        {/* Mobile Compact Quick-Add + Filter Row (1 sleek line!) */}
+        <div className="md:hidden flex items-center gap-1.5">
+          <form
+            onSubmit={handleQuickAdd}
+            className="flex-1 h-[40px] px-3 rounded-[14px] bg-white dark:bg-[#141926] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] flex items-center gap-2 min-w-0 shadow-[0_1px_2px_rgba(11,15,25,0.03)]"
+          >
+            <Plus className="w-4 h-4 text-[#7C859B] shrink-0" />
             <input
-              type="search"
-              placeholder={`Search ${horizon === 'today' ? "today's" : horizon} tasks...`}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              type="text"
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              placeholder={horizon === 'today' ? 'Add task for today...' : 'Add a task...'}
               className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none"
             />
-          </div>
+            {draftTitle.trim() && (
+              <button
+                type="submit"
+                disabled={adding}
+                className="h-6 px-2.5 rounded-full bg-[#0B0F19] dark:bg-white text-white dark:text-[#0B0F19] text-[11px] font-bold shrink-0"
+              >
+                {adding ? '...' : 'Add'}
+              </button>
+            )}
+          </form>
           <button
             type="button"
             onClick={() => { Haptics.light(); setFilterSheetOpen(true); }}
-            aria-label="More filters"
-            className={`w-[42px] h-[42px] rounded-[14px] border inline-flex items-center justify-center shrink-0 tap-scale ${
-              subFilter !== 'all'
+            aria-label="Search & filter tasks"
+            className={`w-[40px] h-[40px] rounded-[14px] border inline-flex items-center justify-center shrink-0 tap-scale ${
+              subFilter !== 'all' || search.trim()
                 ? 'bg-[#0B0F19] text-white border-[#0B0F19]'
                 : 'bg-white dark:bg-[#141926] border-[#0B0F19]/[0.06] dark:border-white/[0.08] text-[#0B0F19] dark:text-white'
             }`}
@@ -559,15 +605,39 @@ const UnifiedTasksTab = ({
           </button>
         </div>
 
-        {/* Desktop Sub-Filters + Inline Search */}
-        <div className="hidden md:flex items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 flex-wrap">
+        {/* Active Mobile Search / Sub-Filter Reset Pill */}
+        {(subFilter !== 'all' || search.trim()) && (
+          <div className="md:hidden flex items-center gap-1.5 flex-wrap px-0.5">
+            {subFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSubFilter('all')}
+                className="px-2.5 py-0.5 rounded-full bg-[#0B0F19] text-white text-[11px] font-semibold"
+              >
+                {SUB_FILTERS.find((s) => s.id === subFilter)?.label} ×
+              </button>
+            )}
+            {search.trim() && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="px-2.5 py-0.5 rounded-full bg-subtle text-ink text-[11px] font-semibold"
+              >
+                &ldquo;{search.trim()}&rdquo; ×
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Desktop Sub-Filters + Inline Search + Sync (1 ultra-clean top row!) */}
+        <div className="hidden md:flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1 flex-wrap">
             {SUB_FILTERS.map((sf) => (
               <button
                 key={sf.id}
                 type="button"
                 onClick={() => setSubFilter(sf.id)}
-                className={`h-7 px-3 rounded-full text-[11.5px] font-medium border transition-colors ${
+                className={`h-8 px-3 rounded-full text-[12px] font-medium border transition-colors ${
                   subFilter === sf.id
                     ? 'bg-accent-soft text-accent border-accent/30 font-semibold'
                     : 'bg-transparent text-ink-muted border-transparent hover:bg-subtle hover:text-ink'
@@ -578,15 +648,27 @@ const UnifiedTasksTab = ({
             ))}
           </div>
 
-          <div className="w-56 h-8 px-2.5 rounded-lg bg-surface border border-line flex items-center gap-1.5">
-            <Search className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-            <input
-              type="search"
-              placeholder="Filter tasks..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="flex-1 min-w-0 bg-transparent text-[12px] text-ink placeholder:text-ink-muted outline-none"
-            />
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-52 h-8 px-2.5 rounded-lg bg-surface border border-line flex items-center gap-1.5">
+              <Search className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+              <input
+                type="search"
+                placeholder="Filter tasks..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="flex-1 min-w-0 bg-transparent text-[12px] text-ink placeholder:text-ink-muted outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleSyncCalendar}
+              disabled={syncingCal}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-surface border border-line text-[12px] font-semibold text-ink-secondary hover:text-ink shrink-0 transition-colors"
+              title="Pull latest Google Calendar meetings & Google Tasks"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingCal ? 'animate-spin' : ''}`} />
+              <span>Sync</span>
+            </button>
           </div>
         </div>
       </div>
@@ -594,7 +676,7 @@ const UnifiedTasksTab = ({
       {/* Inline Quick-Add Input Bar (Desktop lg+ & Tablet md) */}
       <Card padding="sm" className="hidden md:block">
         <form onSubmit={handleQuickAdd} className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <div className="flex items-center gap-2 flex-1 min-w-0 px-3 h-10 rounded-[10px] bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
+          <div className="flex items-center gap-2 flex-1 min-w-0 px-3 h-9 rounded-[10px] bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
             <Plus className="w-4 h-4 text-ink-muted shrink-0" />
             <input
               ref={quickInputRef}
@@ -670,30 +752,6 @@ const UnifiedTasksTab = ({
           </div>
         </form>
       </Card>
-
-      {/* Mobile Inline Quick-Add Row (Always adds straight into Today!) */}
-      <form
-        onSubmit={handleQuickAdd}
-        className="md:hidden px-3.5 py-2 rounded-[18px] bg-white dark:bg-[#141926] border border-[#0B0F19]/[0.05] dark:border-white/[0.07] flex items-center gap-2 shadow-[0_1px_2px_rgba(11,15,25,0.03)]"
-      >
-        <Plus className="w-4 h-4 text-[#7C859B] shrink-0" />
-        <input
-          type="text"
-          value={draftTitle}
-          onChange={(e) => setDraftTitle(e.target.value)}
-          placeholder={horizon === 'today' ? 'Quick add for today...' : 'Quick add task...'}
-          className="flex-1 min-w-0 bg-transparent text-[14px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none py-1"
-        />
-        {draftTitle.trim() && (
-          <button
-            type="submit"
-            disabled={adding}
-            className="h-7 px-3 rounded-full bg-[#0B0F19] dark:bg-white text-white dark:text-[#0B0F19] text-[12px] font-bold shrink-0"
-          >
-            {adding ? '...' : 'Add'}
-          </button>
-        )}
-      </form>
 
       {/* GROUPED TASK SECTIONS (Mobile + Desktop Unified Craft) */}
       {groupedSections.length > 0 ? (
@@ -868,8 +926,9 @@ const UnifiedTasksTab = ({
           ))}
         </div>
       ) : (
-        <div className="rounded-[22px] bg-white dark:bg-[#141926] md:bg-surface border border-[#0B0F19]/[0.05] md:border-line p-8 text-center">
+        <div className="rounded-[22px] bg-white dark:bg-[#141926] md:bg-surface border border-[#0B0F19]/[0.05] md:border-line py-2 px-4 text-center">
           <EmptyState
+            compact
             icon={CheckSquare}
             title={
               horizon === 'today'
@@ -882,13 +941,13 @@ const UnifiedTasksTab = ({
             }
             description={
               horizon === 'today' && counts.week > 0
-                ? `${counts.week} upcoming task${counts.week === 1 ? '' : 's'} scheduled later this week — tap "This Week" to peek.`
+                ? `${counts.week} upcoming task${counts.week === 1 ? '' : 's'} later this week.`
                 : 'Add a task above or sync Google Calendar.'
             }
             action={
               horizon === 'today' && counts.week > 0 ? (
                 <Button variant="secondary" size="sm" onClick={() => setHorizon('week')}>
-                  View This Week ({counts.week})
+                  View Week ({counts.week})
                 </Button>
               ) : null
             }
@@ -896,28 +955,40 @@ const UnifiedTasksTab = ({
         </div>
       )}
 
-      {/* Mobile Sub-Filter Sheet */}
+      {/* Mobile Search + Sub-Filter Sheet */}
       <ModalBottomSheet
         isOpen={filterSheetOpen}
         onClose={() => setFilterSheetOpen(false)}
-        title="Filter Tasks"
+        title="Search & Filter"
         subtitle="Narrow down the current view"
       >
-        <div className="p-4 pb-6 grid grid-cols-2 gap-2.5">
-          {SUB_FILTERS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => { Haptics.selection(); setSubFilter(opt.id); setFilterSheetOpen(false); }}
-              className={`p-3.5 rounded-2xl border text-[13px] font-semibold text-left tap-scale ${
-                subFilter === opt.id
-                  ? 'bg-[#0B0F19] text-white border-[#0B0F19]'
-                  : 'bg-[#F4F5F8] dark:bg-[#0B0F19] border-[#0B0F19]/[0.06] dark:border-white/[0.08] text-ink'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="p-4 pb-6 space-y-3">
+          <div className="h-[44px] px-3.5 rounded-[14px] bg-[#F4F5F8] dark:bg-[#0B0F19] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] flex items-center gap-2">
+            <Search className="w-4 h-4 text-[#7C859B] shrink-0" />
+            <input
+              type="search"
+              placeholder="Search tasks by title or tag..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="flex-1 min-w-0 bg-transparent text-[14px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {SUB_FILTERS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => { Haptics.selection(); setSubFilter(opt.id); setFilterSheetOpen(false); }}
+                className={`p-3 rounded-2xl border text-[13px] font-semibold text-left tap-scale ${
+                  subFilter === opt.id
+                    ? 'bg-[#0B0F19] text-white border-[#0B0F19]'
+                    : 'bg-[#F4F5F8] dark:bg-[#0B0F19] border-[#0B0F19]/[0.06] dark:border-white/[0.08] text-ink'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </ModalBottomSheet>
 
@@ -984,6 +1055,165 @@ const UnifiedTasksTab = ({
         onSaveTask={handleModalSave}
         onDeleteTask={handleDelete}
       />
+      </div>
+
+      {/* DESKTOP RIGHT STICKY FOCUS & INSIGHTS RAIL (lg+) — Balanced full-width fill */}
+      <aside className="hidden lg:flex lg:flex-col lg:col-span-4 xl:col-span-3 gap-4 sticky top-[80px] min-w-0">
+        {/* 1. Today Execution Ring Card */}
+        <Card padding="md" className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                Today&apos;s Focus
+              </div>
+              <div className="num text-[22px] font-bold text-ink tracking-[-0.03em] mt-0.5">
+                {counts.doneToday}/{todayTotalForBar}
+                <span className="text-[12.5px] font-medium text-ink-muted ml-1.5">done</span>
+              </div>
+            </div>
+
+            <div className="relative flex items-center justify-center shrink-0" style={{ width: ringSize, height: ringSize }}>
+              <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} className="-rotate-90">
+                <circle cx={ringSize / 2} cy={ringSize / 2} r={ringR} fill="none" stroke="var(--bg-subtle)" strokeWidth={ringStroke} />
+                <circle
+                  cx={ringSize / 2}
+                  cy={ringSize / 2}
+                  r={ringR}
+                  fill="none"
+                  stroke={todayPct === 100 && todayTotalForBar > 0 ? 'var(--positive)' : 'var(--accent)'}
+                  strokeWidth={ringStroke}
+                  strokeLinecap="round"
+                  strokeDasharray={ringCirc}
+                  strokeDashoffset={ringOffset}
+                  style={{ transition: 'stroke-dashoffset 500ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                />
+              </svg>
+              <span className="num absolute text-[18px] font-bold text-ink">{todayPct}%</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-line text-center">
+            <button
+              type="button"
+              onClick={() => { setHorizon('today'); setSubFilter('all'); }}
+              className="p-2 rounded-xl bg-subtle/70 hover:bg-subtle transition-colors"
+            >
+              <div className={`num text-[16px] font-bold ${counts.overdue > 0 ? 'text-negative' : 'text-ink'}`}>
+                {counts.overdue}
+              </div>
+              <div className="text-[10.5px] font-medium text-ink-muted">Overdue</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setHorizon('week'); setSubFilter('all'); }}
+              className="p-2 rounded-xl bg-subtle/70 hover:bg-subtle transition-colors"
+            >
+              <div className="num text-[16px] font-bold text-ink">{counts.week}</div>
+              <div className="text-[10.5px] font-medium text-ink-muted">Week</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setHorizon('month'); setSubFilter('all'); }}
+              className="p-2 rounded-xl bg-subtle/70 hover:bg-subtle transition-colors"
+            >
+              <div className="num text-[16px] font-bold text-ink">{counts.month}</div>
+              <div className="text-[10.5px] font-medium text-ink-muted">Month</div>
+            </button>
+          </div>
+        </Card>
+
+        {/* 2. Smart Filter Breakdown Card */}
+        <Card padding="none" className="overflow-hidden">
+          <div className="px-4 py-3 border-b border-line flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+              Breakdown
+            </span>
+            {subFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSubFilter('all')}
+                className="text-[11px] font-semibold text-accent hover:underline"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+          <div className="divide-y divide-line">
+            {[
+              { id: 'high', label: 'High Priority', count: breakdownCounts.high, dot: 'bg-negative' },
+              { id: 'recurring', label: 'Recurring', count: breakdownCounts.recurring, dot: 'bg-accent' },
+              { id: 'gcal', label: 'GCal / Meetings', count: breakdownCounts.gcal, dot: 'bg-positive' },
+              { id: 'business', label: 'Business', count: breakdownCounts.business, dot: 'bg-warning' },
+            ].map((item) => {
+              const active = subFilter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSubFilter(active ? 'all' : item.id);
+                    if (!active && horizon === 'today' && item.count > counts.dueToday) {
+                      setHorizon('all');
+                    }
+                  }}
+                  className={`w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left transition-colors ${
+                    active ? 'bg-accent-soft/70 text-accent' : 'hover:bg-subtle/60 text-ink'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 text-[13px] font-medium min-w-0 truncate">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${item.dot}`} />
+                    {item.label}
+                  </span>
+                  <span className="num text-[12px] font-semibold text-ink-muted">{item.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+
+        {/* 3. Upcoming Scheduled & Recurring Alarms */}
+        {upcomingHighlights.length > 0 && (
+          <Card padding="none" className="overflow-hidden">
+            <div className="px-4 py-3 border-b border-line">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                Scheduled &amp; Recurring
+              </span>
+            </div>
+            <div className="divide-y divide-line">
+              {upcomingHighlights.map((item) => (
+                <button
+                  key={`up-${item._id}`}
+                  type="button"
+                  onClick={() => {
+                    setHorizon(item.dueKey === todayKey ? 'today' : item.dueKey <= weekEndKey ? 'week' : 'month');
+                    setEditRow(item);
+                    setModalOpen(true);
+                  }}
+                  className="w-full px-4 py-2.5 text-left hover:bg-subtle/60 transition-colors space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12.5px] font-semibold text-ink truncate">{item.title}</span>
+                    {item.timeLabel && (
+                      <span className="num text-[10.5px] font-semibold text-ink-muted shrink-0">
+                        {item.timeLabel}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] text-ink-muted">
+                    <span>{getGroupLabel(item.dueKey, todayKey)}</span>
+                    {item.recurrenceLabel && (
+                      <span className="text-accent font-semibold">· {item.recurrenceLabel}</span>
+                    )}
+                    {item.reminderLabel && (
+                      <span className="text-warning font-semibold">· {item.reminderLabel} rem.</span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
+      </aside>
     </div>
   );
 };

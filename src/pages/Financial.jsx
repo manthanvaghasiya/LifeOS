@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
 import {
   LayoutGrid, Receipt, Target, BookOpen, Repeat,
-  Briefcase, User, Plus, Download, ChevronLeft, ChevronRight, Loader2
+  Briefcase, User, Scale, Plus, Download, ChevronLeft, ChevronRight, Loader2
 } from 'lucide-react';
 import Papa from 'papaparse';
 import API from '../services/api';
@@ -331,8 +331,8 @@ const Financial = () => {
             onSelectSource={handleJumpToSource}
           />
 
-          {/* Personal vs Business P&L Split */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Personal vs Business P&L + Net Cashflow (3-col on lg+) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <Card padding="md" className="relative overflow-hidden flex items-center justify-between gap-4">
               <span aria-hidden="true" className="hidden lg:block pointer-events-none absolute -top-10 -left-10 w-36 h-36 rounded-full bg-gradient-to-br from-amber-500/[0.11] via-transparent to-transparent dark:from-amber-400/[0.14]" />
               <div className="relative z-10 flex items-center gap-3 min-w-0">
@@ -374,6 +374,41 @@ const Financial = () => {
                 {(personalIncome - personalExpense) >= 0 ? '+' : '−'}{formatCurrency(Math.abs(personalIncome - personalExpense))}
               </div>
             </Card>
+
+            {/* Net Cashflow (right side of Personal Flow on laptop/desktop) */}
+            {(() => {
+              const netCashflow = monthlyIncome - monthlyExpenses;
+              return (
+                <Card padding="md" className="relative overflow-hidden flex items-center justify-between gap-4 md:col-span-2 lg:col-span-1">
+                  <span aria-hidden="true" className={`hidden lg:block pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br ${netCashflow >= 0 ? 'from-blue-500/[0.11] via-transparent to-transparent dark:from-blue-400/[0.15]' : 'from-rose-500/[0.11] via-transparent to-transparent dark:from-rose-400/[0.15]'}`} />
+                  <div className="relative z-10 flex items-center gap-3 min-w-0">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] ${netCashflow >= 0 ? 'bg-accent-soft text-accent' : 'bg-negative-soft text-negative'}`}>
+                      <Scale className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-secondary">
+                          Net Cashflow
+                        </span>
+                        <span
+                          className={`num px-1.5 py-0.5 rounded-md text-[10px] font-semibold leading-none ${
+                            netCashflow >= 0 ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'
+                          }`}
+                        >
+                          {netCashflow >= 0 ? 'Surplus' : 'Deficit'}
+                        </span>
+                      </div>
+                      <div className="num text-[12px] text-ink-muted mt-0.5 truncate">
+                        Invested {formatCurrency(investmentBalance)} · {formattedMonth}
+                      </div>
+                    </div>
+                  </div>
+                  <div className={`relative z-10 num text-[20px] font-semibold shrink-0 ${netCashflow >= 0 ? 'text-ink' : 'text-negative'}`}>
+                    {netCashflow >= 0 ? '+' : '−'}{formatCurrency(Math.abs(netCashflow))}
+                  </div>
+                </Card>
+              );
+            })()}
           </div>
 
           <div className="space-y-5">

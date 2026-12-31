@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, Scale, PiggyBank, ArrowDownLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react';
+import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, PiggyBank, ArrowDownLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react';
 import { Card } from '../ui/ds';
 import InkWell from '../ui/InkWell';
 import { Haptics } from '../../utils/haptics';
@@ -173,84 +173,7 @@ const FinancialSummary = ({
 
       {/* Desktop 4-Column Glass Executive KPI Strip (lg+) */}
       <div className="hidden lg:grid lg:grid-cols-4 gap-4 items-stretch">
-      {/* 1. Income */}
-      <Card padding="md" className="relative overflow-hidden h-full flex flex-col justify-between gap-3">
-        <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br from-emerald-500/[0.11] via-transparent to-transparent dark:from-teal-400/[0.15]" />
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2">
-            <span className="w-9 h-9 rounded-xl bg-positive-soft text-positive inline-flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
-              <TrendingUp className="w-4 h-4" />
-            </span>
-            <span className="text-[12px] font-medium text-ink-secondary">Income</span>
-          </div>
-          <span className="text-[10.5px] font-medium text-ink-muted truncate">{monthLabel}</span>
-        </div>
-        <div className="relative z-10">
-          <div className="num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] text-positive leading-none">
-            {formatCurrency(monthlyIncome)}
-          </div>
-          <p className="num text-[11px] text-ink-muted mt-2 truncate">
-            Bank {formatCurrency(monthlyIncomeBank)} · Cash {formatCurrency(monthlyIncomeCash)}
-          </p>
-        </div>
-      </Card>
-
-      {/* 2. Expense */}
-      <Card padding="md" className="relative overflow-hidden h-full flex flex-col justify-between gap-3">
-        <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br from-rose-500/[0.10] via-transparent to-transparent dark:from-rose-400/[0.14]" />
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2">
-            <span className="w-9 h-9 rounded-xl bg-negative-soft text-negative inline-flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
-              <TrendingDown className="w-4 h-4" />
-            </span>
-            <span className="text-[12px] font-medium text-ink-secondary">Expense</span>
-          </div>
-          <span className="text-[10.5px] font-medium text-ink-muted truncate">{monthLabel}</span>
-        </div>
-        <div className="relative z-10">
-          <div className="num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] text-ink leading-none">
-            {formatCurrency(monthlyExpenses)}
-          </div>
-          <p className="num text-[11px] text-ink-muted mt-2 truncate">
-            Bank {formatCurrency(monthlyExpensesBank)} · Cash {formatCurrency(monthlyExpensesCash)}
-          </p>
-        </div>
-      </Card>
-
-      {/* 3. Net Cashflow */}
-      <Card padding="md" className="relative overflow-hidden h-full flex flex-col justify-between gap-3">
-        <span aria-hidden="true" className={`pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br ${netCashflow >= 0 ? 'from-blue-500/[0.11] via-transparent to-transparent dark:from-blue-400/[0.15]' : 'from-rose-500/[0.11] via-transparent to-transparent dark:from-rose-400/[0.15]'}`} />
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2">
-            <span className={`w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] ${netCashflow >= 0 ? 'bg-accent-soft text-accent' : 'bg-negative-soft text-negative'}`}>
-              <Scale className="w-4 h-4" />
-            </span>
-            <span className="text-[12px] font-medium text-ink-secondary">Net Cashflow</span>
-          </div>
-          <span
-            className={`num px-2 py-0.5 rounded-md text-[10.5px] font-semibold leading-none ${
-              netCashflow >= 0 ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'
-            }`}
-          >
-            {netCashflow >= 0 ? 'Surplus' : 'Deficit'}
-          </span>
-        </div>
-        <div className="relative z-10">
-          <div
-            className={`num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] leading-none ${
-              netCashflow >= 0 ? 'text-ink' : 'text-negative'
-            }`}
-          >
-            {netCashflow >= 0 ? '+' : '−'}
-            {formatCurrency(Math.abs(netCashflow))}
-          </div>
-          <p className="num text-[11px] text-ink-muted mt-2 truncate" title={`Invested: ${formatBreakdown(customBreakdown)}`}>
-            Invested {formatCurrency(investmentBalance)} · {monthLabel}
-          </p>
-        </div>
-      </Card>
-
-      {/* 4. Savings Rate / Balance */}
+      {/* 1. Balance & Savings */}
       <Card padding="md" className="relative overflow-hidden h-full flex flex-col justify-between gap-3">
         <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br from-amber-500/[0.11] via-transparent to-transparent dark:from-amber-400/[0.14]" />
         <div className="relative z-10 flex items-center justify-between gap-2">
@@ -313,6 +236,89 @@ const FinancialSummary = ({
               <Banknote className="w-2.5 h-2.5 shrink-0" />
               <span>Cash: {formatCurrency(cashBalance)}</span>
             </button>
+          </div>
+        </div>
+      </Card>
+
+      {/* 2. Income */}
+      <Card padding="md" className="relative overflow-hidden h-full flex flex-col justify-between gap-3">
+        <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br from-emerald-500/[0.11] via-transparent to-transparent dark:from-teal-400/[0.15]" />
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2">
+            <span className="w-9 h-9 rounded-xl bg-positive-soft text-positive inline-flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+              <TrendingUp className="w-4 h-4" />
+            </span>
+            <span className="text-[12px] font-medium text-ink-secondary">Income</span>
+          </div>
+          <span className="text-[10.5px] font-medium text-ink-muted truncate">{monthLabel}</span>
+        </div>
+        <div className="relative z-10">
+          <div className="num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] text-positive leading-none">
+            {formatCurrency(monthlyIncome)}
+          </div>
+          <p className="num text-[11px] text-ink-muted mt-2 truncate">
+            Bank {formatCurrency(monthlyIncomeBank)} · Cash {formatCurrency(monthlyIncomeCash)}
+          </p>
+        </div>
+      </Card>
+
+      {/* 3. Expense */}
+      <Card padding="md" className="relative overflow-hidden h-full flex flex-col justify-between gap-3">
+        <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br from-rose-500/[0.10] via-transparent to-transparent dark:from-rose-400/[0.14]" />
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2">
+            <span className="w-9 h-9 rounded-xl bg-negative-soft text-negative inline-flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+              <TrendingDown className="w-4 h-4" />
+            </span>
+            <span className="text-[12px] font-medium text-ink-secondary">Expense</span>
+          </div>
+          <span className="text-[10.5px] font-medium text-ink-muted truncate">{monthLabel}</span>
+        </div>
+        <div className="relative z-10">
+          <div className="num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] text-ink leading-none">
+            {formatCurrency(monthlyExpenses)}
+          </div>
+          <p className="num text-[11px] text-ink-muted mt-2 truncate">
+            Bank {formatCurrency(monthlyExpensesBank)} · Cash {formatCurrency(monthlyExpensesCash)}
+          </p>
+        </div>
+      </Card>
+
+      {/* 4. Investments */}
+      <Card padding="md" className="relative overflow-hidden h-full flex flex-col justify-between gap-3">
+        <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br from-blue-500/[0.11] via-transparent to-transparent dark:from-blue-400/[0.15]" />
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2">
+            <span className="w-9 h-9 rounded-xl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+              <PiggyBank className="w-4 h-4" />
+            </span>
+            <span className="text-[12px] font-medium text-ink-secondary">Investments</span>
+          </div>
+          <span className="text-[10.5px] font-medium text-ink-muted truncate">{monthLabel}</span>
+        </div>
+        <div className="relative z-10">
+          <div className="num text-[24px] xl:text-[26px] font-bold tracking-[-0.025em] text-ink leading-none">
+            {formatCurrency(investmentBalance)}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 mt-2">
+            {customBreakdown && typeof customBreakdown === 'object' && Object.entries(customBreakdown).filter(([, v]) => Number(v) > 0).length > 0 ? (
+              Object.entries(customBreakdown)
+                .filter(([, v]) => Number(v) > 0)
+                .sort((a, b) => Number(b[1]) - Number(a[1]))
+                .slice(0, 3)
+                .map(([k, v]) => (
+                  <span
+                    key={k}
+                    className="num inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-subtle text-[10.5px] font-medium text-ink-secondary"
+                  >
+                    {k}: {formatCurrency(v)}
+                  </span>
+                ))
+            ) : (
+              <p className="num text-[11px] text-ink-muted truncate">
+                {formatBreakdown(customBreakdown)} · {monthLabel}
+              </p>
+            )}
           </div>
         </div>
       </Card>

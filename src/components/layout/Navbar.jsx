@@ -168,10 +168,10 @@ const Navbar = ({ onQuickAdd }) => {
       {/* 1. DESKTOP SHELL (Untouched) */}
       <DesktopShell onQuickAdd={onQuickAdd} />
 
-      {/* 2. COMPACT TRANSLUCENT MOBILE TOP APP BAR (hidden on mobile '/', '/review', '/settings' where native headers live) */}
+      {/* 2. COMPACT TRANSLUCENT MOBILE TOP APP BAR (hidden on mobile '/', '/review', '/settings', '/health' where native headers live) */}
       <header
         className={`fixed top-0 left-0 right-0 z-40 ${
-          location.pathname === '/' || location.pathname === '/review' || location.pathname === '/settings'
+          location.pathname === '/' || location.pathname === '/review' || location.pathname === '/settings' || location.pathname === '/health'
             ? 'hidden md:flex lg:hidden'
             : 'flex lg:hidden'
         } bg-surface/88 backdrop-blur-xl border-b border-line px-4 items-center justify-between gap-2 print:hidden`}

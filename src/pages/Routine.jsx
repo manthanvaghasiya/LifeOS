@@ -1,18 +1,26 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
-import { ClipboardList, CheckSquare, Target, Loader2, Plus } from 'lucide-react';
+import { ClipboardList, CheckSquare, Target, Loader2, Plus, ChevronDown, Check } from 'lucide-react';
 import API from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Haptics } from '../utils/haptics';
-import { PageContainer, PageHeader, Badge, Button } from '../components/ui/ds';
+import { PageContainer, PageHeader, Button } from '../components/ui/ds';
 import { getLocalDateStr } from '../components/routines/routineConstants';
+import { toLocalDateKey, getTodayKey, addDaysKey, getMonthPrefix } from '../components/focus/taskHorizonUtils';
 import DailyRoutineTab from '../components/focus/DailyRoutineTab';
 import UnifiedTasksTab from '../components/focus/UnifiedTasksTab';
 import GoalsTab from '../components/focus/GoalsTab';
 
 const VALID_TABS = ['routine', 'tasks', 'goals'];
+const HORIZON_OPTIONS = [
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'This Week' },
+  { id: 'month', label: 'This Month' },
+  { id: 'all', label: 'All Open' },
+  { id: 'completed', label: 'Done' },
+];
 
 const Routine = () => {
   const toast = useToast();
@@ -35,6 +43,20 @@ const Routine = () => {
   const [showRoutineForm, setShowRoutineForm] = useState(false);
   const [showGoalForm, setShowGoalForm] = useState(false);
   const [taskAddSignal, setTaskAddSignal] = useState(0);
+  const [taskHorizon, setTaskHorizon] = useState('today');
+  const [horizonMenuOpen, setHorizonMenuOpen] = useState(false);
+  const horizonMenuRef = React.useRef(null);
+
+  useEffect(() => {
+    if (!horizonMenuOpen) return undefined;
+    const onDocClick = (e) => {
+      if (horizonMenuRef.current && !horizonMenuRef.current.contains(e.target)) {
+        setHorizonMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [horizonMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -78,6 +100,24 @@ const Routine = () => {
   const routineDoneCount = dailyItems.filter((i) => i.completedDates?.includes(selectedDate)).length;
   const isToday = selectedDate === todayStr;
 
+  const taskHorizonCounts = useMemo(() => {
+    const tKey = getTodayKey();
+    const wEnd = addDaysKey(tKey, 7);
+    const mPrefix = getMonthPrefix(tKey);
+    const combined = [
+      ...tasks.map((t) => ({ done: Boolean(t.isCompleted), dueKey: toLocalDateKey(t.dueDate) })),
+      ...businessTasks.map((b) => ({ done: Boolean(b.isCompleted), dueKey: toLocalDateKey(b.dueDate) })),
+    ];
+    const open = combined.filter((r) => !r.done);
+    return {
+      today: open.filter((r) => r.dueKey && r.dueKey <= tKey).length,
+      week: open.filter((r) => r.dueKey && r.dueKey <= wEnd).length,
+      month: open.filter((r) => r.dueKey && (r.dueKey < tKey || r.dueKey.startsWith(mPrefix))).length,
+      all: open.length,
+      completed: combined.filter((r) => r.done).length,
+    };
+  }, [tasks, businessTasks]);
+
   const tabs = [
     { id: 'routine', label: 'Daily Routine', icon: ClipboardList, count: `${routineDoneCount}/${dailyItems.length}` },
     { id: 'tasks', label: 'Tasks', icon: CheckSquare, count: pendingTaskCount },
@@ -101,20 +141,67 @@ const Routine = () => {
   }
 
   return (
-    <PageContainer className="space-y-5 animate-fade-in">
+    <PageContainer className="!pt-3 md:!pt-5 space-y-3 md:space-y-4 animate-fade-in">
       <PageHeader
         eyebrow="Core · Focus"
-        title="Routine & Focus"
+        title={activeTab === 'tasks' ? 'Tasks' : activeTab === 'goals' ? 'Goals' : 'Routine & Focus'}
         subtitle={liveSubtitle}
+        className="hidden md:flex"
         secondaryActions={
-          <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
-            <Badge tone={routineDoneCount === dailyItems.length && dailyItems.length > 0 ? 'success' : 'accent'} className="num">
-              {routineDoneCount}/{dailyItems.length} Done
-            </Badge>
-            <Badge tone="neutral" className="num">
-              {pendingTaskCount} Open
-            </Badge>
-          </div>
+          activeTab === 'tasks' ? (
+            <div ref={horizonMenuRef} className="relative hidden lg:block">
+              <button
+                type="button"
+                onClick={() => setHorizonMenuOpen((v) => !v)}
+                aria-haspopup="listbox"
+                aria-expanded={horizonMenuOpen}
+                className="h-10 px-3.5 rounded-xl bg-surface border border-line hover:border-accent/40 text-[13px] font-semibold text-ink inline-flex items-center gap-2 shadow-xs transition-colors whitespace-nowrap"
+              >
+                <span>{HORIZON_OPTIONS.find((o) => o.id === taskHorizon)?.label || 'Today'}</span>
+                <span className="num px-1.5 py-[1px] rounded-full bg-subtle text-ink-secondary text-[11px] font-bold">
+                  {taskHorizonCounts[taskHorizon] ?? 0}
+                </span>
+                <ChevronDown className={`w-4 h-4 text-ink-muted transition-transform ${horizonMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {horizonMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Task view horizon"
+                  className="absolute right-0 mt-1.5 w-48 rounded-2xl bg-surface border border-line shadow-elevated p-1.5 z-50"
+                >
+                  {HORIZON_OPTIONS.map((opt) => {
+                    const selected = opt.id === taskHorizon;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setTaskHorizon(opt.id);
+                          setHorizonMenuOpen(false);
+                        }}
+                        className={`w-full px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-[13px] font-medium transition-colors ${
+                          selected
+                            ? 'bg-accent-soft text-accent font-semibold'
+                            : 'text-ink hover:bg-subtle'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Check className={`w-3.5 h-3.5 ${selected ? 'opacity-100' : 'opacity-0'}`} strokeWidth={2.5} />
+                          <span>{opt.label}</span>
+                        </span>
+                        <span className="num text-[11px] font-semibold text-ink-muted">
+                          {taskHorizonCounts[opt.id] ?? 0}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : null
         }
         primaryAction={
           <Button leftIcon={Plus} onClick={primaryCtaConfig.onClick}>
@@ -123,36 +210,38 @@ const Routine = () => {
         }
       />
 
-      <div className="lg:hidden space-y-3">
-        {/* Compact Focus Progress Strip */}
-        <div className="rounded-2xl bg-surface border border-line p-3.5 shadow-xs space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="num text-[14px] font-bold text-ink leading-tight">
-                {routineDoneCount} of {dailyItems.length} done today
+      <div className="lg:hidden space-y-2.5">
+        {/* Compact Focus Progress Strip (shown on Routine & Goals; Tasks has its own sleek header) */}
+        {activeTab !== 'tasks' && (
+          <div className="rounded-2xl bg-surface border border-line p-3 shadow-xs space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="num text-[14px] font-bold text-ink leading-tight">
+                  {routineDoneCount} of {dailyItems.length} done today
+                </div>
+                <div className="num text-[11.5px] text-ink-muted mt-0.5">
+                  {pendingTaskCount} open tasks · {activeGoalCount} active goals
+                </div>
               </div>
-              <div className="num text-[11.5px] text-ink-muted mt-0.5">
-                {pendingTaskCount} open tasks · {activeGoalCount} active goals
-              </div>
+              <button
+                type="button"
+                onClick={() => { Haptics.light(); primaryCtaConfig.onClick(); }}
+                className="min-h-[38px] px-3.5 rounded-full bg-accent text-white text-[12.5px] font-semibold inline-flex items-center gap-1 shrink-0 shadow-xs active:scale-95 transition-transform"
+              >
+                <Plus className="w-4 h-4" strokeWidth={2.5} />
+                <span>Add</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => { Haptics.light(); primaryCtaConfig.onClick(); }}
-              className="min-h-[40px] px-3.5 rounded-full bg-accent text-white text-[12.5px] font-semibold inline-flex items-center gap-1 shrink-0 shadow-xs active:scale-95 transition-transform"
-            >
-              <Plus className="w-4 h-4" strokeWidth={2.5} />
-              <span>Add</span>
-            </button>
+            <div className="w-full h-1.5 bg-subtle rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  dailyItems.length > 0 && routineDoneCount === dailyItems.length ? 'bg-positive' : 'bg-accent'
+                }`}
+                style={{ width: `${dailyItems.length > 0 ? Math.round((routineDoneCount / dailyItems.length) * 100) : 0}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 bg-subtle rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                dailyItems.length > 0 && routineDoneCount === dailyItems.length ? 'bg-positive' : 'bg-accent'
-              }`}
-              style={{ width: `${dailyItems.length > 0 ? Math.round((routineDoneCount / dailyItems.length) * 100) : 0}%` }}
-            />
-          </div>
-        </div>
+        )}
 
         {/* Full-width Flutter 3-Segment Pill Toggle */}
         <div
@@ -216,6 +305,8 @@ const Routine = () => {
           shortTermGoals={shortTermGoals}
           onRefreshUser={refreshUser}
           addSignal={taskAddSignal}
+          horizon={taskHorizon}
+          setHorizon={setTaskHorizon}
         />
       )}
       {activeTab === 'goals' && (

@@ -12,6 +12,7 @@ import { ToastProvider, useToast } from './context/ToastContext';
 import NativePageTransition from './components/navigation/NativePageTransition';
 import CommandPalette from './components/ui/CommandPalette';
 import QuickAddModal from './components/ui/QuickAddModal';
+import HealthAutoBridge from './components/health/HealthAutoBridge';
 import { syncStatusBar, hideSplashScreen, registerHardwareBackButton } from './utils/native';
 import { initOfflineSync, SYNC_DONE_EVENT } from './utils/offlineQueue';
 import { getConfiguredApiBase } from './services/api';
@@ -190,6 +191,8 @@ const App = () => {
                     onQuickAdd={(tab) => openQuickAdd(tab)}
                   />
                 )}
+
+                {isAuthenticated && <HealthAutoBridge />}
 
                 {isAuthenticated && quickAddState.open && (
                   <QuickAddModal

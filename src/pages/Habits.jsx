@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
 import API from '../services/api';
 import {
-  CalendarDays, Plus, Flame, LayoutGrid, Grid3x3, BarChart3,
-  CheckCircle2, Activity, Layers
+  CalendarDays, Plus, Flame, CheckCircle2, Activity, Layers, Grid3x3, BarChart3
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { Haptics } from '../utils/haptics';
 import {
   PageContainer, PageHeader, Card, KpiCard, Badge, SectionHeader,
-  Button, SegmentedTabs, ResponsiveModal
+  Button, ResponsiveModal
 } from '../components/ui/ds';
 
 import HabitForm from '../components/habits/HabitForm';
@@ -24,18 +24,15 @@ import { isHabitCompletedOnDate, getTodayStr, formatLocalDate } from '../utils/h
 
 const HEAT_LEVELS = ['bg-subtle', 'bg-accent/20', 'bg-accent/45', 'bg-accent/70', 'bg-accent'];
 
-const VIEW_TABS = [
-  { id: 'grid', label: 'Grid', icon: LayoutGrid },
-  { id: 'matrix', label: 'Monthly Matrix', icon: Grid3x3 },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-];
+const VALID_HABIT_VIEWS = ['grid', 'matrix', 'analytics'];
 
 const Habits = () => {
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
   const toast = useToast();
-
-  const [desktopView, setDesktopView] = useState('grid');
+  const [searchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const desktopView = VALID_HABIT_VIEWS.includes(rawTab) ? rawTab : 'grid';
   const [mobileView, setMobileView] = useState('today');
   const [showHabitModal, setShowHabitModal] = useState(false);
 
@@ -365,18 +362,7 @@ const Habits = () => {
         />
       </div>
 
-      {/* Desktop View Switcher */}
-      <div className="hidden lg:block">
-        <SegmentedTabs
-          tabs={VIEW_TABS}
-          activeTab={desktopView}
-          onChange={setDesktopView}
-          layoutId="habits-view-tabs"
-          ariaLabel="Habits view modes"
-        />
-      </div>
-
-      {/* DESKTOP TABBED WORKSPACE */}
+      {/* DESKTOP TABBED WORKSPACE (Grid / Monthly Matrix / Analytics live in top DesktopShell navbar) */}
       <div className="hidden lg:block space-y-5">
         {desktopView === 'grid' && (
           <>

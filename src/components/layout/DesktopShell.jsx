@@ -5,7 +5,7 @@ import {
   LayoutDashboard, TrendingUp, Briefcase, CalendarCheck,
   ClipboardList, Target, Activity, StickyNote, FolderKanban,
   Settings, Search, Sun, Moon, Bell, Plus,
-  LayoutGrid, Receipt, BookOpen, Repeat, Coins, CheckSquare,
+  LayoutGrid, Grid3x3, BarChart3, Receipt, BookOpen, Repeat, Coins, CheckSquare,
   User, LogOut, Sparkles
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
@@ -69,6 +69,16 @@ const TOPBAR_SUBTABS = [
       { id: 'routine', label: 'Daily Routine', icon: ClipboardList, to: '/routine' },
       { id: 'tasks', label: 'Tasks', icon: CheckSquare, to: '/routine?tab=tasks' },
       { id: 'goals', label: 'Goals', icon: Target, to: '/routine?tab=goals' },
+    ],
+  },
+  {
+    prefix: '/habits',
+    defaultTab: 'grid',
+    normalizeTab: (t) => t,
+    tabs: [
+      { id: 'grid', label: 'Grid', icon: LayoutGrid, to: '/habits' },
+      { id: 'matrix', label: 'Monthly Matrix', icon: Grid3x3, to: '/habits?tab=matrix' },
+      { id: 'analytics', label: 'Analytics', icon: BarChart3, to: '/habits?tab=analytics' },
     ],
   },
 ];
