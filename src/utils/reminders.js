@@ -51,6 +51,42 @@ export const DEFAULT_REMINDERS = [
     body: 'Finish today’s water goal and complete your habit checklist.',
     time: '21:00',
     enabled: false
+  },
+  {
+    id: 107,
+    key: 'tuesday_gud_dan_8am',
+    title: 'Gud Dan (Tuesday 8 AM)',
+    body: 'Weekly Tuesday morning task — Gud Dan. Mark done in LifeOS!',
+    time: '08:00',
+    weekday: 3, // Capacitor LocalNotifications: 1=Sun, 2=Mon, 3=Tue
+    enabled: true
+  },
+  {
+    id: 108,
+    key: 'tuesday_gud_dan_5pm',
+    title: 'Reminder: Gud Dan pending?',
+    body: 'If you missed Gud Dan at 8 AM, complete it before end of day.',
+    time: '17:00',
+    weekday: 3, // Tuesday 5:00 PM fallback reminder
+    enabled: true
+  },
+  {
+    id: 109,
+    key: 'thursday_dal_dan',
+    title: 'Dal Dan (Thursday 8 AM)',
+    body: 'Weekly Thursday morning task — Dal Dan. Mark done in LifeOS!',
+    time: '08:00',
+    weekday: 5, // Thursday
+    enabled: true
+  },
+  {
+    id: 110,
+    key: 'thursday_dal_dan_5pm',
+    title: 'Reminder: Dal Dan pending?',
+    body: 'If you missed Dal Dan at 8 AM, complete it before end of day.',
+    time: '17:00',
+    weekday: 5, // Thursday 5:00 PM fallback reminder
+    enabled: true
   }
 ];
 
@@ -121,12 +157,14 @@ export const syncScheduledReminders = async (reminders) => {
       const hour = Math.min(23, Math.max(0, Number(hourStr) || 9));
       const minute = Math.min(59, Math.max(0, Number(minuteStr) || 0));
 
+      const onSchedule = r.weekday ? { weekday: r.weekday, hour, minute } : { hour, minute };
+
       return {
         id: r.id,
         title: r.title,
         body: r.body,
         schedule: {
-          on: { hour, minute },
+          on: onSchedule,
           allowWhileIdle: true,
           repeats: true
         },

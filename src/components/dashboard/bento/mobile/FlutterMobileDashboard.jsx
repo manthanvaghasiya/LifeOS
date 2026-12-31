@@ -13,7 +13,7 @@ import ObsidianHeroCard from './ObsidianHeroCard';
 import CashflowSparkCard from './CashflowSparkCard';
 import TodayTransactionsCard from './TodayTransactionsCard';
 import FlatProjectPulseCard from './FlatProjectPulseCard';
-import { formatCurrency } from '../../../../utils/helpers';
+import { formatCurrency, formatTime12h } from '../../../../utils/helpers';
 import { isHabitCompletedOnDate } from '../../../../utils/habitUtils';
 import { Haptics } from '../../../../utils/haptics';
 
@@ -308,15 +308,37 @@ const FlutterMobileDashboard = ({ user, data }) => {
                             : 'border-[#0B0F19]/25 dark:border-white/30'
                             }`}
                         />
-                        <span className="flex-1 min-w-0 text-[14.5px] font-medium text-[#0B0F19] dark:text-white truncate">
-                          {task.title}
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-[14.5px] font-medium text-[#0B0F19] dark:text-white truncate">
+                            {task.title}
+                          </span>
+                          {(task.syncSource === 'google_event' || task.syncSource === 'google_task' || task.followUpReminderTime) && (
+                            <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-medium text-[#7C859B]">
+                              {(task.syncSource === 'google_event' || task.syncSource === 'google_task') && (
+                                <span className="px-1.5 py-[1px] rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-[#0B0F19]/75 dark:text-white/75 font-semibold">
+                                  GCal
+                                </span>
+                              )}
+                              {task.followUpReminderTime && (
+                                <span className="num">5 PM rem. if undone</span>
+                              )}
+                            </span>
+                          )}
                         </span>
-                        {dueMeta && (
-                          <span
-                            className={`num text-[11.5px] font-semibold shrink-0 ${dueMeta.overdue ? 'text-[#EF4444]' : 'text-[#7C859B]'
-                              }`}
-                          >
-                            {dueMeta.label}
+                        {(task.meetingTime || task.scheduledTime || dueMeta) && (
+                          <span className="shrink-0 text-right">
+                            {(task.meetingTime || task.scheduledTime) && (
+                              <span className="num block text-[11px] font-semibold text-[#0B0F19] dark:text-white whitespace-nowrap">
+                                {formatTime12h(task.meetingTime || task.scheduledTime)}
+                              </span>
+                            )}
+                            {dueMeta && (
+                              <span
+                                className={`num block text-[11px] font-semibold ${dueMeta.overdue ? 'text-[#EF4444]' : 'text-[#7C859B]'}`}
+                              >
+                                {dueMeta.label}
+                              </span>
+                            )}
                           </span>
                         )}
                       </button>
@@ -420,9 +442,9 @@ const FlutterMobileDashboard = ({ user, data }) => {
                       >
                         {block.title}
                       </span>
-                      {block.timeLabel && (
-                        <span className="num text-[11.5px] font-medium text-[#7C859B] shrink-0">
-                          {block.timeLabel}
+                      {(block.scheduledTime || block.timeLabel) && (
+                        <span className="num text-[11.5px] font-medium text-[#7C859B] shrink-0 whitespace-nowrap">
+                          {formatTime12h(block.scheduledTime || block.timeLabel)}
                         </span>
                       )}
                     </button>

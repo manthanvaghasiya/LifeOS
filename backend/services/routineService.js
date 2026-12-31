@@ -4,15 +4,17 @@ const User = require('../models/User');
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 const DEFAULT_BUSINESS_ROUTINES = [
-  { title: 'LifeOS daily update', category: 'Operations', note: 'Review today’s goals, habits, and pending tasks.', linkPath: '/', order: 0 },
-  { title: 'If business transaction, add in Khata', category: 'Finance', note: 'Log any business income, expense, or payment in Finance.', linkPath: '/transactions?tab=khata', order: 1 },
-  { title: 'Cold call and follow-up', category: 'Sales & Leads', note: 'Make outbound calls and follow up with warm prospects.', linkPath: '', order: 2 },
-  { title: 'Upwork account update and chat', category: 'Freelance', note: 'Reply to client messages, update proposals, and check invites.', linkPath: '', order: 3 },
-  { title: 'LinkedIn manage both accounts', category: 'Marketing', note: 'Check DMs, post/engage, and manage both LinkedIn profiles.', linkPath: '', order: 4 },
-  { title: 'Investment check and IPO check', category: 'Finance', note: 'Review portfolio, open IPOs, and allotment updates.', linkPath: '/assets?tab=ipos', order: 5 },
-  { title: 'Freelancer job check', category: 'Freelance', note: 'Browse new jobs and submit targeted bids on Freelancer.', linkPath: '', order: 6 },
-  { title: 'Note down lead chat', category: 'Sales & Leads', note: 'Record client details, requirements, and chat summaries in Notes.', linkPath: '/notes', order: 7 },
-  { title: 'Gmail and mail check', category: 'Comms', note: 'Check inbox, reply to important emails, and clear follow-ups.', linkPath: '', order: 8 },
+  { title: 'LifeOS daily update', category: 'Operations', timeSlot: 'morning', scheduledTime: '9:00 AM', note: 'Morning start: review today’s goals, habits, and pending tasks.', linkPath: '/', order: 0 },
+  { title: 'If business transaction, add in Khata', category: 'Finance', timeSlot: 'morning', scheduledTime: '9:15 AM', note: 'Morning start: log any business income, expense, or payment in Khata.', linkPath: '/transactions?tab=khata', order: 1 },
+  { title: 'Gmail and mail check', category: 'Comms', timeSlot: 'morning', scheduledTime: '9:30 AM', note: 'Morning check: check inbox, reply to important emails, and clear follow-ups.', linkPath: '', order: 2 },
+  { title: 'LinkedIn message check', category: 'Marketing', timeSlot: 'morning', scheduledTime: '9:45 AM', note: 'Morning check: check DMs and replies across both LinkedIn accounts.', linkPath: '', order: 3 },
+  { title: 'check gemini all automation', category: 'Operations', timeSlot: 'morning', scheduledTime: '10:00 AM', note: 'Morning check: review and apply Gemini automation updates.', linkPath: '/', order: 4 },
+  { title: 'Note down lead chat', category: 'Sales & Leads', timeSlot: 'afternoon', scheduledTime: '11:00 AM', note: '11:00 AM: record client details, requirements, and chat summaries in Notes.', linkPath: '/notes', order: 5 },
+  { title: 'Cold call and follow-up', category: 'Sales & Leads', timeSlot: 'afternoon', scheduledTime: '11–5 PM', note: '11:00 AM – 5:00 PM: make outbound calls and follow up with warm prospects.', linkPath: '', order: 6 },
+  { title: 'Investment check and IPO check', category: 'Finance', timeSlot: 'afternoon', scheduledTime: '1:00 PM', note: '1:00 PM (Afternoon): review portfolio, open IPOs, and allotment updates.', linkPath: '/assets?tab=ipos', order: 7 },
+  { title: 'LinkedIn proposal send to connection', category: 'Marketing', timeSlot: 'evening', scheduledTime: '6:30 PM', note: 'Evening: send targeted proposals and outreach to LinkedIn connections.', linkPath: '', order: 8 },
+  { title: 'Upwork account update and chat', category: 'Freelance', timeSlot: 'evening', scheduledTime: '9:00 PM', note: 'Night / early morning: reply to client messages, update proposals, and check invites.', linkPath: '', order: 9 },
+  { title: 'Freelancer job check', category: 'Freelance', timeSlot: 'evening', scheduledTime: '', note: 'Browse new jobs and submit targeted bids on Freelancer.', linkPath: '', order: 10 },
 ];
 
 const getLocalTodayFallback = () => {

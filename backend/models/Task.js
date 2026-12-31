@@ -85,6 +85,29 @@ const TaskSchema = new mongoose.Schema({
     trim: true,
     maxlength: 20
   },
+  // Recurring weekly schedule (0=Sun..6=Sat) & smart follow-up reminder
+  recurrenceDays: {
+    type: [Number],
+    default: []
+  },
+  scheduledTime: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 20
+  },
+  followUpReminderTime: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 20
+  },
+  lastCompletedDate: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 12
+  },
   syncSource: {
     type: String,
     enum: ['lifeos', 'google_task', 'google_event'],

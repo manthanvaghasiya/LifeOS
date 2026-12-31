@@ -18,6 +18,25 @@ export const formatDate = (dateString) => {
   });
 };
 
+// Format 24-hour "HH:MM" (or range like "11–5") into clean 12-hour AM/PM ("1:00 PM", "9:15 AM")
+export const formatTime12h = (raw) => {
+  if (!raw) return '';
+  const str = String(raw).trim();
+  if (!str) return '';
+  if (/\b(am|pm)\b/i.test(str)) return str;
+  const match = str.match(/^(\d{1,2}):(\d{2})$/);
+  if (match) {
+    let h = Number(match[1]);
+    const m = match[2];
+    if (h >= 0 && h <= 23) {
+      const period = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${m} ${period}`;
+    }
+  }
+  return str;
+};
+
 // Color Generator for Avatar placeholders
 export const stringToColor = (string) => {
   let hash = 0;

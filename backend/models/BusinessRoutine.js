@@ -42,6 +42,17 @@ const BusinessRoutineSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  scheduledTime: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 24
+  },
+  timeSlot: {
+    type: String,
+    enum: ['morning', 'afternoon', 'evening', ''],
+    default: ''
+  },
   // General task fields
   priority: {
     type: String,

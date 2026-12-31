@@ -9,6 +9,7 @@ import {
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { addXP } from '../../utils/gamification';
+import { formatTime12h } from '../../utils/helpers';
 import { Haptics } from '../../utils/haptics';
 import {
   Card, Button, Badge, ProgressBar, Input, Select, EmptyState,
@@ -142,7 +143,7 @@ const DailyRoutineTab = ({
   );
   const pct = dailyItems.length > 0 ? Math.round((doneCount / dailyItems.length) * 100) : 0;
 
-  // Honest positional breakdown into Morning / Afternoon / Evening blocks
+  // Use explicit timeSlot when configured; otherwise fall back to positional thirds
   const periodBreakdown = useMemo(() => {
     const n = dailyItems.length;
     if (n === 0) {
@@ -152,12 +153,22 @@ const DailyRoutineTab = ({
         { id: 'evening', label: 'Evening', icon: Sunset, done: 0, total: 0 },
       ];
     }
-    const c1 = Math.ceil(n / 3);
-    const c2 = Math.ceil((2 * n) / 3);
     const sliceStats = (arr) => ({
       total: arr.length,
       done: arr.filter((i) => i.completedDates?.includes(selectedDate)).length,
     });
+    const hasExplicitSlots = dailyItems.some(
+      (i) => i.timeSlot === 'morning' || i.timeSlot === 'afternoon' || i.timeSlot === 'evening'
+    );
+    if (hasExplicitSlots) {
+      return [
+        { id: 'morning', label: 'Morning', icon: Sunrise, ...sliceStats(dailyItems.filter((i) => (i.timeSlot || 'morning') === 'morning')) },
+        { id: 'afternoon', label: 'Afternoon', icon: Sun, ...sliceStats(dailyItems.filter((i) => i.timeSlot === 'afternoon')) },
+        { id: 'evening', label: 'Evening', icon: Sunset, ...sliceStats(dailyItems.filter((i) => i.timeSlot === 'evening')) },
+      ];
+    }
+    const c1 = Math.ceil(n / 3);
+    const c2 = Math.ceil((2 * n) / 3);
     return [
       { id: 'morning', label: 'Morning', icon: Sunrise, ...sliceStats(dailyItems.slice(0, c1)) },
       { id: 'afternoon', label: 'Afternoon', icon: Sun, ...sliceStats(dailyItems.slice(c1, c2)) },
@@ -489,18 +500,30 @@ const DailyRoutineTab = ({
                 const isActiveNow = item._id === activeNowId;
                 const isLast = index === filtered.length - 1;
                 const dayNote = item.dailyNotes?.[selectedDate] || '';
-                const slotLabel = item.scheduledTime || String(index + 1).padStart(2, '0');
+                const slotLabel = item.scheduledTime ? formatTime12h(item.scheduledTime) : String(index + 1).padStart(2, '0');
                 const nTotal = filtered.length;
                 const c1 = Math.ceil(nTotal / 3);
                 const c2 = Math.ceil((2 * nTotal) / 3);
-                const periodHeader =
-                  index === 0
-                    ? { label: 'Morning', Icon: Sunrise, cls: 'bg-[#FFF7ED] text-[#F59E0B] dark:bg-amber-500/18 dark:text-amber-300' }
-                    : index === c1 && c1 < nTotal
+                const hasExplicitSlots = filtered.some(
+                  (i) => i.timeSlot === 'morning' || i.timeSlot === 'afternoon' || i.timeSlot === 'evening'
+                );
+                const getSlotMeta = (slot) =>
+                  slot === 'afternoon'
                     ? { label: 'Afternoon', Icon: Sun, cls: 'bg-[#EFF6FF] text-sky-600 dark:bg-sky-500/18 dark:text-sky-300' }
-                    : index === c2 && c2 < nTotal && c2 !== c1
+                    : slot === 'evening'
                     ? { label: 'Evening', Icon: Sunset, cls: 'bg-[#F5F3FF] text-violet-600 dark:bg-violet-500/18 dark:text-violet-300' }
-                    : null;
+                    : { label: 'Morning', Icon: Sunrise, cls: 'bg-[#FFF7ED] text-[#F59E0B] dark:bg-amber-500/18 dark:text-amber-300' };
+                const periodHeader = hasExplicitSlots
+                  ? (index === 0 || (item.timeSlot || 'morning') !== (filtered[index - 1]?.timeSlot || 'morning')
+                      ? getSlotMeta(item.timeSlot || 'morning')
+                      : null)
+                  : index === 0
+                  ? getSlotMeta('morning')
+                  : index === c1 && c1 < nTotal
+                  ? getSlotMeta('afternoon')
+                  : index === c2 && c2 < nTotal && c2 !== c1
+                  ? getSlotMeta('evening')
+                  : null;
 
                 return (
                   <React.Fragment key={item._id}>
@@ -516,9 +539,9 @@ const DailyRoutineTab = ({
                     )}
                     <div className="flex items-stretch gap-2.5">
                     {/* Left Time Pill + Vertical Connecting Line */}
-                    <div className="w-12 flex flex-col items-center shrink-0 pt-2">
+                    <div className="w-[62px] flex flex-col items-center shrink-0 pt-2">
                       <span
-                        className={`num px-1.5 py-1 rounded-lg text-[10.5px] font-bold leading-none whitespace-nowrap ${
+                        className={`num px-1.5 py-1 rounded-lg text-[10px] font-bold leading-none whitespace-nowrap ${
                           isActiveNow
                             ? 'bg-accent text-white shadow-xs'
                             : isDone
@@ -779,7 +802,7 @@ const DailyRoutineTab = ({
                 const isActiveNow = item._id === activeNowId;
                 const isLast = index === filtered.length - 1;
                 const dayNote = item.dailyNotes?.[selectedDate] || '';
-                const slotLabel = item.scheduledTime || String(index + 1).padStart(2, '0');
+                const slotLabel = item.scheduledTime ? formatTime12h(item.scheduledTime) : String(index + 1).padStart(2, '0');
                 const fullIdx = dailyItems.findIndex((i) => i._id === item._id);
 
                 return (
@@ -792,9 +815,9 @@ const DailyRoutineTab = ({
                     }`}
                   >
                     {/* Left Tabular Slot / Time Column */}
-                    <div className="w-10 sm:w-14 pt-1 text-right shrink-0">
+                    <div className="w-[68px] pt-1 text-right shrink-0">
                       <span
-                        className={`num text-[11.5px] font-semibold ${
+                        className={`num text-[11.5px] font-semibold whitespace-nowrap ${
                           isActiveNow ? 'text-accent' : isDone ? 'text-ink-muted/70' : 'text-ink-muted'
                         }`}
                       >

@@ -299,8 +299,153 @@ const pullGoogleTasksIntoLifeOS = async (userId, { throttleMs = 0, existingConn 
 };
 
 /**
+ * Pulls upcoming Google Calendar Events / Meetings (next 14 days, excluding
+ * public holidays) into LifeOS Tasks so ANY meeting or event added in Google
+ * Calendar automatically appears in LifeOS Home & Tasks with zero duplicates.
+ */
+const pullGoogleEventsIntoLifeOS = async (userId, { daysAhead = 14, existingConn = null } = {}) => {
+  try {
+    const conn = existingConn || (await getActiveConnection(userId));
+    if (!conn || conn.syncPreferences?.showGoogleEvents === false) {
+      return { eventsPulled: 0, eventsCreated: 0, eventsUpdated: 0 };
+    }
+
+    const now = new Date();
+    const timeMin = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const timeMax = new Date(timeMin);
+    timeMax.setDate(timeMax.getDate() + daysAhead);
+
+    const targetIds = (conn.selectedCalendarIds?.length ? conn.selectedCalendarIds : ['primary'])
+      .filter((id) => !/holiday@group\.v\.calendar\.google\.com/i.test(id));
+
+    const results = await Promise.allSettled(
+      targetIds.map((calId) =>
+        gcal.listEvents(conn, { calendarId: calId, timeMin, timeMax })
+      )
+    );
+
+    const events = [];
+    results.forEach((r) => {
+      if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+        events.push(...r.value);
+      }
+    });
+
+    if (events.length === 0) {
+      return { eventsPulled: 0, eventsCreated: 0, eventsUpdated: 0 };
+    }
+
+    const existing = await Task.find({
+      user: userId,
+      googleEventId: { $ne: null },
+    });
+    const byEventId = new Map(existing.map((t) => [t.googleEventId, t]));
+
+    let eventsCreated = 0;
+    let eventsUpdated = 0;
+
+    for (const ev of events) {
+      if (!ev?.id || !ev?.title) continue;
+      const cleanTitle = String(ev.title).replace(/^✓\s*/, '').trim();
+      if (!cleanTitle) continue;
+      // Skip obvious birthday/anniversary auto-entries from Contacts calendar
+      if (/birthday/i.test(ev.calendarName || '') && /holiday|contact/i.test(ev.calendarId || '')) {
+        continue;
+      }
+
+      const startDate = ev.start ? new Date(ev.start) : null;
+      if (!startDate || Number.isNaN(startDate.getTime())) continue;
+
+      const timeStr = !ev.allDay
+        ? `${String(startDate.getHours()).padStart(2, '0')}:${String(startDate.getMinutes()).padStart(2, '0')}`
+        : '';
+
+      const notesParts = [
+        ev.meetLink ? `Meet: ${ev.meetLink}` : null,
+        ev.location ? `Location: ${ev.location}` : null,
+        ev.description ? String(ev.description).replace(/\n?Synced with LifeOS$/i, '').slice(0, 400) : null,
+      ].filter(Boolean);
+      const nextNotes = notesParts.join(' · ').slice(0, 950);
+
+      const found = byEventId.get(ev.id);
+      if (found) {
+        let changed = false;
+        // Never overwrite LifeOS-owned title when we pushed it out (keep CRM/task titles crisp)
+        if (found.syncSource === 'google_event' && found.title !== cleanTitle) {
+          found.title = cleanTitle;
+          changed = true;
+        }
+        if (found.syncSource === 'google_event') {
+          if (toDateKey(found.dueDate) !== toDateKey(startDate)) {
+            found.dueDate = startDate;
+            changed = true;
+          }
+          if (timeStr && found.meetingTime !== timeStr) {
+            found.meetingTime = timeStr;
+            changed = true;
+          }
+          if (nextNotes && found.notes !== nextNotes) {
+            found.notes = nextNotes;
+            changed = true;
+          }
+        }
+        if (changed) {
+          await found.save();
+          eventsUpdated += 1;
+        }
+      } else {
+        // Also avoid duplicating a recurring task that already matches title + same day
+        const sameDayDuplicate = await Task.findOne({
+          user: userId,
+          title: new RegExp(`^${cleanTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+          dueDate: {
+            $gte: new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 0, 0, 0, 0),
+            $lte: new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 23, 59, 59, 999),
+          },
+        });
+        if (sameDayDuplicate) {
+          sameDayDuplicate.googleEventId = ev.id;
+          sameDayDuplicate.googleCalendarId = ev.calendarId || conn.defaultCalendarId || 'primary';
+          if (timeStr && !sameDayDuplicate.meetingTime) sameDayDuplicate.meetingTime = timeStr;
+          await sameDayDuplicate.save();
+          byEventId.set(ev.id, sameDayDuplicate);
+          eventsUpdated += 1;
+          continue;
+        }
+
+        const created = await Task.create({
+          user: userId,
+          title: cleanTitle,
+          notes: nextNotes,
+          priority: 'Medium',
+          isUrgent: false,
+          isCompleted: false,
+          dueDate: startDate,
+          meetingTime: timeStr,
+          scheduledTime: timeStr,
+          googleEventId: ev.id,
+          googleCalendarId: ev.calendarId || conn.defaultCalendarId || 'primary',
+          syncSource: 'google_event',
+        });
+        byEventId.set(ev.id, created);
+        eventsCreated += 1;
+      }
+    }
+
+    return {
+      eventsPulled: events.length,
+      eventsCreated,
+      eventsUpdated,
+    };
+  } catch (err) {
+    console.warn('pullGoogleEventsIntoLifeOS failed:', err.message);
+    return { eventsPulled: 0, eventsCreated: 0, eventsUpdated: 0, eventsError: err.message };
+  }
+};
+
+/**
  * Full 2-way reconciliation: pushes any unsynced LifeOS Tasks to Google, then pulls
- * all Google Tasks into LifeOS. Zero duplicates.
+ * all Google Tasks & upcoming Google Calendar Meetings/Events into LifeOS. Zero duplicates.
  */
 const runFullTaskSync = async (userId) => {
   const conn = await getActiveConnection(userId);
@@ -322,11 +467,16 @@ const runFullTaskSync = async (userId) => {
     if (res?.synced) pushed += 1;
   }
 
-  const pullRes = await pullGoogleTasksIntoLifeOS(userId, { throttleMs: 0, existingConn: conn });
+  const [pullRes, eventsRes] = await Promise.all([
+    pullGoogleTasksIntoLifeOS(userId, { throttleMs: 0, existingConn: conn }),
+    pullGoogleEventsIntoLifeOS(userId, { daysAhead: 14, existingConn: conn }),
+  ]);
+
   return {
     ok: true,
     pushed,
     ...pullRes,
+    ...eventsRes,
   };
 };
 
@@ -334,5 +484,6 @@ module.exports = {
   syncTaskToGoogle,
   deleteTaskFromGoogle,
   pullGoogleTasksIntoLifeOS,
+  pullGoogleEventsIntoLifeOS,
   runFullTaskSync,
 };

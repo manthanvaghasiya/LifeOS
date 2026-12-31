@@ -7,13 +7,66 @@ const {
   syncTaskToGoogle,
   deleteTaskFromGoogle,
   pullGoogleTasksIntoLifeOS,
+  pullGoogleEventsIntoLifeOS,
 } = require('../services/taskCalendarSync');
 
+const getLocalKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const getNextWeekdayDate = (days = [], reference = new Date(), timeStr = '08:00') => {
+  if (!Array.isArray(days) || days.length === 0) return null;
+  const [hh, mm] = String(timeStr || '08:00').split(':').map((n) => Number(n) || 0);
+  for (let add = 0; add <= 7; add += 1) {
+    const d = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate() + add, hh, mm, 0, 0);
+    if (days.includes(d.getDay())) return d;
+  }
+  return null;
+};
+
+// Keep weekly recurring tasks (e.g. Tuesday Gud Dan, Thursday Dal Dan) rolling cleanly
+const rollRecurringTasks = async (userId) => {
+  try {
+    const now = new Date();
+    const todayKey = getLocalKey(now);
+    const recurring = await Task.find({
+      user: userId,
+      recurrenceDays: { $exists: true, $not: { $size: 0 } },
+    });
+
+    for (const t of recurring) {
+      const dueKey = t.dueDate ? getLocalKey(new Date(t.dueDate)) : '';
+      // If completed on a prior day, reset for the next upcoming matching weekday
+      if (t.isCompleted && t.lastCompletedDate && t.lastCompletedDate < todayKey) {
+        const nextDt = getNextWeekdayDate(t.recurrenceDays, now, t.scheduledTime || '08:00');
+        if (nextDt) {
+          t.isCompleted = false;
+          t.dueDate = nextDt;
+          await t.save();
+        }
+      } else if (!t.isCompleted && dueKey && dueKey < todayKey) {
+        // Missed occurrence rolls cleanly to the next matching weekday
+        const nextDt = getNextWeekdayDate(t.recurrenceDays, now, t.scheduledTime || '08:00');
+        if (nextDt && getLocalKey(nextDt) !== dueKey) {
+          t.dueDate = nextDt;
+          await t.save();
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('rollRecurringTasks failed:', err.message);
+  }
+};
+
 // 1. GET ALL TASKS (Sorted: Pending > Urgent > High Priority)
-//    Automatically pulls latest Google Tasks (throttled 60s) so tasks added on Google appear here too!
+//    Automatically pulls latest Google Tasks & Calendar Meetings (throttled 60s)
+//    and rolls weekly recurring tasks forward cleanly.
 router.get('/', protect, async (req, res) => {
   try {
-    await pullGoogleTasksIntoLifeOS(req.user.id, { throttleMs: 60_000 }).catch(() => {});
+    await Promise.all([
+      pullGoogleTasksIntoLifeOS(req.user.id, { throttleMs: 60_000 }).catch(() => {}),
+      pullGoogleEventsIntoLifeOS(req.user.id, { daysAhead: 14 }).catch(() => {}),
+      rollRecurringTasks(req.user.id),
+    ]);
 
     const tasks = await Task.find({ user: req.user.id })
       .populate('linkedGoal', 'title')
@@ -84,6 +137,9 @@ router.put('/:id/toggle', protect, async (req, res) => {
     if (task.user.toString() !== req.user.id) return res.status(401).json({ message: 'Not authorized' });
 
     task.isCompleted = !task.isCompleted;
+    if (task.isCompleted) {
+      task.lastCompletedDate = getLocalKey(new Date());
+    }
     await task.save();
 
     if (task.isCompleted) {
