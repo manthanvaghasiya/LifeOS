@@ -78,7 +78,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
 
   const budgetRows = useMemo(() => {
     const monthExpenses = currentMonthTransactions.filter(
-      (t) => t.type === 'expense' && !isInvestmentTransaction(t)
+      (t) => t.type === 'expense' && !t.isCapex && !t.projectId && !isInvestmentTransaction(t)
     );
 
     return budgets

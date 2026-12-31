@@ -13,6 +13,8 @@ export const INVESTMENT_TYPES = [
 
 export const UNSPECIFIED_BANK_KEY = 'bank:__unspecified__';
 
+export const isCapexTransaction = (tx) => Boolean(tx?.isCapex || tx?.projectId);
+
 export const isInvestmentTransaction = (tx) => {
   if (!tx) return false;
   return (

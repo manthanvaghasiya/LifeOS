@@ -95,6 +95,7 @@ const Financial = () => {
 
   const calculateTotalBalance = (mode) =>
     allTransactions.reduce((acc, t) => {
+      if (t.excludeFromBalance) return acc;
       const source = t.paymentMode || 'Bank';
       const destination = t.transferTo || null;
       if (mode === 'Bank' || mode === 'Cash') {
@@ -122,6 +123,7 @@ const Financial = () => {
 
   const calculateSpecificBankBalance = (bankName) =>
     allTransactions.reduce((acc, t) => {
+      if (t.excludeFromBalance) return acc;
       const isSource = t.paymentMode === 'Bank' && (t.bankAccountName || defaultBank) === bankName;
       const isDest = t.type === 'transfer' && t.transferTo === 'Bank' && (t.transferToAccountName || defaultBank) === bankName;
       const isInvWithdraw = t.type === 'transfer' && t.paymentMode === 'Investment' && !t.transferTo && bankName === defaultBank;
@@ -147,7 +149,12 @@ const Financial = () => {
   const monthlyIncomeBank = currentMonthTransactions.filter((t) => t.type === 'income' && (t.paymentMode || 'Bank') === 'Bank').reduce((a, b) => a + b.amount, 0);
   const monthlyIncomeCash = currentMonthTransactions.filter((t) => t.type === 'income' && t.paymentMode === 'Cash').reduce((a, b) => a + b.amount, 0);
 
-  const isNonInvExpense = (t) => t.type === 'expense' && t.category !== 'Investment' && !INVESTMENT_TYPES.includes(t.category);
+  const isNonInvExpense = (t) =>
+    t.type === 'expense' &&
+    !t.isCapex &&
+    !t.projectId &&
+    t.category !== 'Investment' &&
+    !INVESTMENT_TYPES.includes(t.category);
   const monthlyExpenses = currentMonthTransactions.filter(isNonInvExpense).reduce((a, b) => a + b.amount, 0);
   const monthlyExpensesBank = currentMonthTransactions.filter((t) => isNonInvExpense(t) && (t.paymentMode || 'Bank') === 'Bank').reduce((a, b) => a + b.amount, 0);
   const monthlyExpensesCash = currentMonthTransactions.filter((t) => isNonInvExpense(t) && t.paymentMode === 'Cash').reduce((a, b) => a + b.amount, 0);

@@ -66,6 +66,40 @@ const TransactionSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   },
+  // When true, entry is tracked in My Flat / Project cost book
+  // without deducting from current live Bank/Cash balances (for historical payments).
+  excludeFromBalance: {
+    type: Boolean,
+    default: false
+  },
+  // Big-Project / Capex isolation: still affects real Bank/Cash balances
+  // (unless excludeFromBalance is true), excluded from monthly burn charts & budgets by default.
+  isCapex: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
+  projectId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Project',
+    default: null,
+    index: true
+  },
+  phaseId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ProjectPhase',
+    default: null
+  },
+  vendorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ProjectVendor',
+    default: null
+  },
+  paymentKind: {
+    type: String,
+    enum: ['advance', 'milestone', 'material', 'labour', 'final', 'other', null],
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now

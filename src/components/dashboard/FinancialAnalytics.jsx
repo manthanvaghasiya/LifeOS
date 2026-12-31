@@ -20,6 +20,12 @@ const FinancialAnalytics = ({ transactions = [] }) => {
     expense: true,
     investment: true,
   });
+  const [includeCapex, setIncludeCapex] = useState(false);
+
+  const hasCapex = useMemo(
+    () => transactions.some((t) => Boolean(t?.isCapex || t?.projectId)),
+    [transactions]
+  );
 
   const dailyData = useMemo(() => {
     if (!transactions.length) return [];
@@ -27,6 +33,7 @@ const FinancialAnalytics = ({ transactions = [] }) => {
     const sortedTx = [...transactions].sort((a, b) => new Date(a.date) - new Date(b.date));
 
     sortedTx.forEach((t) => {
+      if (!includeCapex && (t?.isCapex || t?.projectId)) return;
       const dateObj = new Date(t.date);
       const day = dateObj.getDate();
       const monthShort = dateObj.toLocaleString('default', { month: 'short' });
@@ -53,7 +60,7 @@ const FinancialAnalytics = ({ transactions = [] }) => {
     });
 
     return Object.values(grouped).sort((a, b) => a.sortId - b.sortId);
-  }, [transactions]);
+  }, [transactions, includeCapex]);
 
   const toggleSeries = (key) => {
     setActiveSeries((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -76,10 +83,28 @@ const FinancialAnalytics = ({ transactions = [] }) => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-[16px] font-bold text-ink tracking-tight">Wealth Velocity</h3>
-          <p className="text-[12px] text-ink-muted mt-0.5">Income, expense, and investment flow.</p>
+          <p className="text-[12px] text-ink-muted mt-0.5">
+            Income, expense, and investment flow
+            {hasCapex && !includeCapex ? ' (excluding project Capex).' : '.'}
+          </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 bg-subtle p-1 rounded-full border border-line self-start sm:self-auto">
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          {hasCapex && (
+            <button
+              type="button"
+              aria-pressed={includeCapex}
+              onClick={() => setIncludeCapex((v) => !v)}
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                includeCapex
+                  ? 'bg-warning-soft border-warning/35 text-warning'
+                  : 'bg-subtle border-line text-ink-muted hover:text-ink'
+              }`}
+            >
+              {includeCapex ? 'Capex Included' : 'Capex Excluded'}
+            </button>
+          )}
+          <div className="inline-flex items-center gap-1 bg-subtle p-1 rounded-full border border-line">
           {SERIES_META.map((s) => {
             const on = activeSeries[s.key];
             return (
@@ -100,6 +125,7 @@ const FinancialAnalytics = ({ transactions = [] }) => {
               </button>
             );
           })}
+          </div>
         </div>
       </div>
 

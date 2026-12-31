@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, TrendingUp, Briefcase, CalendarCheck,
-  ClipboardList, Target, Activity, StickyNote,
+  ClipboardList, Target, Activity, StickyNote, FolderKanban,
   Settings, Search, Sun, Moon, Bell, Plus,
   LayoutGrid, Receipt, BookOpen, Repeat, Coins, CheckSquare,
   User, LogOut, Sparkles
@@ -23,6 +23,7 @@ const RAIL_ITEMS = [
   { path: '/habits', label: 'Habits', icon: CalendarCheck, shortcut: 'G H', chord: 'h' },
   { path: '/routine?tab=goals', label: 'Goals', icon: Target, matchTab: 'goals', shortcut: 'G G', chord: 'g' },
   { path: '/transactions', label: 'Finance & Khata', icon: TrendingUp, shortcut: 'G F', chord: 'f' },
+  { path: '/projects', label: 'My Flat', icon: FolderKanban, shortcut: 'G P', chord: 'p' },
   { path: '/assets', label: 'Investments & IPOs', icon: Briefcase, shortcut: 'G A', chord: 'a' },
   { path: '/health', label: 'Health', icon: Activity, shortcut: 'G L', chord: 'l' },
   { path: '/notes', label: 'Notes', icon: StickyNote, shortcut: 'G N', chord: 'n' },
