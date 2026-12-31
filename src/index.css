@@ -417,55 +417,57 @@
    ========================================================================== */
 @media (max-width: 767px) {
   :root {
-    --bg-canvas: #F5F6FA;
+    --bg-canvas: #F4F5F8;
     --bg-surface: #FFFFFF;
-    --bg-subtle: #EEF0F6;
-    --border-subtle: #EEF0F6;
+    --bg-subtle: #F1F3F7;
+    --border-subtle: rgba(11, 15, 25, 0.05);
 
-    --text-primary: #1A2138;
+    --text-primary: #0B0F19;
     --text-secondary: #5B6278;
-    --text-muted: #8E95A9;
+    --text-muted: #7C859B;
 
-    --accent: #5B67F1;
-    --accent-hover: #4A56E2;
-    --accent-soft: #EEF0FF;
+    --accent: #0B0F19;
+    --accent-hover: #171E31;
+    --accent-soft: #F1F3F7;
 
-    --m-navy: #1A2138;
-    --m-navy-2: #252E4A;
+    --m-navy: #0C101B;
+    --m-navy-2: #171E31;
     --m-indigo-start: #5B67F1;
     --m-indigo-end: #7579F7;
-    --m-muted: #8E95A9;
-    --m-shadow-card: 0 10px 28px -8px rgba(26, 33, 56, 0.07);
+    --m-muted: #7C859B;
+    --m-shadow-card: 0 1px 2px rgba(11, 15, 25, 0.03), 0 12px 28px -12px rgba(11, 15, 25, 0.08);
     --m-shadow-fab: 0 10px 24px -4px rgba(91, 103, 241, 0.48);
-    --m-shadow-bar: 0 -8px 28px -6px rgba(26, 33, 56, 0.08);
+    --m-shadow-bar: 0 -8px 28px -6px rgba(11, 15, 25, 0.07);
   }
 
   .dark {
-    --bg-canvas: #0F1423;
-    --bg-surface: #1A2138;
-    --bg-subtle: #222B45;
-    --border-subtle: #28324E;
+    --bg-canvas: #0B0F19;
+    --bg-surface: #141926;
+    --bg-subtle: rgba(255, 255, 255, 0.06);
+    --border-subtle: rgba(255, 255, 255, 0.07);
 
-    --text-primary: #F3F5FC;
+    --text-primary: #F4F6FA;
     --text-secondary: #A3ACC4;
-    --text-muted: #7C86A2;
+    --text-muted: #7C859B;
 
-    --accent: #6E78F7;
-    --accent-hover: #5B67F1;
-    --accent-soft: rgba(91, 103, 241, 0.2);
+    --accent: #5B67F1;
+    --accent-hover: #6E78F7;
+    --accent-soft: rgba(91, 103, 241, 0.18);
 
-    --m-navy: #0B1020;
-    --m-navy-2: #1A2138;
+    --m-navy: #090C14;
+    --m-navy-2: #171E31;
     --m-indigo-start: #5B67F1;
     --m-indigo-end: #7579F7;
-    --m-muted: #7C86A2;
-    --m-shadow-card: 0 12px 30px -8px rgba(0, 0, 0, 0.45);
+    --m-muted: #7C859B;
+    --m-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 32px -12px rgba(0, 0, 0, 0.55);
     --m-shadow-fab: 0 10px 24px -4px rgba(91, 103, 241, 0.56);
     --m-shadow-bar: 0 -10px 30px -6px rgba(0, 0, 0, 0.52);
   }
 
   html,
   body {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent !important;
   }
