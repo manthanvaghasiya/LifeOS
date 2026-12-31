@@ -54,39 +54,73 @@ const createEmptyForm = (defaultBank) => ({
   notes: '',
 });
 
-const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
+const getIpoMonthKey = (ipo) => {
+  const ref = ipo?.listingDate || ipo?.allotmentDate || ipo?.openDate || ipo?.createdAt;
+  if (!ref) return '';
+  const d = new Date(ref);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 7);
+};
+
+const IpoTrackerTab = ({ ipos = [], setIpos, assets = [], bankAccounts = [], selectedMonth = '', monthLabel = '' }) => {
   const toast = useToast();
   const isDesktop = useIsDesktop();
   const defaultBank = bankAccounts[0] || '';
 
   const [statusFilter, setStatusFilter] = useState('All');
+  const [periodMode, setPeriodMode] = useState('month'); // 'month' | 'all'
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState(null);
   const [form, setForm] = useState(() => createEmptyForm(defaultBank));
   const [saving, setSaving] = useState(false);
   const [loggingId, setLoggingId] = useState(null);
 
+  // Active / Live IPOs (not sold yet — Allotted, Applied, or Watchlist) matched with live Asset price if held!
+  const liveIpos = useMemo(() => {
+    return ipos
+      .filter((i) => ['Allotted', 'Applied', 'Watchlist'].includes(i.status))
+      .map((ipo) => {
+        const ref = String(ipo.applicationRef || '').toUpperCase();
+        const nameKey = String(ipo.companyName || '').toLowerCase().replace(/\blimited\b|\bltd\b/g, '').trim();
+        const matchedAsset = assets.find((a) => {
+          const ticker = String(a.tickerOrIsin || '').toUpperCase();
+          const aName = String(a.assetName || '').toLowerCase().replace(/\blimited\b|\bltd\b/g, '').trim();
+          const notes = String(a.notes || '').toUpperCase();
+          return (
+            (ref && (ticker === ref || notes.includes(ref))) ||
+            (nameKey.length >= 6 && aName.includes(nameKey.slice(0, 14)))
+          );
+        });
+        return { ipo, asset: matchedAsset || null };
+      });
+  }, [ipos, assets]);
+
+  const periodIpos = useMemo(() => {
+    if (periodMode !== 'month' || !selectedMonth) return ipos;
+    return ipos.filter((i) => getIpoMonthKey(i) === selectedMonth);
+  }, [ipos, periodMode, selectedMonth]);
+
   // Strict UPI Mandate Locked KPI: status === 'Applied' && mandateStatus === 'Approved / Locked'
   const stats = useMemo(() => {
-    const lockedList = ipos.filter(
+    const lockedList = periodIpos.filter(
       (i) => i.status === 'Applied' && i.mandateStatus === 'Approved / Locked'
     );
     const locked = lockedList.reduce((s, i) => s + (Number(i.amountBlocked) || 0), 0);
-    const totalGain = ipos
+    const totalGain = periodIpos
       .filter((i) => i.realizedGainLoss !== null && i.realizedGainLoss !== undefined)
       .reduce((s, i) => s + (Number(i.realizedGainLoss) || 0), 0);
-    const allottedCount = ipos.filter((i) => i.status === 'Allotted' || i.status === 'Listed').length;
-    const statusCounts = { All: ipos.length };
+    const allottedCount = periodIpos.filter((i) => i.status === 'Allotted' || i.status === 'Listed').length;
+    const statusCounts = { All: periodIpos.length };
     IPO_STATUSES.forEach((st) => {
-      statusCounts[st] = ipos.filter((i) => i.status === st).length;
+      statusCounts[st] = periodIpos.filter((i) => i.status === st).length;
     });
     return { locked, lockedCount: lockedList.length, totalGain, allottedCount, statusCounts };
-  }, [ipos]);
+  }, [periodIpos]);
 
   const filteredIpos = useMemo(() => {
-    if (statusFilter === 'All') return ipos;
-    return ipos.filter((i) => i.status === statusFilter);
-  }, [ipos, statusFilter]);
+    if (statusFilter === 'All') return periodIpos;
+    return periodIpos.filter((i) => i.status === statusFilter);
+  }, [periodIpos, statusFilter]);
 
   const autoCalcBlocked =
     Number(form.lotSize) > 0 && Number(form.lotsApplied) > 0 && Number(form.bidPrice) > 0
@@ -242,6 +276,109 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
           sublabel="Net closed listing P&L"
         />
       </div>
+
+      {/* Live / Active IPOs (Currently Held / Applied / Watchlist — always visible regardless of month) */}
+      {liveIpos.length > 0 && (
+        <Card className="overflow-hidden border-positive/30">
+          <div className="px-5 py-3 bg-positive-soft/35 border-b border-positive/20 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-positive text-white inline-flex items-center justify-center shrink-0">
+                <TrendingUp className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-[14.5px] font-bold text-ink leading-tight">
+                    Live IPOs (Holding / Active)
+                  </h3>
+                  <span className="num text-[10.5px] font-bold bg-surface border border-positive/25 text-positive px-2 py-0.5 rounded-full">
+                    {liveIpos.length} active
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-ink-muted">
+                  IPOs not sold yet or pending allotment — tracked live with real market value
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="divide-y divide-line">
+            {liveIpos.map(({ ipo, asset }) => {
+              const qty = asset?.quantity || (ipo.lotSize * (ipo.lotsApplied || 1));
+              const invested = asset?.investedAmount || ipo.amountBlocked || 0;
+              const livePrice = asset?.unitPrice || null;
+              const curVal = asset?.currentValue || invested;
+              const pnl = asset ? curVal - invested : 0;
+              const pnlPct = invested > 0 ? (pnl / invested) * 100 : 0;
+              const isPos = pnl >= 0;
+
+              return (
+                <div key={ipo._id} className="px-5 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-subtle/30 transition-colors">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[14.5px] font-bold text-ink">{ipo.companyName}</span>
+                      <Badge tone="success" className="text-[10px]">
+                        {ipo.status === 'Allotted' ? 'Holding · Not Sold' : ipo.status}
+                      </Badge>
+                      <Badge tone="neutral" className="text-[10px]">{ipo.issueType}</Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-ink-muted">
+                      <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold leading-none ${BROKER_BADGE_STYLES[ipo.broker] || BROKER_BADGE_STYLES.Other}`}>
+                        {ipo.broker}
+                      </span>
+                      {asset?.tickerOrIsin && (
+                        <span className="font-mono text-[10.5px] bg-subtle px-1.5 py-0.5 rounded text-ink-secondary">
+                          {asset.tickerOrIsin}
+                        </span>
+                      )}
+                      {qty > 0 && <span className="num">{qty} shares × ₹{ipo.bidPrice}</span>}
+                      {ipo.listingDate && (
+                        <span className="num">
+                          Listed {new Date(ipo.listingDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        </span>
+                      )}
+                    </div>
+                    {ipo.notes && (
+                      <p className="text-[11px] text-ink-muted">{ipo.notes}</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-5 shrink-0">
+                    <div className="text-right num hidden sm:block">
+                      <div className="text-[10px] font-semibold uppercase text-ink-muted">Invested</div>
+                      <div className="text-[13.5px] font-semibold text-ink-secondary">{formatCurrency(invested)}</div>
+                    </div>
+                    {livePrice && (
+                      <div className="text-right num">
+                        <div className="text-[10px] font-semibold uppercase text-ink-muted">Live Price</div>
+                        <div className="text-[13.5px] font-bold text-ink">{formatCurrency(livePrice)}</div>
+                      </div>
+                    )}
+                    <div className="text-right num">
+                      <div className="text-[10px] font-semibold uppercase text-ink-muted">
+                        {asset ? 'Current Value' : 'Blocked'}
+                      </div>
+                      <div className="text-[14.5px] font-bold text-ink">{formatCurrency(curVal)}</div>
+                      {asset && invested > 0 && (
+                        <div className={`text-[11px] font-bold ${isPos ? 'text-positive' : 'text-negative'}`}>
+                          {isPos ? '+' : '−'}{formatCurrency(Math.abs(pnl))} ({isPos ? '+' : ''}{pnlPct.toFixed(1)}%)
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(ipo)}
+                      aria-label={`Edit ${ipo.companyName}`}
+                      className="w-8 h-8 rounded-lg text-ink-muted hover:text-accent hover:bg-subtle inline-flex items-center justify-center"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* Main Command Board */}
       <Card className="overflow-hidden">
@@ -438,8 +575,30 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
             </form>
           )}
 
-          {/* Pipeline Filter Chips with Counts */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {/* Period Switcher + Pipeline Filter Chips with Counts */}
+          <div className="flex flex-wrap items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            {selectedMonth && (
+              <div className="inline-flex p-0.5 rounded-full bg-subtle border border-line shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPeriodMode('month')}
+                  className={`h-7 px-3 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    periodMode === 'month' ? 'bg-accent text-white shadow-xs' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {monthLabel || selectedMonth}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPeriodMode('all')}
+                  className={`h-7 px-3 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    periodMode === 'all' ? 'bg-accent text-white shadow-xs' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  All ({ipos.length})
+                </button>
+              </div>
+            )}
             {['All', ...IPO_STATUSES].map((st) => (
               <button
                 key={st}
@@ -471,15 +630,15 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
               <table className="w-full text-left border-collapse">
                 <thead className="border-b border-line/70 bg-white/65 dark:bg-[#161E30]/70 backdrop-blur-xl">
                   <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="py-2.5 pl-5 pr-3">Company / Issue</th>
-                    <th className="py-2.5 px-3">Applicant</th>
-                    <th className="py-2.5 px-3">Broker / Bank</th>
-                    <th className="py-2.5 px-3">Key Dates</th>
-                    <th className="py-2.5 px-3 text-right">Blocked Amt</th>
-                    <th className="py-2.5 px-3">UPI Mandate</th>
-                    <th className="py-2.5 px-3">Allotment</th>
-                    <th className="py-2.5 px-3 text-right">Listing G/L</th>
-                    <th className="py-2.5 pl-3 pr-5 text-right w-40">Action</th>
+                    <th className="py-2.5 pl-4 pr-2">Company / Issue</th>
+                    <th className="py-2.5 px-2">Applicant</th>
+                    <th className="py-2.5 px-2">Broker / Bank</th>
+                    <th className="py-2.5 px-2">Key Dates</th>
+                    <th className="py-2.5 px-2 text-right">Blocked</th>
+                    <th className="py-2.5 px-2">Mandate</th>
+                    <th className="py-2.5 px-2">Status</th>
+                    <th className="py-2.5 px-2 text-right">G/L</th>
+                    <th className="py-2.5 pl-2 pr-4 text-right w-32">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -491,7 +650,7 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
 
                     return (
                       <tr key={ipo._id} className="group hover:bg-subtle/45 transition-colors">
-                        <td className="py-3 pl-5 pr-3">
+                        <td className="py-3 pl-4 pr-2">
                           <div className="flex items-center gap-2">
                             <span className="text-[13.5px] font-semibold text-ink">{ipo.companyName}</span>
                             <Badge tone="neutral" className="text-[9.5px] uppercase">{ipo.issueType}</Badge>
@@ -583,7 +742,7 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
 
                         <td className="py-3 pl-3 pr-5">
                           <div className="flex items-center justify-end gap-1.5">
-                            {hasGain && ipo.realizedGainLoss !== 0 && !ipo.linkedTransactionId && (
+                            {hasGain && ipo.realizedGainLoss !== 0 && !ipo.linkedTransactionId && !ipo.gainRecordedManually && (
                               <Button
                                 size="sm"
                                 loading={loggingId === ipo._id}
@@ -593,9 +752,9 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
                                 Log Gain
                               </Button>
                             )}
-                            {ipo.linkedTransactionId && (
+                            {(ipo.linkedTransactionId || ipo.gainRecordedManually) && (
                               <Badge tone="success">
-                                <CheckCircle2 className="w-3 h-3" /> Synced
+                                <CheckCircle2 className="w-3 h-3" /> {ipo.gainRecordedManually && !ipo.linkedTransactionId ? 'Recorded' : 'Synced'}
                               </Badge>
                             )}
                             <button
@@ -706,7 +865,7 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
                       </select>
                     </div>
 
-                    {(hasGain || ipo.linkedTransactionId) && (
+                    {(hasGain || ipo.linkedTransactionId || ipo.gainRecordedManually) && (
                       <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-line">
                         {hasGain ? (
                           <span className={`num text-[14px] font-bold ${ipo.realizedGainLoss >= 0 ? 'text-positive' : 'text-negative'}`}>
@@ -714,7 +873,7 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
                           </span>
                         ) : <span />}
 
-                        {hasGain && ipo.realizedGainLoss !== 0 && !ipo.linkedTransactionId && (
+                        {hasGain && ipo.realizedGainLoss !== 0 && !ipo.linkedTransactionId && !ipo.gainRecordedManually && (
                           <button
                             type="button"
                             onClick={() => { Haptics.light(); handleLogGain(ipo); }}
@@ -725,8 +884,8 @@ const IpoTrackerTab = ({ ipos = [], setIpos, bankAccounts = [] }) => {
                             <span>Log Gain</span>
                           </button>
                         )}
-                        {ipo.linkedTransactionId && (
-                          <Badge tone="success"><CheckCircle2 className="w-3 h-3" /> Synced</Badge>
+                        {(ipo.linkedTransactionId || ipo.gainRecordedManually) && (
+                          <Badge tone="success"><CheckCircle2 className="w-3 h-3" /> {ipo.gainRecordedManually && !ipo.linkedTransactionId ? 'Recorded' : 'Synced'}</Badge>
                         )}
                       </div>
                     )}

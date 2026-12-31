@@ -11,6 +11,7 @@ import RemindersSettings from '../components/settings/RemindersSettings';
 import CalendarSettingsTab from '../components/settings/CalendarSettingsTab';
 import DataBackupTab from '../components/settings/DataBackupTab';
 import AiKeysSettings from '../components/settings/AiKeysSettings';
+import SecuritySettingsTab from '../components/settings/SecuritySettingsTab';
 import MobileProfileHub from '../components/settings/MobileProfileHub';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -417,28 +418,31 @@ const Settings = () => {
             />
           )}
 
-          {/* SECURITY */}
+          {/* SECURITY & APP LOCK */}
           {activeTab === 'security' && (
-            <form onSubmit={handleUpdate}>
-              <Card className="divide-y divide-line overflow-hidden">
-                <PrefRow
-                  title="Change Password"
-                  description="Leave blank to keep your current password. Minimum 6 characters."
-                >
-                  <Input
-                    type="password"
-                    leftIcon={Lock}
-                    placeholder="New password"
-                    value={formData.password}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
-                    className="w-full sm:max-w-xs"
-                  />
-                </PrefRow>
-                <div className="px-5 sm:px-6 py-3.5 bg-subtle/40 flex justify-end">
-                  <Button type="submit" size="sm" loading={saving}>Update Password</Button>
-                </div>
-              </Card>
-            </form>
+            <div className="space-y-5">
+              <SecuritySettingsTab />
+              <form onSubmit={handleUpdate}>
+                <Card className="divide-y divide-line overflow-hidden">
+                  <PrefRow
+                    title="Change Password"
+                    description="Leave blank to keep your current password. Minimum 6 characters."
+                  >
+                    <Input
+                      type="password"
+                      leftIcon={Lock}
+                      placeholder="New password"
+                      value={formData.password}
+                      onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
+                      className="w-full sm:max-w-xs"
+                    />
+                  </PrefRow>
+                  <div className="px-5 sm:px-6 py-3.5 bg-subtle/40 flex justify-end">
+                    <Button type="submit" size="sm" loading={saving}>Update Password</Button>
+                  </div>
+                </Card>
+              </form>
+            </div>
           )}
 
           {/* DANGER ZONE */}

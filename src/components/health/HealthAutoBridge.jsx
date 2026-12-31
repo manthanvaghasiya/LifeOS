@@ -13,6 +13,7 @@ import {
   scheduleSnoozeWaterReminder,
   markWaterPromptShown,
   getLastWaterPromptAt,
+  showWebWaterNotification,
 } from '../../utils/healthReminders';
 
 export const HEALTH_UPDATED_EVENT = 'lifeos-health-updated';
@@ -140,13 +141,8 @@ const HealthAutoBridge = () => {
         markWaterPromptShown();
         setWaterPrompt({ amountMl });
 
-        // Fire native laptop desktop notification if allowed
-        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-          new Notification('Drink Water — LifeOS', {
-            body: `Time for ${amountMl}ml (${Math.round(ml / 100) / 10}/${Math.round(goal / 100) / 10} L done today).`,
-            icon: '/logo.png',
-          });
-        }
+        // Fire interactive laptop desktop notification (clicking auto-logs +250ml!)
+        showWebWaterNotification(amountMl, (ml) => quickAddWater(ml));
       } catch {
         // Ignore offline/network error
       }
@@ -155,13 +151,16 @@ const HealthAutoBridge = () => {
     tryHealthConnectSync();
     const timer = setInterval(checkHourly, 60 * 1000);
     const onFocus = () => tryHealthConnectSync();
+    const onWebQuickLog = (e) => quickAddWater(Number(e?.detail?.amountMl) || 250);
     window.addEventListener('focus', onFocus);
+    window.addEventListener('lifeos-water-quick-log', onWebQuickLog);
 
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('lifeos-water-quick-log', onWebQuickLog);
     };
-  }, [tryHealthConnectSync]);
+  }, [tryHealthConnectSync, quickAddWater]);
 
   if (!waterPrompt) return null;
 

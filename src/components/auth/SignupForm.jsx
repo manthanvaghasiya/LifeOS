@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Phone, Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { User, Phone, Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle, Loader2, CheckCircle2 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
@@ -31,6 +31,7 @@ const SignupForm = ({ mobileNative = false }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [errors, setErrors] = useState({});
+  const [requestSent, setRequestSent] = useState(null);
   const [formData, setFormData] = useState({
     fullName: '',
     mobileNumber: '',
@@ -65,6 +66,19 @@ const SignupForm = ({ mobileNative = false }) => {
         email: formData.email.trim(),
         password: formData.password,
       });
+
+      if (data?.pendingApproval) {
+        setRequestSent({
+          name: formData.fullName.trim(),
+          email: formData.email.trim(),
+          mobileNumber: formData.mobileNumber.trim(),
+          message: data.message,
+        });
+        toast.success('Access request sent for approval!');
+        if (mobileNative) Haptics.success();
+        return;
+      }
+
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data));
       window.dispatchEvent(new Event('authChange'));
@@ -82,6 +96,32 @@ const SignupForm = ({ mobileNative = false }) => {
   };
 
   const meta = STRENGTH_META[strength];
+
+  if (requestSent) {
+    return (
+      <div className="p-6 rounded-2xl bg-positive-soft/45 border border-positive/25 text-center space-y-3">
+        <span className="w-12 h-12 rounded-full bg-positive text-white inline-flex items-center justify-center mx-auto shadow-md">
+          <CheckCircle2 className="w-6 h-6" />
+        </span>
+        <h3 className="text-[18px] font-bold text-ink">Request Sent for Approval!</h3>
+        <p className="text-[13px] text-ink-secondary leading-relaxed">
+          LifeOS is currently a private personal app. We&apos;ve sent your request to the owner for approval.
+        </p>
+        <div className="p-3 rounded-xl bg-surface border border-line text-left text-[12.5px] space-y-1">
+          <div><span className="text-ink-muted">Name:</span> <strong className="text-ink">{requestSent.name}</strong></div>
+          <div><span className="text-ink-muted">Email:</span> <strong className="text-ink">{requestSent.email}</strong></div>
+          <div><span className="text-ink-muted">Mobile:</span> <strong className="num text-ink">{requestSent.mobileNumber}</strong></div>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/login')}
+          className="mt-2 w-full h-11 rounded-full bg-[#1A2138] text-white text-[13.5px] font-semibold"
+        >
+          Back to Sign In
+        </button>
+      </div>
+    );
+  }
 
   if (mobileNative) {
     const fieldCls =

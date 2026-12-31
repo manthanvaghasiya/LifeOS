@@ -301,7 +301,8 @@ const recordCandidateOutcome = (candidate, outcome) => {
  * AND automatic model fallback if a model is temporarily unavailable/overloaded.
  * actionFn receives ({ ai, model, keyLast4 })
  */
-const executeWithFailover = async (userId, actionFn) => {
+const executeWithFailover = async (userId, actionFn, options = {}) => {
+  const timeoutMs = Number(options?.timeoutMs) > 0 ? Number(options.timeoutMs) : ATTEMPT_TIMEOUT_MS;
   const { candidates } = await getPoolCandidates(userId);
   if (candidates.length === 0) {
     const status = await getPoolStatus(userId);
@@ -327,7 +328,7 @@ const executeWithFailover = async (userId, actionFn) => {
       try {
         const result = await withTimeout(
           actionFn({ ai, model, keyLast4: candidate.last4 }),
-          ATTEMPT_TIMEOUT_MS
+          timeoutMs
         );
         recordCandidateOutcome(candidate, { ok: true });
         return { result, model, keyLast4: candidate.last4 };

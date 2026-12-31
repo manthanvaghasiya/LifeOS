@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
-import { LayoutGrid, Repeat, Coins, TrendingUp, Plus, Upload, RefreshCw } from 'lucide-react';
+import {
+  LayoutGrid, Repeat, Coins, TrendingUp, Plus, Upload, RefreshCw,
+  ChevronLeft, ChevronRight, Camera,
+} from 'lucide-react';
 import API from '../services/api';
 import useAssets from '../hooks/useAssets';
 import useCategories from '../hooks/useCategories';
@@ -26,6 +29,9 @@ const TABS = [
   { id: 'ipos', label: 'Mainboard IPOs', mobileLabel: 'IPOs', icon: TrendingUp },
 ];
 
+const toMonthKey = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
 const AssetWatcher = () => {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,8 +45,23 @@ const AssetWatcher = () => {
   const activeTab = TABS.some((t) => t.id === rawTab) ? rawTab : 'holdings';
   const setActiveTab = (id) => setSearchParams(id === 'holdings' ? {} : { tab: id }, { replace: true });
 
+  // Unified Finance-style month switcher controlling ALL tabs & KPIs
+  const [viewDate, setViewDate] = useState(() => new Date());
+  const selectedMonth = toMonthKey(viewDate);
+  const currentMonth = toMonthKey(new Date());
+  const isCurrentMonth = selectedMonth === currentMonth;
+  const isPastMonth = selectedMonth < currentMonth;
+  const monthLabel = viewDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const shortMonthLabel = viewDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  const shiftMonth = (delta) => {
+    Haptics.selection();
+    setViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
+  };
+
   const [sips, setSips] = useState([]);
   const [ipos, setIpos] = useState([]);
+  const [snapshots, setSnapshots] = useState([]);
+  const [savingSnap, setSavingSnap] = useState(false);
   const [holdingModal, setHoldingModal] = useState({ open: false, asset: null, presetClass: null });
   const [priceAsset, setPriceAsset] = useState(null);
   const [historyAsset, setHistoryAsset] = useState(null);
@@ -51,10 +72,15 @@ const AssetWatcher = () => {
     let active = true;
     (async () => {
       try {
-        const [recRes, ipoRes] = await Promise.all([API.get('/recurring'), API.get('/ipos')]);
+        const [recRes, ipoRes, snapRes] = await Promise.all([
+          API.get('/recurring'),
+          API.get('/ipos'),
+          API.get('/assets/snapshots'),
+        ]);
         if (!active) return;
         setSips(Array.isArray(recRes.data) ? recRes.data.filter((r) => r.kind === 'sip') : []);
         setIpos(Array.isArray(ipoRes.data) ? ipoRes.data : []);
+        setSnapshots(Array.isArray(snapRes.data) ? snapRes.data : []);
       } catch (err) {
         console.error('Failed to load investor data:', err);
         if (active) toast.error('Failed to load SIPs & IPOs.');
@@ -62,6 +88,37 @@ const AssetWatcher = () => {
     })();
     return () => { active = false; };
   }, [toast]);
+
+  const activeSnapshot = useMemo(
+    () => snapshots.find((s) => s.month === selectedMonth) || null,
+    [snapshots, selectedMonth]
+  );
+
+  // If viewing a past month that has a saved snapshot, show that exact frozen month's holdings!
+  const displayAssets = useMemo(() => {
+    if (isPastMonth && activeSnapshot?.holdings?.length) {
+      return activeSnapshot.holdings.map((h, i) => ({
+        ...h,
+        _id: `snap-${selectedMonth}-${i}`,
+        _isSnapshot: true,
+      }));
+    }
+    return assets;
+  }, [isPastMonth, activeSnapshot, assets, selectedMonth]);
+
+  const handleSaveSnapshot = async () => {
+    if (savingSnap) return;
+    setSavingSnap(true);
+    try {
+      const res = await API.post('/assets/snapshots', { month: selectedMonth });
+      if (Array.isArray(res.data)) setSnapshots(res.data);
+      toast.success(`Saved closing snapshot for ${monthLabel}!`);
+    } catch {
+      toast.error('Could not save monthly snapshot.');
+    } finally {
+      setSavingSnap(false);
+    }
+  };
 
   const handleSaveHolding = async (payload, editId) => {
     const res = editId ? await updateAsset(editId, payload) : await addAsset(payload);
@@ -124,6 +181,8 @@ const AssetWatcher = () => {
       const { updated = 0, unchanged = 0, failed = 0 } = res || {};
       const msg = `Live prices: ${updated} updated · ${unchanged} unchanged${failed ? ` · ${failed} unmatched` : ''}`;
       toast[updated > 0 || failed === 0 ? 'success' : 'info'](msg);
+      const snapRes = await API.get('/assets/snapshots');
+      if (Array.isArray(snapRes.data)) setSnapshots(snapRes.data);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not refresh live prices.');
     } finally {
@@ -134,33 +193,76 @@ const AssetWatcher = () => {
   if (loading) return <AssetSkeleton />;
 
   const openAdd = (presetClass = null) => setHoldingModal({ open: true, asset: null, presetClass });
-  const openEdit = (asset) => setHoldingModal({ open: true, asset, presetClass: null });
+  const openEdit = (asset) => {
+    if (asset?._isSnapshot) {
+      toast.info('Viewing a saved past month snapshot. Switch to the current month to edit.');
+      return;
+    }
+    setHoldingModal({ open: true, asset, presetClass: null });
+  };
 
   return (
     <PageContainer className="space-y-5 animate-fade-in">
       <PageHeader
         eyebrow="Wealth · Investments"
         title="Portfolio, SIPs & IPOs"
-        subtitle="Groww & ICICI Direct CSV import with free live AMFI NAV & NSE/BSE price refresh."
+        subtitle={`Month-wise tracking for ${monthLabel} · Groww & ICICI Direct live AMFI/NSE prices.`}
         secondaryActions={
-          <div className="hidden sm:flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={RefreshCw}
-              loading={refreshingPrices}
-              onClick={handleRefreshPrices}
-            >
-              Refresh Prices
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={Upload}
-              onClick={() => setImportOpen(true)}
-            >
-              Import CSV
-            </Button>
+          <div className="flex items-center gap-2">
+            {/* Unified Month Switcher (matches Finance page!) */}
+            <div className="flex items-center gap-1 bg-surface border border-line rounded-full p-1 shadow-xs">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Previous month"
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="num text-[12.5px] font-semibold text-ink min-w-[116px] text-center">
+                {monthLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                aria-label="Next month"
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="hidden xl:flex items-center gap-2">
+              {isCurrentMonth && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={Camera}
+                  loading={savingSnap}
+                  onClick={handleSaveSnapshot}
+                  title={`Save ${monthLabel} closing snapshot`}
+                >
+                  Save Month
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={RefreshCw}
+                loading={refreshingPrices}
+                onClick={handleRefreshPrices}
+              >
+                Refresh Prices
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={Upload}
+                onClick={() => setImportOpen(true)}
+              >
+                Import CSV
+              </Button>
+            </div>
           </div>
         }
         primaryAction={
@@ -170,15 +272,15 @@ const AssetWatcher = () => {
         }
       />
 
-      {/* Compact mobile sync/import bar */}
-      <div className="sm:hidden grid grid-cols-2 gap-2">
+      {/* Compact mobile & laptop sync/import bar */}
+      <div className="xl:hidden flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
           size="sm"
           leftIcon={RefreshCw}
           loading={refreshingPrices}
           onClick={handleRefreshPrices}
-          className="w-full"
+          className="flex-1 sm:flex-none"
         >
           Refresh Prices
         </Button>
@@ -187,13 +289,48 @@ const AssetWatcher = () => {
           size="sm"
           leftIcon={Upload}
           onClick={() => setImportOpen(true)}
-          className="w-full"
+          className="flex-1 sm:flex-none"
         >
           Import CSV
         </Button>
+        {isCurrentMonth && (
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={Camera}
+            loading={savingSnap}
+            onClick={handleSaveSnapshot}
+            className="sm:flex-none"
+          >
+            Save {shortMonthLabel}
+          </Button>
+        )}
       </div>
 
-      <InvestorKpiStrip assets={assets} sips={sips} ipos={ipos} />
+      {isPastMonth && activeSnapshot && (
+        <div className="px-4 py-2 rounded-xl bg-accent-soft/60 border border-accent/25 text-[12px] font-medium text-ink flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Showing saved closing snapshot for <strong>{monthLabel}</strong> ({activeSnapshot.holdingsCount} holdings).
+          </span>
+          <button
+            type="button"
+            onClick={() => setViewDate(new Date())}
+            className="text-accent font-bold hover:underline"
+          >
+            Back to {new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })} →
+          </button>
+        </div>
+      )}
+
+      <InvestorKpiStrip
+        activeTab={activeTab}
+        assets={displayAssets}
+        sips={sips}
+        ipos={ipos}
+        selectedMonth={selectedMonth}
+        monthLabel={shortMonthLabel}
+        snapshot={activeSnapshot}
+      />
 
       <div className="lg:hidden -mx-4 px-4 overflow-x-auto no-scrollbar snap-x snap-mandatory">
         <div role="tablist" aria-label="Investments views" className="inline-flex items-center gap-1.5 min-w-max pb-0.5">
@@ -235,12 +372,14 @@ const AssetWatcher = () => {
 
       {activeTab === 'holdings' && (
         <HoldingsTab
-          assets={assets}
+          assets={displayAssets}
+          sips={sips}
+          onOpenSips={() => setActiveTab('sips')}
           onAdd={openAdd}
           onEdit={openEdit}
-          onUpdatePrice={setPriceAsset}
-          onDelete={handleDeleteAsset}
-          onViewHistory={setHistoryAsset}
+          onUpdatePrice={(a) => !a?._isSnapshot && setPriceAsset(a)}
+          onDelete={(id) => !String(id).startsWith('snap-') && handleDeleteAsset(id)}
+          onViewHistory={(a) => !a?._isSnapshot && setHistoryAsset(a)}
         />
       )}
       {activeTab === 'sips' && (
@@ -249,21 +388,29 @@ const AssetWatcher = () => {
           setSips={setSips}
           assets={assets}
           bankAccounts={bankAccounts}
+          selectedMonth={selectedMonth}
           onAssetSynced={replaceAsset}
         />
       )}
       {activeTab === 'metals' && (
         <MetalsTab
-          assets={assets}
+          assets={displayAssets}
           onAddMetal={openAdd}
           onEdit={openEdit}
-          onUpdatePrice={setPriceAsset}
-          onDelete={handleDeleteAsset}
-          onViewHistory={setHistoryAsset}
+          onUpdatePrice={(a) => !a?._isSnapshot && setPriceAsset(a)}
+          onDelete={(id) => !String(id).startsWith('snap-') && handleDeleteAsset(id)}
+          onViewHistory={(a) => !a?._isSnapshot && setHistoryAsset(a)}
         />
       )}
       {activeTab === 'ipos' && (
-        <IpoTrackerTab ipos={ipos} setIpos={setIpos} bankAccounts={bankAccounts} />
+        <IpoTrackerTab
+          ipos={ipos}
+          setIpos={setIpos}
+          assets={displayAssets}
+          bankAccounts={bankAccounts}
+          selectedMonth={selectedMonth}
+          monthLabel={shortMonthLabel}
+        />
       )}
 
       <HoldingModal

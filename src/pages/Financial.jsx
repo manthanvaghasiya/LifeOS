@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
 import {
-  LayoutGrid, Receipt, Target, BookOpen, Repeat,
+  LayoutGrid, Receipt, Target, BookOpen, Repeat, Sparkles,
   Briefcase, User, Scale, Plus, Download, ChevronLeft, ChevronRight, Loader2
 } from 'lucide-react';
 import Papa from 'papaparse';
@@ -17,6 +17,8 @@ import TransactionForm from '../components/financial/TransactionForm';
 import KhataSection from '../components/financial/KhataSection';
 import BudgetSection from '../components/financial/BudgetSection';
 import IpoRecurringSection from '../components/financial/IpoRecurringSection';
+import ReconcileSection from '../components/financial/ReconcileSection';
+import PendingUpiDraftsCard from '../components/financial/PendingUpiDraftsCard';
 import FinancialAnalytics from '../components/dashboard/FinancialAnalytics';
 import ExpenseBreakdown from '../components/dashboard/ExpenseBreakdown';
 import PortfolioBreakdown from '../components/dashboard/PortfolioBreakdown';
@@ -31,6 +33,7 @@ const FINANCE_TABS = [
   { id: 'budgets', label: 'Budgets', mobileLabel: 'Budgets', icon: Target },
   { id: 'khata', label: 'Khata', mobileLabel: 'Khata', icon: BookOpen },
   { id: 'bills', label: 'Bills', mobileLabel: 'Bills', icon: Repeat },
+  { id: 'reconcile', label: 'AI Reconcile', mobileLabel: 'AI Check', icon: Sparkles },
 ];
 
 const Financial = () => {
@@ -422,7 +425,13 @@ const Financial = () => {
       )}
 
       {activeTab === 'transactions' && (
-        <div ref={ledgerRef}>
+        <div ref={ledgerRef} className="space-y-4">
+          <PendingUpiDraftsCard
+            showSetup
+            onConfirmed={(tx) => {
+              if (tx) setAllTransactions((prev) => [tx, ...prev]);
+            }}
+          />
           <TransactionTable
             transactions={currentMonthTransactions}
             allTransactions={allTransactions}
@@ -466,6 +475,17 @@ const Financial = () => {
           expenseCategories={expenseCategories}
           investmentTypes={investmentTypes}
           onTransactionCreated={handleSyncedTransaction}
+        />
+      )}
+
+      {activeTab === 'reconcile' && (
+        <ReconcileSection
+          bankAccounts={bankAccounts}
+          expenseCategories={expenseCategories}
+          onTransactionsSynced={(txs) => {
+            setAllTransactions(txs);
+            window.dispatchEvent(new Event('lifeos-data-updated'));
+          }}
         />
       )}
 

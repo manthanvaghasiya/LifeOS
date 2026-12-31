@@ -51,6 +51,12 @@ const IpoSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Transaction',
     default: null
+  },
+  // Set true for historical/imported sold IPOs whose profit is already in the user's ledger
+  // so the Log Gain button stays hidden and never double-counts bank balance.
+  gainRecordedManually: {
+    type: Boolean,
+    default: false
   }
 }, { timestamps: true });
 

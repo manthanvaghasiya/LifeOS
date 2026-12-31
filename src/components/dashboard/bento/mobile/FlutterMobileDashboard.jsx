@@ -13,6 +13,8 @@ import ObsidianHeroCard from './ObsidianHeroCard';
 import CashflowSparkCard from './CashflowSparkCard';
 import TodayTransactionsCard from './TodayTransactionsCard';
 import FlatProjectPulseCard from './FlatProjectPulseCard';
+import DailySpeedDock from '../../DailySpeedDock';
+import PendingUpiDraftsCard from '../../../financial/PendingUpiDraftsCard';
 import { formatCurrency, formatTime12h } from '../../../../utils/helpers';
 import { isHabitCompletedOnDate } from '../../../../utils/habitUtils';
 import { Haptics } from '../../../../utils/haptics';
@@ -76,7 +78,7 @@ const MiniRing = ({ pct = 0, color = '#5B67F1' }) => {
   );
 };
 
-const FlutterMobileDashboard = ({ user, data }) => {
+const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) => {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
   const [focusTab, setFocusTab] = useState('tasks');
@@ -194,6 +196,26 @@ const FlutterMobileDashboard = ({ user, data }) => {
           financialStats={financialStats}
           portfolioStats={portfolioStats}
           privacyBlur={privacyBlur}
+        />
+
+        {/* 2b. Daily Speed Dock: Check-In + AI Voice/Multi-Add + 1-Tap Quick Chips */}
+        <DailySpeedDock
+          mobile
+          quickChips={data.quickChips || []}
+          uncheckedCount={Math.max(0, (habitStats.total || 0) - (habitStats.doneToday || 0))}
+          onOpenCheckin={(mode) => onOpenCheckin?.(mode)}
+          onOpenAiCapture={() => onOpenQuickAdd?.('ai')}
+          onTransactionCreated={(tx) => {
+            if (tx && data.setTransactions) data.setTransactions((prev) => [tx, ...prev]);
+          }}
+        />
+
+        {/* 2c. On-device Android UPI Drafts (hidden automatically when empty) */}
+        <PendingUpiDraftsCard
+          compact
+          onConfirmed={(tx) => {
+            if (tx && data.setTransactions) data.setTransactions((prev) => [tx, ...prev]);
+          }}
         />
 
         {/* 3. Live "Up Next" Interactive Checkpoint (1-Tap Confirm right from Home) */}

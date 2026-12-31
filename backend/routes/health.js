@@ -40,7 +40,7 @@ const syncHealthToHabits = async (userId, doc, dateKey) => {
         value: Number(doc.totalSteps || 0),
       },
       {
-        regex: /workout|gym|exercise|yoga|fitness|sport/i,
+        regex: /workout|gym|exer?cise|exrcise|yoga|fitness|sport/i,
         achieved: (doc.workoutDuration || 0) >= (doc.workoutGoalMin || 45),
         value: Number(doc.workoutDuration || 0),
       },

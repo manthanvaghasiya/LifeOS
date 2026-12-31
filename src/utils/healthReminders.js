@@ -259,6 +259,27 @@ export const syncHealthSchedules = async (settings) => {
   return { mode: 'native', scheduled: notifications.length };
 };
 
+export const showWebWaterNotification = (amountMl = 250, onDrink) => {
+  if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
+    return null;
+  }
+  const n = new Notification('Drink Water — LifeOS', {
+    body: `Click this notification to auto-log +${amountMl}ml right now.`,
+    icon: '/logo.png',
+    tag: 'lifeos-water-reminder',
+    requireInteraction: true,
+  });
+  n.onclick = () => {
+    try {
+      window.focus?.();
+      if (typeof onDrink === 'function') onDrink(amountMl);
+    } finally {
+      n.close();
+    }
+  };
+  return n;
+};
+
 export const sendTestWaterAlert = async (amountMl = 250) => {
   const granted = await requestHealthNotificationPermission();
   if (!granted) throw new Error('Notifications are blocked on this device.');
@@ -281,9 +302,8 @@ export const sendTestWaterAlert = async (amountMl = 250) => {
   }
 
   if (typeof window !== 'undefined' && 'Notification' in window) {
-    new Notification('Drink Water — LifeOS', {
-      body: `Time for ${amountMl}ml of water! Tap +${amountMl}ml inside LifeOS to auto-fill.`,
-      icon: '/logo.png',
+    showWebWaterNotification(amountMl, () => {
+      window.dispatchEvent(new CustomEvent('lifeos-water-quick-log', { detail: { amountMl } }));
     });
     return 'web';
   }

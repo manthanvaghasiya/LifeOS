@@ -68,6 +68,73 @@ router.get('/summary', protect, async (req, res, next) => {
       Budget.find({ user: userId }).sort({ category: 1 }).lean(),
     ]);
 
+    const todayStart = new Date();
+    const ninetyDaysAgo = new Date(todayStart);
+    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+    const chipMap = new Map();
+    const fallbackChips = [];
+    const seenFallback = new Set();
+
+    for (const t of transactions) {
+      if (!t || t.type === 'transfer' || t.excludeFromBalance || t.isCapex || t.projectId) continue;
+      const cat = String(t.category || '');
+      if (cat === 'Investment' || cat === 'IPO') continue;
+      const txDate = t.date ? new Date(t.date) : null;
+      const rawTitle = String(t.title || '').trim();
+      const amount = Number(t.amount) || 0;
+      if (!rawTitle || amount <= 0 || rawTitle.toLowerCase().startsWith('khata:') || rawTitle.toLowerCase().startsWith('ipo:')) continue;
+
+      const mode = t.paymentMode === 'Cash' ? 'Cash' : 'Bank';
+      const bank = mode === 'Bank' ? (t.bankAccountName || null) : null;
+      const normKey = `${rawTitle.toLowerCase()}|${t.type}|${cat.toLowerCase()}|${mode}|${bank || ''}|${Math.round(amount)}`;
+
+      if (txDate && txDate >= ninetyDaysAgo) {
+        const existing = chipMap.get(normKey);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          chipMap.set(normKey, {
+            id: normKey,
+            title: rawTitle,
+            amount,
+            type: t.type,
+            scope: t.scope === 'business' ? 'business' : 'personal',
+            category: cat || 'Other',
+            paymentMode: mode,
+            bankAccountName: bank,
+            count: 1,
+          });
+        }
+      }
+
+      const fallbackKey = `${rawTitle.toLowerCase()}|${Math.round(amount)}`;
+      if (!seenFallback.has(fallbackKey) && fallbackChips.length < 8) {
+        seenFallback.add(fallbackKey);
+        fallbackChips.push({
+          id: normKey,
+          title: rawTitle,
+          amount,
+          type: t.type,
+          scope: t.scope === 'business' ? 'business' : 'personal',
+          category: cat || 'Other',
+          paymentMode: mode,
+          bankAccountName: bank,
+          count: 1,
+        });
+      }
+    }
+
+    const repeatedChips = Array.from(chipMap.values())
+      .filter((c) => c.count >= 2)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+    const quickChips = repeatedChips.length >= 4
+      ? repeatedChips
+      : [
+          ...repeatedChips,
+          ...fallbackChips.filter((f) => !repeatedChips.some((r) => r.id === f.id)),
+        ].slice(0, 8);
+
     res.set('Cache-Control', 'private, max-age=0, must-revalidate');
     res.json({
       transactions,
@@ -82,6 +149,7 @@ router.get('/summary', protect, async (req, res, next) => {
       ipos,
       recurring,
       budgets,
+      quickChips,
       serverTime: new Date().toISOString(),
     });
   } catch (err) {

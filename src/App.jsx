@@ -13,6 +13,7 @@ import NativePageTransition from './components/navigation/NativePageTransition';
 import CommandPalette from './components/ui/CommandPalette';
 import QuickAddModal from './components/ui/QuickAddModal';
 import HealthAutoBridge from './components/health/HealthAutoBridge';
+import AppLockGate from './components/auth/AppLockGate';
 import { syncStatusBar, hideSplashScreen, registerHardwareBackButton } from './utils/native';
 import { initOfflineSync, SYNC_DONE_EVENT } from './utils/offlineQueue';
 import { getConfiguredApiBase } from './services/api';
@@ -175,6 +176,7 @@ const App = () => {
           <ToastProvider>
             <Router>
               <NativeShellBridge />
+              <AppLockGate>
               <ShellContainer isAuthenticated={isAuthenticated}>
                 {isAuthenticated && (
                   <Navbar onQuickAdd={(tab) => openQuickAdd(tab || 'expense')} />
@@ -208,6 +210,7 @@ const App = () => {
                   </Suspense>
                 </main>
               </ShellContainer>
+              </AppLockGate>
             </Router>
           </ToastProvider>
         </AuthProvider>

@@ -20,8 +20,14 @@ const bcrypt = require('bcryptjs');
 // 1. GET USER PROFILE
 router.get('/profile', protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('-password');
-    res.json(user);
+    const user = await User.findById(req.user.id).select('-password -appPinHash').lean();
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    const ownerEmail = (process.env.OWNER_EMAIL || 'manthanvaghasiya07@gmail.com').toLowerCase().trim();
+    res.json({
+      ...user,
+      hasPin: Boolean(user.appPinEnabled),
+      isOwner: String(user.email || '').toLowerCase() === ownerEmail,
+    });
   } catch (err) { res.status(500).json({ message: 'Server Error' }); }
 });
 

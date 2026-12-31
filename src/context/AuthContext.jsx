@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import API from '../services/api'; 
 import { clearSnapshots } from '../utils/snapshotCache';
+import {
+  markPinSessionUnlocked,
+  clearPinSessionUnlocked,
+  syncPinLocalMeta,
+} from '../utils/pinLock';
 
 const AuthContext = createContext(null);
 
@@ -26,6 +31,7 @@ export const AuthProvider = ({ children }) => {
       // Update state and storage with fresh data from DB
       setUser(res.data);
       localStorage.setItem('user', JSON.stringify(res.data));
+      syncPinLocalMeta(res.data);
       setIsAuthenticated(true);
       return res.data;
     } catch (error) {
@@ -57,10 +63,12 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  // Centralized Login Helper
+  // Centralized Login Helper (marks current session unlocked after password sign-in)
   const login = (token, userData) => {
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(userData));
+      syncPinLocalMeta(userData);
+      markPinSessionUnlocked();
       setUser(userData); // Update state immediately
       setIsAuthenticated(true);
       window.dispatchEvent(new Event('authChange'));
@@ -69,6 +77,10 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    clearPinSessionUnlocked();
+    localStorage.removeItem('lifeos_pin_enabled');
+    localStorage.removeItem('lifeos_pin_length');
+    localStorage.removeItem('lifeos_pin_timeout_sec');
     clearSnapshots();
     setUser(null);
     setIsAuthenticated(false);
@@ -83,7 +95,7 @@ export const AuthProvider = ({ children }) => {
       if (token) {
         try {
             await refreshUser(); // Reuse the refresh logic
-        } catch (error) {
+        } catch {
              // If token is expired/invalid, log the user out cleanly
              logout(); 
         }
@@ -101,4 +113,5 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);

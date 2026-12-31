@@ -8,6 +8,7 @@ import API from '../../services/api';
 import useCategories from '../../hooks/useCategories';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
+import { findMerchantSuggestion, rememberMerchant } from '../../utils/merchantMemory';
 import ModalBottomSheet from '../ui/ModalBottomSheet';
 
 const useIsDesktop = () => {
@@ -65,8 +66,38 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
   const [isAddingBank, setIsAddingBank] = useState(false);
   const [customBank, setCustomBank] = useState('');
   const [loading, setLoading] = useState(false);
+  const [autoFilledLabel, setAutoFilledLabel] = useState('');
   const isSubmittingRef = useRef(false);
   const formRef = useRef(null);
+
+  const handleTitleChange = (val) => {
+    setFormData((prev) => ({ ...prev, title: val }));
+    if (isEditing || txType === 'transfer') {
+      if (autoFilledLabel) setAutoFilledLabel('');
+      return;
+    }
+    const match = findMerchantSuggestion(val);
+    if (match && match.category) {
+      setFormData((prev) => ({
+        ...prev,
+        title: val,
+        category: match.category,
+        scope: match.scope || prev.scope,
+        paymentMode: match.paymentMode || prev.paymentMode,
+        bankAccountName:
+          match.paymentMode === 'Bank' && match.bankAccountName
+            ? match.bankAccountName
+            : prev.bankAccountName,
+        amount: !prev.amount && match.amount ? String(match.amount) : prev.amount,
+      }));
+      if (match.type && match.type !== txType && !val.trim().includes(' ')) {
+        setTxType(match.type);
+      }
+      setAutoFilledLabel(`${match.category} · ${match.paymentMode === 'Bank' ? (match.bankAccountName || 'Bank') : 'Cash'}`);
+    } else if (autoFilledLabel) {
+      setAutoFilledLabel('');
+    }
+  };
 
   const isEditing = Boolean(initialData?._id);
 
@@ -238,10 +269,12 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
 
       if (isEditing) {
         const res = await API.put(`/transactions/${initialData._id}`, payload);
+        rememberMerchant(payload);
         Haptics.success?.();
         onSuccess(res.data, true);
       } else {
         const res = await API.post('/transactions', payload);
+        rememberMerchant(payload);
         Haptics.success?.();
         onSuccess(res.data, false);
       }
@@ -399,8 +432,13 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
               placeholder="What is this for?"
               className="flex-1 min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted"
               value={formData.title}
-              onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
+              onChange={(e) => handleTitleChange(e.target.value)}
             />
+            {autoFilledLabel && (
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[10px] font-bold">
+                Auto · {autoFilledLabel}
+              </span>
+            )}
           </div>
 
           {/* Horizontally Scrollable Quick Category Chips + More Expand */}
@@ -831,8 +869,13 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                   placeholder="What is this for?"
                   className="flex-1 min-w-0 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted"
                   value={formData.title}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
+                  onChange={(e) => handleTitleChange(e.target.value)}
                 />
+                {autoFilledLabel && (
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[10px] font-bold">
+                    Auto · {autoFilledLabel}
+                  </span>
+                )}
               </div>
             </div>
 

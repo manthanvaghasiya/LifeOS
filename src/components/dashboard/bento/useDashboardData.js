@@ -9,6 +9,7 @@ import { formatCurrency } from '../../../utils/helpers';
 import { useToast } from '../../../context/ToastContext';
 import { Haptics } from '../../../utils/haptics';
 import { readSnapshot, writeSnapshot } from '../../../utils/snapshotCache';
+import { seedMerchantsFromTransactions } from '../../../utils/merchantMemory';
 
 const INVESTMENT_TYPES = ['SIP', 'IPO', 'Stocks', 'Mutual Fund', 'Gold', 'FD', 'Liquid Fund', 'Crypto'];
 const DASHBOARD_CACHE_KEY = 'dashboard-summary-v1';
@@ -39,6 +40,7 @@ export default function useDashboardData() {
   const [ipos, setIpos] = useState([]);
   const [recurring, setRecurring] = useState([]);
   const [budgets, setBudgets] = useState([]);
+  const [quickChips, setQuickChips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState(null);
@@ -46,7 +48,9 @@ export default function useDashboardData() {
 
   const applySummaryPayload = useCallback((payload) => {
     if (!payload) return;
-    setTransactions(Array.isArray(payload.transactions) ? payload.transactions : []);
+    const txList = Array.isArray(payload.transactions) ? payload.transactions : [];
+    setTransactions(txList);
+    seedMerchantsFromTransactions(txList);
     setHabits(Array.isArray(payload.habits) ? payload.habits : []);
     setGoals(Array.isArray(payload.goals) ? payload.goals : []);
     setTasks(Array.isArray(payload.tasks) ? payload.tasks : []);
@@ -58,6 +62,7 @@ export default function useDashboardData() {
     setIpos(Array.isArray(payload.ipos) ? payload.ipos : []);
     setRecurring(Array.isArray(payload.recurring) ? payload.recurring : []);
     setBudgets(Array.isArray(payload.budgets) ? payload.budgets : []);
+    setQuickChips(Array.isArray(payload.quickChips) ? payload.quickChips : []);
   }, []);
 
   const fetchLegacyParallel = useCallback(async () => {
@@ -505,6 +510,7 @@ export default function useDashboardData() {
     khataParties,
     assets,
     sips: recurring,
+    quickChips,
     financialStats,
     portfolioStats,
     habitStats,

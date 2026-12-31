@@ -4,7 +4,24 @@ const UserSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 100 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 160 },
   password: { type: String, required: true },
+  mobileNumber: { type: String, default: '', trim: true, maxlength: 20 },
   avatar: { type: String, default: '', maxlength: 350000 },
+
+  // --- PERSONAL ACCESS APPROVAL GATE ---
+  approvalStatus: {
+    type: String,
+    enum: ['approved', 'pending', 'rejected'],
+    default: 'approved',
+  },
+  requestedAt: { type: Date, default: null },
+  approvedAt: { type: Date, default: null },
+
+  // --- 30-DAY SESSION + AUTO-LOCK PIN ---
+  appPinHash: { type: String, default: '' },
+  appPinEnabled: { type: Boolean, default: false },
+  appPinLength: { type: Number, default: 4, enum: [4, 6] },
+  appPinFailedAttempts: { type: Number, default: 0, min: 0 },
+  appLockTimeoutSec: { type: Number, default: 0, min: 0 }, // 0 = lock whenever app closes / reopens
 
   // --- GAMIFICATION STATS ---
   level: { type: Number, default: 1, min: 1 },

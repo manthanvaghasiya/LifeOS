@@ -27,6 +27,7 @@ export const UNIT_TYPES = ['shares', 'units', 'grams'];
 
 export const FUND_CATEGORIES = [
   'Index',
+  'Large-Cap',
   'Mid-Cap',
   'Flexi-Cap',
   'Small-Cap',
@@ -92,7 +93,9 @@ export const isMetalAsset = (asset) => {
   if (!asset) return false;
   if (METAL_CLASSES.includes(asset.assetClass)) return true;
   if (asset.category === 'Precious Metals') return true;
-  return /gold|silver|sgb|goldbees|silverbees/i.test(asset.assetName || '');
+  return /gold|silver|copper|hindcopper|sgb|goldbees|silverbees|silvercase|goldcase/i.test(
+    `${asset.assetName || ''} ${asset.tickerOrIsin || ''}`
+  );
 };
 
 export const getHoldingMetrics = (asset) => {

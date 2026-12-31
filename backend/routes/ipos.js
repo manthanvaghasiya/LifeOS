@@ -97,6 +97,7 @@ router.post('/import', protect, async (req, res) => {
         applicationRef,
         listingPrice,
         realizedGainLoss,
+        gainRecordedManually: true,
         notes: String(item?.notes || '').trim().slice(0, 400),
       };
 
@@ -249,8 +250,8 @@ router.post('/:id/log-gain', protect, async (req, res) => {
     if (ipo.realizedGainLoss === null || ipo.realizedGainLoss === undefined || ipo.realizedGainLoss === 0) {
       return res.status(400).json({ message: 'Enter a listing price or non-zero gain/loss first.' });
     }
-    if (ipo.linkedTransactionId) {
-      return res.status(400).json({ message: 'Listing gain/loss is already logged in Finance.' });
+    if (ipo.linkedTransactionId || ipo.gainRecordedManually) {
+      return res.status(400).json({ message: 'Listing gain/loss is already recorded in Finance.' });
     }
 
     const isProfit = ipo.realizedGainLoss > 0;

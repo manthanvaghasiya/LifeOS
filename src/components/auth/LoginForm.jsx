@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import API from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
 import { Input, Button } from '../ui/ds';
 
 const LoginForm = ({ mobileNative = false }) => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const toast = useToast();
 
   const [isLoading, setIsLoading] = useState(false);
@@ -37,10 +39,8 @@ const LoginForm = ({ mobileNative = false }) => {
         email: cleanEmail,
         password: formData.password,
       });
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data));
       if (rememberMe) localStorage.setItem('rememberMe', 'true');
-      window.dispatchEvent(new Event('authChange'));
+      login(data.token, data);
       toast.success(`Welcome back, ${data.name}!`);
       if (mobileNative) Haptics.success();
       navigate('/');

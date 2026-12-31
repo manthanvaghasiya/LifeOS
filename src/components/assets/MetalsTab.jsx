@@ -22,13 +22,16 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
     let metalInvested = 0;
     let goldValue = 0;
     let silverValue = 0;
+    let copperValue = 0;
     const alertAssets = [];
 
     metalAssets.forEach((a) => {
       const m = getHoldingMetrics(a);
       metalValue += m.currentValue;
       metalInvested += m.invested;
-      if (/silver/i.test(`${a.assetClass} ${a.assetName}`)) silverValue += m.currentValue;
+      const txt = `${a.assetClass} ${a.assetName} ${a.tickerOrIsin || ''}`;
+      if (/silver/i.test(txt)) silverValue += m.currentValue;
+      else if (/copper|hindcopper/i.test(txt)) copperValue += m.currentValue;
       else goldValue += m.currentValue;
       if (m.hitTarget) alertAssets.push(a);
     });
@@ -67,6 +70,7 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
       pnlPct,
       goldValue,
       silverValue,
+      copperValue,
       alertAssets,
       trendData,
     };
@@ -74,6 +78,7 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
 
   const goldPct = stats.metalValue > 0 ? (stats.goldValue / stats.metalValue) * 100 : 0;
   const silverPct = stats.metalValue > 0 ? (stats.silverValue / stats.metalValue) * 100 : 0;
+  const copperPct = stats.metalValue > 0 ? (stats.copperValue / stats.metalValue) * 100 : 0;
 
   return (
     <div className="space-y-4">
@@ -98,14 +103,17 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
               )}
             </div>
 
-            {/* Gold vs Silver Split Bar */}
+            {/* Gold / Silver / Copper Split Bar */}
             {stats.metalValue > 0 && (
               <div className="space-y-1.5">
                 <div className="w-full h-2 bg-subtle rounded-full overflow-hidden flex">
                   <div className="h-full bg-[#D97706] transition-all" style={{ width: `${goldPct}%` }} />
                   <div className="h-full bg-[#94A3B8] transition-all" style={{ width: `${silverPct}%` }} />
+                  {stats.copperValue > 0 && (
+                    <div className="h-full bg-[#EA580C] transition-all" style={{ width: `${copperPct}%` }} />
+                  )}
                 </div>
-                <div className="flex items-center justify-between text-[11.5px] font-medium">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-medium">
                   <span className="num text-ink-secondary inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#D97706]" />
                     Gold {formatCurrency(stats.goldValue)} ({goldPct.toFixed(0)}%)
@@ -114,6 +122,12 @@ const MetalsTab = ({ assets = [], onAddMetal, onEdit, onUpdatePrice, onDelete, o
                     <span className="w-2 h-2 rounded-full bg-[#94A3B8]" />
                     Silver {formatCurrency(stats.silverValue)} ({silverPct.toFixed(0)}%)
                   </span>
+                  {stats.copperValue > 0 && (
+                    <span className="num text-ink-secondary inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#EA580C]" />
+                      Copper {formatCurrency(stats.copperValue)} ({copperPct.toFixed(0)}%)
+                    </span>
+                  )}
                 </div>
               </div>
             )}

@@ -48,6 +48,7 @@ const TOPBAR_SUBTABS = [
       { id: 'budgets', label: 'Budgets', icon: Target, to: '/transactions?tab=budgets' },
       { id: 'khata', label: 'Khata', icon: BookOpen, to: '/transactions?tab=khata' },
       { id: 'bills', label: 'Bills', icon: Repeat, to: '/transactions?tab=bills' },
+      { id: 'reconcile', label: 'AI Check', icon: Sparkles, to: '/transactions?tab=reconcile' },
     ],
   },
   {

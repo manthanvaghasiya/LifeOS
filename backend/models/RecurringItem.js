@@ -37,7 +37,7 @@ const RecurringItemSchema = new mongoose.Schema({
   },
   fundCategory: {
     type: String,
-    enum: ['Index', 'Mid-Cap', 'Flexi-Cap', 'Small-Cap', 'Liquid Fund', 'Gold/Silver ETF', 'Debt', 'Other'],
+    enum: ['Index', 'Large-Cap', 'Mid-Cap', 'Flexi-Cap', 'Small-Cap', 'Liquid Fund', 'Gold/Silver ETF', 'Debt', 'Other'],
     default: 'Other'
   },
   broker: {

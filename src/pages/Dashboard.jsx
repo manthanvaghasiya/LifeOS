@@ -1,4 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button, EmptyState } from '../components/ui/ds';
@@ -8,6 +9,8 @@ import useDashboardData from '../components/dashboard/bento/useDashboardData';
 import MobileDashboard from '../components/dashboard/bento/MobileDashboard';
 import FlutterMobileDashboard from '../components/dashboard/bento/mobile/FlutterMobileDashboard';
 import BentoHeroRow from '../components/dashboard/bento/BentoHeroRow';
+import DailySpeedDock from '../components/dashboard/DailySpeedDock';
+import DailyCheckinModal from '../components/dashboard/DailyCheckinModal';
 import SmartAlertsCard from '../components/dashboard/bento/SmartAlertsCard';
 import PriorityFocusCard from '../components/dashboard/bento/PriorityFocusCard';
 import WeeklyRoutineCard from '../components/dashboard/bento/WeeklyRoutineCard';
@@ -29,9 +32,32 @@ const ChartRowFallback = () => (
 
 const Dashboard = () => {
   const { user: authUser } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const data = useDashboardData();
   const { fetchAllData } = data;
   const [activeHabitLog, setActiveHabitLog] = useState(null);
+  const [checkinState, setCheckinState] = useState({ open: false, mode: null });
+
+  // Handle Android home-screen launcher shortcuts (?action=ai|expense|water250|checkin)
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const action = params.get('action');
+    if (!action) return;
+    if (action === 'ai') {
+      window.dispatchEvent(new CustomEvent('lifeos-open-quick-add', { detail: { tab: 'ai' } }));
+    } else if (action === 'expense') {
+      window.dispatchEvent(new CustomEvent('lifeos-open-quick-add', { detail: { tab: 'expense' } }));
+    } else if (action === 'water250') {
+      window.dispatchEvent(new CustomEvent('lifeos-water-quick-log', { detail: { amountMl: 250 } }));
+    } else if (action === 'checkin') {
+      const mode = new Date().getHours() >= 17 ? 'night' : 'morning';
+      setTimeout(() => setCheckinState({ open: true, mode }), 0);
+    }
+    params.delete('action');
+    const nextSearch = params.toString();
+    navigate({ pathname: location.pathname, search: nextSearch ? `?${nextSearch}` : '' }, { replace: true });
+  }, [location.pathname, location.search, navigate]);
 
   useEffect(() => {
     const refresh = () => fetchAllData();
@@ -77,6 +103,7 @@ const Dashboard = () => {
         user={user}
         data={data}
         onOpenQuickAdd={openQuickAdd}
+        onOpenCheckin={(mode) => setCheckinState({ open: true, mode })}
       />
 
       {/* Existing Tablet Dashboard (768px–1023px — untouched) */}
@@ -102,6 +129,17 @@ const Dashboard = () => {
           routinePct={routinePct}
           isSyncing={data.isSyncing}
           onQuickAdd={() => openQuickAdd('expense')}
+        />
+
+        {/* Phase 1 Daily Speed Dock: Morning/Night Check-In + AI Multi-Add + Auto-Learned 1-Tap Chips */}
+        <DailySpeedDock
+          quickChips={data.quickChips}
+          uncheckedCount={Math.max(0, (data.habitStats.total || 0) - (data.habitStats.doneToday || 0))}
+          onOpenCheckin={(mode) => setCheckinState({ open: true, mode })}
+          onOpenAiCapture={() => openQuickAdd('ai')}
+          onTransactionCreated={(tx) => {
+            if (tx && data.setTransactions) data.setTransactions((prev) => [tx, ...prev]);
+          }}
         />
 
         {/* Row 2: Smart Alerts + Priority Focus + Weekly Routine (equal height) */}
@@ -167,6 +205,13 @@ const Dashboard = () => {
           onSave={data.handleLogHabit}
         />
       )}
+
+      <DailyCheckinModal
+        isOpen={checkinState.open}
+        initialMode={checkinState.mode}
+        onClose={() => setCheckinState((prev) => ({ ...prev, open: false }))}
+        data={data}
+      />
     </>
   );
 };

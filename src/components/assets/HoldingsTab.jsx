@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Plus, TrendingUp, Pencil, Trash2, Briefcase, AlertTriangle, History, ChevronDown, PieChart as PieChartIcon
+  Plus, TrendingUp, Pencil, Trash2, Briefcase, AlertTriangle, History,
+  ChevronDown, PieChart as PieChartIcon, Repeat, ArrowRight
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid
@@ -22,7 +23,26 @@ import {
   getHoldingMetrics,
 } from './assetConstants';
 
-const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onViewHistory }) => {
+const isMutualFundAsset = (asset) => {
+  const cls = asset?.assetClass || asset?.category || 'Other';
+  if (cls === 'Mutual Fund' || cls === 'Liquid Fund') return true;
+  if (cls === 'Index Fund') {
+    const looksLikeEtf =
+      asset?.unitType === 'shares' ||
+      /\b(etf|bees|ietf|silvercase|goldcase|growwrail)\b/i.test(asset?.assetName || '');
+    return !looksLikeEtf;
+  }
+  return false;
+};
+
+const getOrdinalShort = (n) => {
+  const num = Number(n) || 1;
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = num % 100;
+  return `${num}${s[(v - 20) % 10] || s[v] || s[0]}`;
+};
+
+const HoldingsTab = ({ assets = [], sips = [], onOpenSips, onAdd, onEdit, onUpdatePrice, onDelete, onViewHistory }) => {
   const [brokerFilter, setBrokerFilter] = useState('All');
   const [classFilter, setClassFilter] = useState('All');
   const [search, setSearch] = useState('');
@@ -54,6 +74,46 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
     const pnlPct = totalInvested > 0 ? (pnl / totalInvested) * 100 : 0;
     return { totalCurrent, totalInvested, pnl, pnlPct, hasCost: totalInvested > 0 };
   }, [filteredAssets]);
+
+  // Map linked active SIP schedule(s) by asset _id
+  const sipByAssetId = useMemo(() => {
+    const map = {};
+    sips
+      .filter((s) => s.isActive !== false && s.linkedAssetId)
+      .forEach((s) => {
+        if (!map[s.linkedAssetId]) map[s.linkedAssetId] = s;
+      });
+    return map;
+  }, [sips]);
+
+  const totalMonthlySip = useMemo(
+    () => sips.filter((s) => s.isActive !== false).reduce((sum, s) => sum + (Number(s.amount) || 0), 0),
+    [sips]
+  );
+
+  // Split Mutual Funds (SIP) cleanly from Stocks & ETFs
+  const { mutualFunds, stocksAndEtfs } = useMemo(() => {
+    const mf = [];
+    const eq = [];
+    filteredAssets.forEach((a) => {
+      if (isMutualFundAsset(a)) mf.push(a);
+      else eq.push(a);
+    });
+    return { mutualFunds: mf, stocksAndEtfs: eq };
+  }, [filteredAssets]);
+
+  const calcGroupTotals = (list) => {
+    let current = 0;
+    let invested = 0;
+    list.forEach((a) => {
+      const m = getHoldingMetrics(a);
+      current += m.currentValue;
+      invested += m.invested;
+    });
+    const pnl = invested > 0 ? current - invested : 0;
+    const pnlPct = invested > 0 ? (pnl / invested) * 100 : 0;
+    return { current, invested, pnl, pnlPct, hasCost: invested > 0 };
+  };
 
   // Allocation Donut by subCategory (falling back to assetClass)
   const allocationData = useMemo(() => {
@@ -339,165 +399,237 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
         </Card>
       ) : (
         <>
-          {/* DESKTOP STICKY-HEADER FINANCIAL DATA TABLE */}
-          <Card className="hidden lg:block overflow-hidden">
-            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
-              <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-white/75 dark:bg-[#161E30]/75 backdrop-blur-xl border-b border-line/70 z-10">
-                  <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="py-3 pl-5 pr-3">Asset / Ticker</th>
-                    <th className="py-3 px-3 text-right">Qty &amp; Avg Cost</th>
-                    <th className="py-3 px-3 text-right">Live Unit / NAV</th>
-                    <th className="py-3 px-3 text-right">Invested</th>
-                    <th className="py-3 px-3 text-right">Current Value</th>
-                    <th className="py-3 px-3 text-right">Day / Total P&amp;L</th>
-                    <th className="py-3 pl-3 pr-5 text-right w-40">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {filteredAssets.map((asset) => {
-                    const m = getHoldingMetrics(asset);
-                    const brokerStyle = BROKER_BADGE_STYLES[asset.broker] || BROKER_BADGE_STYLES.Other;
-                    const isGain = m.pnl >= 0;
-                    const subLabel = asset.subCategory && asset.subCategory !== 'Other'
-                      ? asset.subCategory
-                      : (asset.assetClass || asset.category || 'Other');
-
-                    return (
-                      <tr
-                        key={asset._id}
-                        onClick={() => onViewHistory(asset)}
-                        className="group hover:bg-subtle/45 transition-colors cursor-pointer"
-                      >
-                        <td className="py-3 pl-5 pr-3">
-                          <div className="flex flex-col gap-1 min-w-0 max-w-[300px]">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="text-[13.5px] font-semibold text-ink truncate" title={asset.assetName}>
-                                {asset.assetName}
+          {/* DESKTOP — Separated Mutual Funds (SIP) & Stocks / ETFs Tables */}
+          <div className="hidden lg:block space-y-4">
+            {[
+              {
+                id: 'mf',
+                title: 'Mutual Funds (SIP)',
+                subtitle: 'AMFI NAV · Direct Growth plans',
+                items: mutualFunds,
+                qtyHeader: 'Units & Avg NAV',
+                priceHeader: 'Live NAV',
+                isMf: true,
+              },
+              {
+                id: 'eq',
+                title: 'Stocks & ETFs',
+                subtitle: 'NSE / BSE exchange-traded shares & ETFs',
+                items: stocksAndEtfs,
+                qtyHeader: 'Qty & Avg Cost',
+                priceHeader: 'Live Price',
+                isMf: false,
+              },
+            ]
+              .filter((sec) => sec.items.length > 0)
+              .map((sec) => {
+                const gt = calcGroupTotals(sec.items);
+                const gtGain = gt.pnl >= 0;
+                return (
+                  <Card key={sec.id} className="overflow-hidden">
+                    <div className="px-5 py-3 bg-subtle/50 border-b border-line flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 ${sec.isMf ? 'bg-accent-soft text-accent' : 'bg-positive-soft text-positive'}`}>
+                          {sec.isMf ? <Repeat className="w-3.5 h-3.5" /> : <Briefcase className="w-3.5 h-3.5" />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-[13.5px] font-bold text-ink">{sec.title}</h3>
+                            <span className="num text-[11px] font-semibold text-ink-muted bg-surface border border-line px-1.5 py-0.5 rounded-md">
+                              {sec.items.length}
+                            </span>
+                            {sec.isMf && totalMonthlySip > 0 && (
+                              <span className="num text-[11px] font-semibold text-accent bg-accent-soft px-2 py-0.5 rounded-full">
+                                SIP {formatCurrency(totalMonthlySip)}/mo
                               </span>
-                              {m.hitTarget && (
-                                <Badge tone="success" className="text-[10px] shrink-0">
-                                  <AlertTriangle className="w-3 h-3" /> Buy Zone
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-medium leading-none ${brokerStyle}`}>
-                                {asset.broker || 'Other'}
-                              </span>
-                              <span className="text-[10.5px] text-ink-muted font-medium">{subLabel}</span>
-                              {asset.tickerOrIsin && (
-                                <span className="text-[10px] font-mono text-ink-muted bg-subtle px-1.5 py-0.5 rounded">
-                                  {asset.tickerOrIsin}
-                                </span>
-                              )}
-                            </div>
+                            )}
                           </div>
-                        </td>
+                          <p className="text-[11px] text-ink-muted leading-tight">{sec.subtitle}</p>
+                        </div>
+                      </div>
 
-                        <td className="py-3 px-3 text-right whitespace-nowrap">
-                          <div className="num text-[13px] font-medium text-ink">
-                            {formatQty(m.qty, asset.unitType || 'units')}
-                          </div>
-                          <div className="num text-[11px] text-ink-muted">
-                            {m.avgBuyPrice ? `Avg ${formatCurrency(m.avgBuyPrice)}` : 'Avg —'}
-                          </div>
-                        </td>
+                      <div className="flex items-center gap-4 text-[12px]">
+                        <span className="num text-ink-secondary">
+                          Invested <strong className="text-ink ml-1">{gt.hasCost ? formatCurrency(gt.invested) : '—'}</strong>
+                        </span>
+                        <span className="num text-ink-secondary">
+                          Value <strong className="text-ink ml-1">{formatCurrency(gt.current)}</strong>
+                        </span>
+                        {gt.hasCost && (
+                          <span className={`num font-semibold ${gtGain ? 'text-positive' : 'text-negative'}`}>
+                            {gtGain ? '+' : '−'}{formatCurrency(Math.abs(gt.pnl))} ({gtGain ? '+' : ''}{gt.pnlPct.toFixed(2)}%)
+                          </span>
+                        )}
+                        {sec.isMf && onOpenSips && (
+                          <button
+                            type="button"
+                            onClick={onOpenSips}
+                            className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-accent hover:underline"
+                          >
+                            <span>SIP Schedules</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
-                        <td className="py-3 px-3 text-right num text-[13px] font-medium text-ink whitespace-nowrap">
-                          {m.unitPrice ? formatCurrency(m.unitPrice) : '—'}
-                        </td>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead className="bg-white/75 dark:bg-[#161E30]/75 border-b border-line/70">
+                          <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+                            <th className="py-2.5 pl-5 pr-3">{sec.isMf ? 'Mutual Fund / Scheme' : 'Stock / ETF Ticker'}</th>
+                            <th className="py-2.5 px-3 text-right">{sec.qtyHeader}</th>
+                            <th className="py-2.5 px-3 text-right">{sec.priceHeader}</th>
+                            <th className="py-2.5 px-3 text-right">Invested</th>
+                            <th className="py-2.5 px-3 text-right">Current Value</th>
+                            <th className="py-2.5 px-3 text-right">Total P&amp;L</th>
+                            <th className="py-2.5 pl-3 pr-5 text-right w-40">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                          {sec.items.map((asset) => {
+                            const m = getHoldingMetrics(asset);
+                            const brokerStyle = BROKER_BADGE_STYLES[asset.broker] || BROKER_BADGE_STYLES.Other;
+                            const isGain = m.pnl >= 0;
+                            const linkedSip = sipByAssetId[asset._id];
+                            const subLabel = asset.subCategory && asset.subCategory !== 'Other'
+                              ? asset.subCategory
+                              : (asset.assetClass || asset.category || 'Other');
 
-                        <td className="py-3 px-3 text-right num text-[13px] text-ink-secondary whitespace-nowrap">
-                          {m.hasCostBasis ? formatCurrency(m.invested) : '—'}
-                        </td>
+                            return (
+                              <tr
+                                key={asset._id}
+                                onClick={() => onViewHistory(asset)}
+                                className="group hover:bg-subtle/45 transition-colors cursor-pointer"
+                              >
+                                <td className="py-3 pl-5 pr-3">
+                                  <div className="flex flex-col gap-1 min-w-0 max-w-[320px]">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span className="text-[13.5px] font-semibold text-ink truncate" title={asset.assetName}>
+                                        {asset.assetName}
+                                      </span>
+                                      {m.hitTarget && (
+                                        <Badge tone="success" className="text-[10px] shrink-0">
+                                          <AlertTriangle className="w-3 h-3" /> Buy Zone
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-medium leading-none ${brokerStyle}`}>
+                                        {asset.broker || 'Other'}
+                                      </span>
+                                      <span className="text-[10.5px] text-ink-muted font-medium">{subLabel}</span>
+                                      {linkedSip && (
+                                        <span className="num inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-accent-soft text-accent text-[10px] font-semibold leading-none">
+                                          <Repeat className="w-2.5 h-2.5" />
+                                          {formatCurrency(linkedSip.amount)} · {getOrdinalShort(linkedSip.dayOfMonth)}
+                                        </span>
+                                      )}
+                                      {asset.tickerOrIsin && (
+                                        <span className="text-[10px] font-mono text-ink-muted bg-subtle px-1.5 py-0.5 rounded">
+                                          {asset.tickerOrIsin}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </td>
 
-                        <td className="py-3 px-3 text-right num text-[13.5px] font-semibold text-ink whitespace-nowrap">
-                          {formatCurrency(m.currentValue)}
-                        </td>
+                                <td className="py-3 px-3 text-right whitespace-nowrap">
+                                  <div className="num text-[13px] font-medium text-ink">
+                                    {formatQty(m.qty, asset.unitType || 'units')}
+                                  </div>
+                                  <div className="num text-[11px] text-ink-muted">
+                                    {m.avgBuyPrice ? `Avg ${formatCurrency(m.avgBuyPrice)}` : 'Avg —'}
+                                  </div>
+                                </td>
 
-                        <td className="py-3 px-3 text-right whitespace-nowrap">
-                          {m.hasCostBasis ? (
-                            <div className="inline-flex flex-col items-end">
-                              <span className={`num text-[13px] font-semibold ${isGain ? 'text-positive' : 'text-negative'}`}>
-                                {isGain ? '+' : '−'}{formatCurrency(Math.abs(m.pnl))}
-                              </span>
-                              <div className="flex items-center gap-1.5 mt-0.5">
-                                <span
-                                  className={`num text-[10.5px] font-semibold px-1.5 py-0.5 rounded leading-none ${
-                                    isGain ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'
-                                  }`}
-                                >
-                                  {isGain ? '+' : ''}{m.pnlPct.toFixed(2)}%
-                                </span>
-                                {m.recentChange && (
-                                  <span
-                                    className={`num text-[10px] font-medium ${
-                                      m.recentChange.pct >= 0 ? 'text-positive' : 'text-negative'
-                                    }`}
-                                    title="Change vs previous logged price"
-                                  >
-                                    {m.recentChange.pct >= 0 ? '▲' : '▼'}{Math.abs(m.recentChange.pct).toFixed(1)}%
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ) : (
-                            <span className="text-[11.5px] text-ink-muted">Set avg cost</span>
-                          )}
-                        </td>
+                                <td className="py-3 px-3 text-right num text-[13px] font-medium text-ink whitespace-nowrap">
+                                  {m.unitPrice ? formatCurrency(m.unitPrice) : '—'}
+                                </td>
 
-                        <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity duration-150">
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); onUpdatePrice(asset); }}
-                              title="Update Price / NAV"
-                              aria-label={`Update price for ${asset.assetName}`}
-                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-positive bg-positive-soft/70 hover:bg-positive-soft transition-colors"
-                            >
-                              <TrendingUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); onViewHistory(asset); }}
-                              title="Price History"
-                              aria-label={`View history for ${asset.assetName}`}
-                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-secondary hover:text-accent hover:bg-accent-soft transition-colors"
-                            >
-                              <History className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); onEdit(asset); }}
-                              title="Edit Holding"
-                              aria-label={`Edit ${asset.assetName}`}
-                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-secondary hover:text-accent hover:bg-subtle transition-colors"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); onDelete(asset._id); }}
-                              title="Delete Holding"
-                              aria-label={`Delete ${asset.assetName}`}
-                              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                                <td className="py-3 px-3 text-right num text-[13px] text-ink-secondary whitespace-nowrap">
+                                  {m.hasCostBasis ? formatCurrency(m.invested) : '—'}
+                                </td>
 
-            {/* Sticky Totals Footer */}
-            <div className="px-5 py-3 bg-subtle/60 border-t border-line flex items-center justify-between gap-4 text-[12px]">
+                                <td className="py-3 px-3 text-right num text-[13.5px] font-semibold text-ink whitespace-nowrap">
+                                  {formatCurrency(m.currentValue)}
+                                </td>
+
+                                <td className="py-3 px-3 text-right whitespace-nowrap">
+                                  {m.hasCostBasis ? (
+                                    <div className="inline-flex flex-col items-end">
+                                      <span className={`num text-[13px] font-semibold ${isGain ? 'text-positive' : 'text-negative'}`}>
+                                        {isGain ? '+' : '−'}{formatCurrency(Math.abs(m.pnl))}
+                                      </span>
+                                      <div className="flex items-center gap-1.5 mt-0.5">
+                                        <span
+                                          className={`num text-[10.5px] font-semibold px-1.5 py-0.5 rounded leading-none ${
+                                            isGain ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'
+                                          }`}
+                                        >
+                                          {isGain ? '+' : ''}{m.pnlPct.toFixed(2)}%
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11.5px] text-ink-muted">Set avg cost</span>
+                                  )}
+                                </td>
+
+                                <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center justify-end gap-1 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity duration-150">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); onUpdatePrice(asset); }}
+                                      title="Update Price / NAV"
+                                      aria-label={`Update price for ${asset.assetName}`}
+                                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-positive bg-positive-soft/70 hover:bg-positive-soft transition-colors"
+                                    >
+                                      <TrendingUp className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); onViewHistory(asset); }}
+                                      title="Price History"
+                                      aria-label={`View history for ${asset.assetName}`}
+                                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-secondary hover:text-accent hover:bg-accent-soft transition-colors"
+                                    >
+                                      <History className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); onEdit(asset); }}
+                                      title="Edit Holding"
+                                      aria-label={`Edit ${asset.assetName}`}
+                                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-secondary hover:text-accent hover:bg-subtle transition-colors"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); onDelete(asset._id); }}
+                                      title="Delete Holding"
+                                      aria-label={`Delete ${asset.assetName}`}
+                                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft transition-colors"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                );
+              })}
+
+            {/* Combined Grand Totals Footer */}
+            <div className="px-5 py-3 rounded-2xl bg-subtle/70 border border-line flex items-center justify-between gap-4 text-[12.5px]">
               <span className="num text-ink-secondary font-medium">
-                {filteredAssets.length} {filteredAssets.length === 1 ? 'holding' : 'holdings'} shown
+                Total Portfolio ({filteredAssets.length} holdings)
               </span>
               <div className="flex items-center gap-6">
                 <span className="num text-ink-secondary">
@@ -514,62 +646,98 @@ const HoldingsTab = ({ assets = [], onAdd, onEdit, onUpdatePrice, onDelete, onVi
                 )}
               </div>
             </div>
-          </Card>
+          </div>
 
-          {/* MOBILE GROWW-STYLE NATIVE HOLDING LIST (< lg) */}
-          <div className="lg:hidden rounded-2xl bg-surface border border-line overflow-hidden divide-y divide-line shadow-xs">
-            {filteredAssets.map((asset) => {
-              const m = getHoldingMetrics(asset);
-              const brokerStyle = BROKER_BADGE_STYLES[asset.broker] || BROKER_BADGE_STYLES.Other;
-              const isGain = m.pnl >= 0;
-              const subLabel = asset.subCategory && asset.subCategory !== 'Other'
-                ? asset.subCategory
-                : (asset.assetClass || asset.category || 'Other');
-
-              return (
-                <InkWell
-                  key={asset._id}
-                  haptic="light"
-                  onClick={() => setActionAsset(asset)}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-[14.5px] font-semibold text-ink truncate">
-                        {asset.assetName}
-                      </span>
-                      {m.hitTarget && (
-                        <span className="w-2 h-2 rounded-full bg-positive shrink-0" title="Buy Zone" />
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                      <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold leading-none ${brokerStyle}`}>
-                        {asset.broker || 'Other'}
-                      </span>
-                      <span className="text-[11px] font-medium text-ink-muted">{subLabel}</span>
-                    </div>
-                    <p className="num text-[11.5px] text-ink-muted mt-1 truncate">
-                      {formatQty(m.qty, asset.unitType || 'units')}
-                      {m.avgBuyPrice ? ` · Avg ${formatCurrency(m.avgBuyPrice)}` : ''}
-                    </p>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <div className="num text-[15px] font-bold text-ink leading-tight">
-                      {formatCurrency(m.currentValue)}
-                    </div>
-                    {m.hasCostBasis ? (
-                      <div className={`num text-[11.5px] font-semibold mt-0.5 ${isGain ? 'text-positive' : 'text-negative'}`}>
-                        {isGain ? '+' : '−'}{formatCurrency(Math.abs(m.pnl))}
-                        <span className="ml-1 opacity-90">({isGain ? '+' : ''}{m.pnlPct.toFixed(1)}%)</span>
+          {/* MOBILE — Separated Mutual Funds (SIP) & Stocks / ETFs Lists (< lg) */}
+          <div className="lg:hidden space-y-4">
+            {[
+              { id: 'mf', title: 'Mutual Funds (SIP)', items: mutualFunds, isMf: true },
+              { id: 'eq', title: 'Stocks & ETFs', items: stocksAndEtfs, isMf: false },
+            ]
+              .filter((sec) => sec.items.length > 0)
+              .map((sec) => {
+                const gt = calcGroupTotals(sec.items);
+                const gtGain = gt.pnl >= 0;
+                return (
+                  <div key={sec.id} className="space-y-2">
+                    <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[13.5px] font-bold text-ink">{sec.title}</span>
+                        {sec.isMf && totalMonthlySip > 0 && (
+                          <span className="num text-[10.5px] font-semibold text-accent bg-accent-soft px-2 py-0.5 rounded-full">
+                            {formatCurrency(totalMonthlySip)}/mo
+                          </span>
+                        )}
                       </div>
-                    ) : (
-                      <div className="text-[11px] text-ink-muted mt-0.5">Set avg cost</div>
-                    )}
+                      <span className={`num text-[11.5px] font-semibold ${!gt.hasCost ? 'text-ink-muted' : gtGain ? 'text-positive' : 'text-negative'}`}>
+                        {formatCurrency(gt.current)}
+                        {gt.hasCost ? ` (${gtGain ? '+' : ''}${gt.pnlPct.toFixed(1)}%)` : ''}
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl bg-surface border border-line overflow-hidden divide-y divide-line shadow-xs">
+                      {sec.items.map((asset) => {
+                        const m = getHoldingMetrics(asset);
+                        const brokerStyle = BROKER_BADGE_STYLES[asset.broker] || BROKER_BADGE_STYLES.Other;
+                        const isGain = m.pnl >= 0;
+                        const linkedSip = sipByAssetId[asset._id];
+                        const subLabel = asset.subCategory && asset.subCategory !== 'Other'
+                          ? asset.subCategory
+                          : (asset.assetClass || asset.category || 'Other');
+
+                        return (
+                          <InkWell
+                            key={asset._id}
+                            haptic="light"
+                            onClick={() => setActionAsset(asset)}
+                            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-[14px] font-semibold text-ink truncate">
+                                  {asset.assetName}
+                                </span>
+                                {m.hitTarget && (
+                                  <span className="w-2 h-2 rounded-full bg-positive shrink-0" title="Buy Zone" />
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                <span className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold leading-none ${brokerStyle}`}>
+                                  {asset.broker || 'Other'}
+                                </span>
+                                <span className="text-[11px] font-medium text-ink-muted">{subLabel}</span>
+                                {linkedSip && (
+                                  <span className="num px-1.5 py-0.5 rounded bg-accent-soft text-accent text-[9.5px] font-semibold leading-none">
+                                    SIP {formatCurrency(linkedSip.amount)} · {getOrdinalShort(linkedSip.dayOfMonth)}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="num text-[11.5px] text-ink-muted mt-1 truncate">
+                                {formatQty(m.qty, asset.unitType || 'units')}
+                                {m.avgBuyPrice ? ` · Avg ${formatCurrency(m.avgBuyPrice)}` : ''}
+                              </p>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div className="num text-[14.5px] font-bold text-ink leading-tight">
+                                {formatCurrency(m.currentValue)}
+                              </div>
+                              {m.hasCostBasis ? (
+                                <div className={`num text-[11.5px] font-semibold mt-0.5 ${isGain ? 'text-positive' : 'text-negative'}`}>
+                                  {isGain ? '+' : '−'}{formatCurrency(Math.abs(m.pnl))}
+                                  <span className="ml-1 opacity-90">({isGain ? '+' : ''}{m.pnlPct.toFixed(1)}%)</span>
+                                </div>
+                              ) : (
+                                <div className="text-[11px] text-ink-muted mt-0.5">Set avg cost</div>
+                              )}
+                            </div>
+                          </InkWell>
+                        );
+                      })}
+                    </div>
                   </div>
-                </InkWell>
-              );
-            })}
+                );
+              })}
           </div>
 
           {/* Mobile Holding Action Bottom Sheet */}

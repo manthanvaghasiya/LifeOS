@@ -4,4 +4,12 @@
     <string name="title_activity_main">LifeOS</string>
     <string name="package_name">com.lifeos.app</string>
     <string name="custom_url_scheme">com.lifeos.app</string>
+    <string name="shortcut_ai_short">AI Voice Add</string>
+    <string name="shortcut_ai_long">AI Multi-Capture Voice &amp; Text</string>
+    <string name="shortcut_expense_short">+ Expense</string>
+    <string name="shortcut_expense_long">Log Quick Expense</string>
+    <string name="shortcut_water_short">+250ml Water</string>
+    <string name="shortcut_water_long">Log 250ml Water Now</string>
+    <string name="shortcut_checkin_short">Check-In</string>
+    <string name="shortcut_checkin_long">Morning Briefing / Night Check-In</string>
 </resources>

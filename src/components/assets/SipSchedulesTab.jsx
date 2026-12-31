@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   Plus, Pencil, Trash2, CheckCircle2, Calendar, Landmark,
-  AlertCircle, Save, X, Link2, Repeat, Clock, Loader2
+  AlertCircle, Save, X, Repeat, Clock, Loader2
 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -13,6 +13,8 @@ import {
   BROKER_BADGE_STYLES,
   FUND_CATEGORIES,
   SIP_BROKERS,
+  formatQty,
+  getHoldingMetrics,
   getLocalMonthStr,
 } from './assetConstants';
 import ConfirmSipModal from './ConfirmSipModal';
@@ -30,10 +32,10 @@ const useIsDesktop = () => {
   return isDesktop;
 };
 
-const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], onAssetSynced }) => {
+const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], selectedMonth = '', onAssetSynced }) => {
   const toast = useToast();
   const isDesktop = useIsDesktop();
-  const currentMonthStr = getLocalMonthStr();
+  const currentMonthStr = selectedMonth || getLocalMonthStr();
   const todayDay = new Date().getDate();
   const defaultBank = bankAccounts[0] || '';
 
@@ -63,20 +65,65 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
     return map;
   }, [assets]);
 
-  const { categoryTotals, totalMonthlySip } = useMemo(() => {
+  const { categoryTotals, totalMonthlySip, mfTotals } = useMemo(() => {
     const map = {};
     let total = 0;
+    let inv = 0;
+    let val = 0;
+    const seen = new Set();
     sips.filter((s) => s.isActive !== false).forEach((s) => {
       const amt = Number(s.amount) || 0;
       const key = s.fundCategory || 'Other';
-      map[key] = (map[key] || 0) + amt;
+      if (!map[key]) {
+        map[key] = { cat: key, total: 0, items: [] };
+      }
+      map[key].total += amt;
+      map[key].items.push(s);
       total += amt;
+      if (s.linkedAssetId && assetById[s.linkedAssetId] && !seen.has(s.linkedAssetId)) {
+        seen.add(s.linkedAssetId);
+        const m = getHoldingMetrics(assetById[s.linkedAssetId]);
+        inv += m.invested;
+        val += m.currentValue;
+      }
     });
+    const pnl = inv > 0 ? val - inv : 0;
+    const pnlPct = inv > 0 ? (pnl / inv) * 100 : 0;
+    const entries = Object.values(map)
+      .map((entry) => {
+        const sortedItems = [...entry.items].sort(
+          (a, b) => (Number(a.dayOfMonth) || 1) - (Number(b.dayOfMonth) || 1)
+        );
+        const brokers = [...new Set(sortedItems.map((i) => i.broker || 'Groww'))];
+        const banks = [...new Set(sortedItems.map((i) => i.bankAccountName || 'Bank'))];
+        const allLogged = sortedItems.every((i) => i.lastLoggedMonth === currentMonthStr);
+        const hasOverdue = sortedItems.some(
+          (i) => i.lastLoggedMonth !== currentMonthStr && (Number(i.dayOfMonth) || 1) < todayDay
+        );
+        const hasDueToday = sortedItems.some(
+          (i) => i.lastLoggedMonth !== currentMonthStr && (Number(i.dayOfMonth) || 1) === todayDay
+        );
+        const primaryDay = Number(sortedItems[0]?.dayOfMonth) || 1;
+        return {
+          ...entry,
+          items: sortedItems,
+          brokers,
+          banks,
+          allLogged,
+          hasOverdue,
+          hasDueToday,
+          primaryDay,
+          loggedCount: sortedItems.filter((i) => i.lastLoggedMonth === currentMonthStr).length,
+        };
+      })
+      .sort((a, b) => b.total - a.total || a.primaryDay - b.primaryDay);
+
     return {
-      categoryTotals: Object.entries(map).sort((a, b) => b[1] - a[1]),
+      categoryTotals: entries,
       totalMonthlySip: total,
+      mfTotals: { invested: inv, value: val, pnl, pnlPct, hasCost: inv > 0 },
     };
-  }, [sips]);
+  }, [sips, assetById, currentMonthStr, todayDay]);
 
   const filteredSips = useMemo(() => {
     return [...sips]
@@ -234,40 +281,108 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
 
   return (
     <div className="space-y-4">
-      {/* Compact Category Allocation Summary Bar (lg+) */}
+      {/* Monthly SIP Allocation by Category (with Category, Broker, Bank Mandate & Status) */}
       {categoryTotals.length > 0 && (
-        <Card padding="md" className="hidden lg:block space-y-3">
+        <Card padding="md" className="space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-secondary">
-              Monthly SIP Allocation by Category
-            </span>
-            <span className="num text-[13px] font-semibold text-ink">
-              {formatCurrency(totalMonthlySip)} <span className="text-ink-muted font-normal">/ mo</span>
+            <div>
+              <span className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-secondary">
+                Monthly SIP Allocation by Category
+              </span>
+              <p className="text-[11.5px] text-ink-muted mt-0.5">
+                Category, broker, bank mandate &amp; monthly debit status · tap a card to filter
+              </p>
+            </div>
+            <span className="num text-[13.5px] font-bold text-ink">
+              {formatCurrency(totalMonthlySip)} <span className="text-ink-muted font-normal text-[12px]">/ mo</span>
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            {categoryTotals.map(([cat, total]) => {
-              const share = totalMonthlySip > 0 ? Math.round((total / totalMonthlySip) * 100) : 0;
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {categoryTotals.map((entry) => {
+              const share = totalMonthlySip > 0 ? Math.round((entry.total / totalMonthlySip) * 100) : 0;
+              const isSelected = categoryFilter === entry.cat;
+              const brokerLabel = entry.brokers.join(', ');
+              const primaryBrokerStyle =
+                BROKER_BADGE_STYLES[entry.brokers[0]] || BROKER_BADGE_STYLES.Other;
+              const bankLabel = entry.banks.join(', ');
+
+              const statusBadge = entry.allLogged ? (
+                <Badge tone="success">
+                  <CheckCircle2 className="w-3 h-3" /> Logged
+                </Badge>
+              ) : entry.hasOverdue ? (
+                <Badge tone="danger">
+                  <AlertCircle className="w-3 h-3" /> Overdue
+                </Badge>
+              ) : entry.hasDueToday ? (
+                <Badge tone="warning">
+                  <Clock className="w-3 h-3" /> Due Today
+                </Badge>
+              ) : (
+                <Badge tone="neutral" className="num">
+                  <Calendar className="w-3 h-3" /> Due {entry.primaryDay}
+                </Badge>
+              );
+
               return (
                 <button
-                  key={cat}
+                  key={entry.cat}
                   type="button"
-                  onClick={() => setCategoryFilter((prev) => (prev === cat ? 'All' : cat))}
-                  className={`text-left p-3 rounded-xl border transition-colors ${
-                    categoryFilter === cat
-                      ? 'bg-accent-soft border-accent/40'
-                      : 'bg-subtle/60 border-line hover:border-accent/30'
+                  onClick={() => setCategoryFilter((prev) => (prev === entry.cat ? 'All' : entry.cat))}
+                  className={`text-left p-3.5 rounded-2xl border transition-all space-y-2.5 ${
+                    isSelected
+                      ? 'bg-accent-soft/70 border-accent shadow-xs ring-1 ring-accent/20'
+                      : 'bg-subtle/50 border-line hover:border-accent/40 hover:bg-surface'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 text-[10.5px] font-semibold text-ink-secondary">
-                    <span className="truncate">{cat}</span>
-                    <span className="num text-accent">{share}%</span>
+                  {/* Top: Category + Share & Amount */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-bold text-ink truncate">
+                        {entry.cat}
+                      </span>
+                      <span className="num text-[11px] font-semibold text-accent bg-accent-soft px-2 py-0.5 rounded-full shrink-0">
+                        {share}%
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="num text-[18px] font-bold text-ink leading-none">
+                        {formatCurrency(entry.total)}
+                        <span className="text-[11px] font-medium text-ink-muted ml-0.5">/mo</span>
+                      </span>
+                      <span className="text-[10.5px] font-medium text-ink-muted num">
+                        {entry.items.length} {entry.items.length === 1 ? 'SIP' : 'SIPs'}
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-accent rounded-full transition-all"
+                        style={{ width: `${share}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="num text-[15px] font-bold text-ink mt-1">
-                    {formatCurrency(total)}
-                  </div>
-                  <div className="w-full h-1 bg-surface rounded-full overflow-hidden mt-2">
-                    <div className="h-full bg-accent rounded-full" style={{ width: `${share}%` }} />
+
+                  {/* Metadata: Broker, Bank Mandate, Status */}
+                  <div className="pt-2 border-t border-line/70 space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-muted font-medium">Broker</span>
+                      <span
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold leading-none ${primaryBrokerStyle}`}
+                      >
+                        {brokerLabel}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-muted font-medium">Bank Mandate</span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-ink truncate">
+                        <Landmark className="w-3 h-3 text-ink-muted shrink-0" />
+                        <span className="truncate">{bankLabel}</span>
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-ink-muted font-medium">Status</span>
+                      {statusBadge}
+                    </div>
                   </div>
                 </button>
               );
@@ -285,11 +400,30 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                 <Repeat className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-[15px] font-semibold text-ink leading-tight">
-                  Recurring SIP Schedules
-                </h3>
-                <p className="text-[12px] text-ink-muted">
-                  Index, Mid-Cap, Flexi-Cap, Liquid funds with opt-in holding sync
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-[15px] font-bold text-ink leading-tight">
+                    Mutual Funds (SIP)
+                  </h3>
+                  <span className="num text-[11px] font-semibold text-ink-muted bg-subtle border border-line px-1.5 py-0.5 rounded-md">
+                    {sips.length}
+                  </span>
+                  {totalMonthlySip > 0 && (
+                    <span className="num text-[11px] font-semibold text-accent bg-accent-soft px-2 py-0.5 rounded-full">
+                      SIP {formatCurrency(totalMonthlySip)}/mo
+                    </span>
+                  )}
+                </div>
+                <p className="text-[12px] text-ink-muted mt-0.5">
+                  AMFI NAV · Direct Growth plans
+                  {mfTotals.hasCost && (
+                    <span className="num ml-2 text-ink-secondary">
+                      · Invested <strong className="text-ink">{formatCurrency(mfTotals.invested)}</strong> · Value{' '}
+                      <strong className="text-ink">{formatCurrency(mfTotals.value)}</strong>{' '}
+                      <span className={mfTotals.pnl >= 0 ? 'text-positive font-semibold' : 'text-negative font-semibold'}>
+                        ({mfTotals.pnl >= 0 ? '+' : '−'}{formatCurrency(Math.abs(mfTotals.pnl))}, {mfTotals.pnl >= 0 ? '+' : ''}{mfTotals.pnlPct.toFixed(2)}%)
+                      </span>
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
@@ -395,7 +529,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {['All', 'Index', 'Mid-Cap', 'Flexi-Cap', 'Liquid Fund', 'Gold/Silver ETF', 'Other'].map((cat) => (
+              {['All', 'Large-Cap', 'Mid-Cap', 'Flexi-Cap', 'Small-Cap', 'Index', 'Liquid Fund', 'Other'].map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -427,16 +561,16 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
           <>
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="border-b border-line bg-subtle/40">
+                <thead className="border-b border-line/70 bg-white/75 dark:bg-[#161E30]/75">
                   <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="py-2.5 pl-5 pr-3 w-16">Day</th>
-                    <th className="py-2.5 px-3">Scheme / Fund</th>
-                    <th className="py-2.5 px-3">Category</th>
-                    <th className="py-2.5 px-3">Broker</th>
-                    <th className="py-2.5 px-3">Bank Mandate</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Amount</th>
-                    <th className="py-2.5 pl-3 pr-5 text-right w-52">Action</th>
+                    <th className="py-2.5 pl-5 pr-3">Mutual Fund / Scheme</th>
+                    <th className="py-2.5 px-3 text-right">Units &amp; Avg NAV</th>
+                    <th className="py-2.5 px-3 text-right">Live NAV</th>
+                    <th className="py-2.5 px-3 text-right">Invested</th>
+                    <th className="py-2.5 px-3 text-right">Current Value</th>
+                    <th className="py-2.5 px-3 text-right">Total P&amp;L</th>
+                    <th className="py-2.5 px-3 text-right">SIP / Due</th>
+                    <th className="py-2.5 pl-3 pr-5 text-right w-44">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -445,7 +579,8 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                     const isOverdue = !isLogged && (Number(sip.dayOfMonth) || 1) < todayDay;
                     const isDueToday = !isLogged && (Number(sip.dayOfMonth) || 1) === todayDay;
                     const linked = sip.linkedAssetId ? assetById[sip.linkedAssetId] : null;
-                    const brokerStyle = BROKER_BADGE_STYLES[sip.broker] || BROKER_BADGE_STYLES.Other;
+                    const m = linked ? getHoldingMetrics(linked) : null;
+                    const isGain = m ? m.pnl >= 0 : true;
                     const dayStr = String(Number(sip.dayOfMonth) || 1).padStart(2, '0');
 
                     return (
@@ -456,46 +591,80 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                         }`}
                       >
                         <td className="py-3 pl-5 pr-3">
-                          <div
-                            className={`num w-9 h-9 rounded-xl border flex items-center justify-center text-[13px] font-bold ${
-                              isLogged
-                                ? 'bg-positive-soft/60 border-positive/25 text-positive'
-                                : isOverdue
-                                ? 'bg-negative-soft/60 border-negative/25 text-negative'
-                                : isDueToday
-                                ? 'bg-warning-soft/70 border-warning/30 text-warning'
-                                : 'bg-subtle border-line text-ink'
-                            }`}
-                          >
-                            {dayStr}
+                          <div className="flex flex-col gap-1 min-w-0 max-w-[320px]">
+                            <span className="text-[13.5px] font-semibold text-ink truncate" title={sip.title}>
+                              {sip.title}
+                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {linked?.tickerOrIsin && (
+                                <span className="text-[10px] font-mono text-ink-muted bg-subtle px-1.5 py-0.5 rounded">
+                                  {linked.tickerOrIsin}
+                                </span>
+                              )}
+                              <span className="text-[10.5px] text-ink-muted">
+                                Direct Growth · {sip.fundCategory || 'Other'}
+                              </span>
+                            </div>
                           </div>
                         </td>
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-[13.5px] text-ink">{sip.title}</div>
-                          {linked && (
-                            <div className="inline-flex items-center gap-1 text-[11px] text-accent mt-0.5">
-                              <Link2 className="w-3 h-3" /> Syncs → {linked.assetName}
-                            </div>
+
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          {m ? (
+                            <>
+                              <div className="num text-[13px] font-medium text-ink">
+                                {formatQty(m.qty, linked.unitType || 'units')}
+                              </div>
+                              <div className="num text-[11px] text-ink-muted">
+                                {m.avgBuyPrice ? `Avg ${formatCurrency(m.avgBuyPrice)}` : 'Avg —'}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-ink-muted">Not linked</span>
                           )}
                         </td>
-                        <td className="py-3 px-3">
-                          <Badge tone="accent">{sip.fundCategory || 'Other'}</Badge>
+
+                        <td className="py-3 px-3 text-right num text-[13px] font-medium text-ink whitespace-nowrap">
+                          {m?.unitPrice ? formatCurrency(m.unitPrice) : '—'}
                         </td>
-                        <td className="py-3 px-3">
-                          <span className={`inline-flex px-2 py-0.5 rounded-md border text-[11px] font-medium ${brokerStyle}`}>
-                            {sip.broker || 'Groww'}
-                          </span>
+
+                        <td className="py-3 px-3 text-right num text-[13px] text-ink-secondary whitespace-nowrap">
+                          {m?.hasCostBasis ? formatCurrency(m.invested) : '—'}
                         </td>
-                        <td className="py-3 px-3">
-                          <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-secondary">
-                            <Landmark className="w-3.5 h-3.5 text-ink-muted" />
-                            {sip.bankAccountName || 'Bank'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">{renderStatus(sip)}</td>
+
                         <td className="py-3 px-3 text-right num text-[13.5px] font-semibold text-ink whitespace-nowrap">
-                          {formatCurrency(sip.amount)}
+                          {m ? formatCurrency(m.currentValue) : '—'}
                         </td>
+
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          {m?.hasCostBasis ? (
+                            <div className="inline-flex flex-col items-end">
+                              <span className={`num text-[13px] font-semibold ${isGain ? 'text-positive' : 'text-negative'}`}>
+                                {isGain ? '+' : '−'}{formatCurrency(Math.abs(m.pnl))}
+                              </span>
+                              <span
+                                className={`num text-[10.5px] font-semibold px-1.5 py-0.5 rounded leading-none mt-0.5 ${
+                                  isGain ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'
+                                }`}
+                              >
+                                {isGain ? '+' : ''}{m.pnlPct.toFixed(2)}%
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-ink-muted">—</span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex flex-col items-end gap-0.5">
+                            <span className="num text-[12.5px] font-bold text-accent">
+                              {formatCurrency(sip.amount)}
+                            </span>
+                            <span className="num text-[10.5px] text-ink-muted">
+                              Day {dayStr}
+                            </span>
+                          </div>
+                        </td>
+
                         <td className="py-3 pl-3 pr-5">
                           <div className="flex items-center justify-end gap-1.5">
                             {!isLogged && (
@@ -506,7 +675,7 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                                 leftIcon={CheckCircle2}
                                 onClick={() => handleClickConfirm(sip)}
                               >
-                                Confirm &amp; Log
+                                Confirm
                               </Button>
                             )}
                             <button
@@ -576,11 +745,21 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], o
                             </span>
                             {renderStatus(sip)}
                           </div>
-                          {linked && (
-                            <div className="inline-flex items-center gap-1 text-accent text-[11px] mt-1">
-                              <Link2 className="w-3 h-3" /> Syncs → {linked.assetName}
-                            </div>
-                          )}
+                          {linked && (() => {
+                            const lm = getHoldingMetrics(linked);
+                            const lg = lm.pnl >= 0;
+                            return (
+                              <div className="num text-[11px] text-ink-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span>{formatQty(lm.qty, linked.unitType || 'units')}</span>
+                                <span>Val <strong className="text-ink">{formatCurrency(lm.currentValue)}</strong></span>
+                                {lm.hasCostBasis && (
+                                  <span className={lg ? 'text-positive font-semibold' : 'text-negative font-semibold'}>
+                                    {lg ? '+' : '−'}{formatCurrency(Math.abs(lm.pnl))} ({lg ? '+' : ''}{lm.pnlPct.toFixed(1)}%)
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
                       <span className="num text-[15px] font-bold text-ink shrink-0">

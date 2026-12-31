@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="ai_voice_add"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ai_short"
+        android:shortcutLongLabel="@string/shortcut_ai_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.lifeos.app"
+            android:targetClass="com.lifeos.app.MainActivity"
+            android:data="https://lifeos-by-manthan.vercel.app/?action=ai" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="quick_expense"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_expense_short"
+        android:shortcutLongLabel="@string/shortcut_expense_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.lifeos.app"
+            android:targetClass="com.lifeos.app.MainActivity"
+            android:data="https://lifeos-by-manthan.vercel.app/?action=expense" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="quick_water"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_water_short"
+        android:shortcutLongLabel="@string/shortcut_water_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.lifeos.app"
+            android:targetClass="com.lifeos.app.MainActivity"
+            android:data="https://lifeos-by-manthan.vercel.app/?action=water250" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="daily_checkin"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_checkin_short"
+        android:shortcutLongLabel="@string/shortcut_checkin_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.lifeos.app"
+            android:targetClass="com.lifeos.app.MainActivity"
+            android:data="https://lifeos-by-manthan.vercel.app/?action=checkin" />
+    </shortcut>
+</shortcuts>

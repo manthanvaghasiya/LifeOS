@@ -27,7 +27,23 @@
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
 
+            <!-- Android Home-Screen Launcher Shortcuts -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
         </activity>
+
+        <!-- Play-Safe UPI / Bank Notification Draft Catcher (local on-device only until user confirms) -->
+        <service
+            android:name=".PaymentNotificationListenerService"
+            android:label="LifeOS UPI Draft Catcher"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Required Health Connect permission usage alias (Android 14+) -->
         <activity-alias

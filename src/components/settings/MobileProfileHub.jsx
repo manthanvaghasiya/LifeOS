@@ -17,6 +17,7 @@ import CalendarSettingsTab from './CalendarSettingsTab';
 import DataBackupTab from './DataBackupTab';
 import RemindersSettings from './RemindersSettings';
 import AiKeysSettings from './AiKeysSettings';
+import SecuritySettingsTab from './SecuritySettingsTab';
 
 const SHEET_TITLES = {
   reminders: 'Notifications & Reminders',
@@ -24,6 +25,7 @@ const SHEET_TITLES = {
   backup: 'Data & Backup',
   categories: 'Categories & Wallets',
   ai: 'AI Keys & Failover',
+  security: 'App Lock PIN & Security',
   profile: 'Security & Profile',
 };
 
@@ -328,8 +330,8 @@ const MobileProfileHub = ({
           <SettingsRow
             icon={Shield}
             iconTone="bg-[#FEF2F2] text-[#EF4444] dark:bg-rose-500/20 dark:text-rose-300"
-            label="Security & Profile"
-            onClick={() => openSheet('profile')}
+            label="App Lock PIN & Security"
+            onClick={() => openSheet('security')}
             right={<ChevronRight className="w-[18px] h-[18px] text-[#9CA3AF]" />}
           />
         </div>
@@ -359,6 +361,7 @@ const MobileProfileHub = ({
           {activeSheet === 'reminders' && <RemindersSettings />}
           {activeSheet === 'calendar' && <CalendarSettingsTab />}
           {activeSheet === 'ai' && <AiKeysSettings />}
+          {activeSheet === 'security' && <SecuritySettingsTab />}
           {activeSheet === 'backup' && (
             <DataBackupTab
               section="backup"

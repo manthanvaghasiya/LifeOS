@@ -12,6 +12,7 @@ import useCategories from '../../hooks/useCategories';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { getTodayStr, getHabitTrackingType } from '../../utils/habitUtils';
 import { Haptics } from '../../utils/haptics';
+import { findMerchantSuggestion, rememberMerchant } from '../../utils/merchantMemory';
 import { ResponsiveModal, SegmentedTabs, Button, Input, Select } from './ds';
 import ModalBottomSheet from './ModalBottomSheet';
 import QuickCaptureBar from './QuickCaptureBar';
@@ -87,6 +88,7 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
     () => isPhone && (!initialTab || initialTab === 'menu')
   );
   const [saving, setSaving] = useState(false);
+  const [merchantAutoTag, setMerchantAutoTag] = useState('');
 
   // Expense / Income state
   const [tx, setTx] = useState({
@@ -174,7 +176,7 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
     if (!tx.title.trim() || !numericAmount || numericAmount <= 0 || saving) return;
     setSaving(true);
     try {
-      const res = await API.post('/transactions', {
+      const payload = {
         title: tx.title.trim(),
         amount: numericAmount,
         type: tx.type,
@@ -183,8 +185,11 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
         paymentMode: tx.paymentMode,
         bankAccountName: tx.paymentMode === 'Bank' ? (tx.bankAccountName || bankAccounts[0] || null) : null,
         date: tx.date || todayStr,
-      });
+      };
+      const res = await API.post('/transactions', payload);
+      rememberMerchant(payload);
       toast.success(`${tx.type === 'income' ? 'Income' : 'Expense'} saved.`);
+      setMerchantAutoTag('');
       setTx({ ...tx, title: '', amount: '', date: todayStr });
       resetAndClose('transaction', res.data);
     } catch (err) {
@@ -592,9 +597,32 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
                       required
                       placeholder="e.g. Fuel, Grocery, Client payment"
                       value={tx.title}
-                      onChange={(e) => setTx((prev) => ({ ...prev, title: e.target.value }))}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const match = findMerchantSuggestion(val);
+                        if (match && match.category) {
+                          setTx((prev) => ({
+                            ...prev,
+                            title: val,
+                            category: match.category,
+                            scope: match.scope || prev.scope,
+                            paymentMode: match.paymentMode || prev.paymentMode,
+                            bankAccountName: match.paymentMode === 'Bank' && match.bankAccountName ? match.bankAccountName : prev.bankAccountName,
+                            amount: !prev.amount && match.amount ? String(match.amount) : prev.amount,
+                          }));
+                          setMerchantAutoTag(`${match.category} · ${match.paymentMode === 'Bank' ? (match.bankAccountName || 'Bank') : 'Cash'}`);
+                        } else {
+                          setTx((prev) => ({ ...prev, title: val }));
+                          if (merchantAutoTag) setMerchantAutoTag('');
+                        }
+                      }}
                       className="w-full h-12 px-4 rounded-2xl bg-surface border border-line text-[15px] text-ink placeholder:text-ink-muted outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 transition-all"
                     />
+                    {merchantAutoTag && (
+                      <span className="inline-block px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[10.5px] font-bold">
+                        Auto-filled · {merchantAutoTag}
+                      </span>
+                    )}
                   </div>
 
                   {/* Payment Mode + Date */}
@@ -931,11 +959,29 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
                   <Input
-                    label="Title"
+                    label={merchantAutoTag ? `Title · Auto (${merchantAutoTag})` : 'Title'}
                     required
                     placeholder="e.g. Petrol, Client payment, Grocery"
                     value={tx.title}
-                    onChange={(e) => setTx((prev) => ({ ...prev, title: e.target.value }))}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const match = findMerchantSuggestion(val);
+                      if (match && match.category) {
+                        setTx((prev) => ({
+                          ...prev,
+                          title: val,
+                          category: match.category,
+                          scope: match.scope || prev.scope,
+                          paymentMode: match.paymentMode || prev.paymentMode,
+                          bankAccountName: match.paymentMode === 'Bank' && match.bankAccountName ? match.bankAccountName : prev.bankAccountName,
+                          amount: !prev.amount && match.amount ? String(match.amount) : prev.amount,
+                        }));
+                        setMerchantAutoTag(`${match.category} · ${match.paymentMode === 'Bank' ? (match.bankAccountName || 'Bank') : 'Cash'}`);
+                      } else {
+                        setTx((prev) => ({ ...prev, title: val }));
+                        if (merchantAutoTag) setMerchantAutoTag('');
+                      }
+                    }}
                   />
                   <div className="grid grid-cols-2 gap-3">
                     <Input

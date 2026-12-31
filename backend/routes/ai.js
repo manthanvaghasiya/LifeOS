@@ -5,6 +5,8 @@ const { z } = require('zod');
 const User = require('../models/User');
 const Habit = require('../models/Habit');
 const Goal = require('../models/Goal');
+const KhataParty = require('../models/KhataParty');
+const Project = require('../models/Project');
 const { protect } = require('../middleware/authMiddleware');
 const {
   MODEL_CHAIN,
@@ -448,6 +450,287 @@ router.post('/quick-capture', protect, aiLimiter, async (req, res) => {
   } catch (err) {
     console.error('AI quick-capture error:', err.message);
     res.status(err.status || 500).json({ message: err.message || 'AI parsing failed.' });
+  }
+});
+
+// Multi-item Quick-Capture Zod schema (parses 1 sentence into 1–8 actions across LifeOS)
+const MultiItemSchema = z.object({
+  entityType: z.enum(['transaction', 'khata', 'task', 'habit', 'note']),
+  detectedLanguage: z.enum(['en', 'hi', 'hinglish', 'gu', 'mixed']).default('en'),
+  confidence: z.number().min(0).max(1).default(0.85),
+  summary: z.string().min(1).max(160),
+  transaction: z.object({
+    type: z.enum(['expense', 'income', 'transfer']),
+    scope: z.enum(['personal', 'business']),
+    amount: z.number().positive(),
+    title: z.string().min(1).max(160),
+    category: z.string().min(1).max(60),
+    paymentMode: z.enum(['Bank', 'Cash', 'Investment']),
+    bankAccountName: z.string().nullable(),
+    projectId: z.string().nullable().optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }).nullable().optional(),
+  khata: z.object({
+    partyId: z.string().nullable().optional(),
+    partyName: z.string().min(1).max(120),
+    entryType: z.enum(['receivable', 'payable', 'payment_in', 'payment_out']),
+    amount: z.number().positive(),
+    recordInFinance: z.boolean().default(true),
+    paymentMode: z.enum(['Bank', 'Cash']).default('Bank'),
+    bankAccountName: z.string().nullable().optional(),
+    note: z.string().max(200).optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }).nullable().optional(),
+  task: z.object({
+    title: z.string().min(1).max(200),
+    priority: z.enum(['High', 'Medium', 'Low']),
+    isUrgent: z.boolean(),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    dueTime: z.string().nullable().optional(),
+    linkedGoalId: z.string().nullable().optional(),
+  }).nullable().optional(),
+  habit: z.object({
+    habitId: z.string().nullable().optional(),
+    habitTitle: z.string().min(1).max(160),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    value: z.number().nullable().optional(),
+    text: z.string().max(300).optional(),
+    completed: z.boolean(),
+  }).nullable().optional(),
+  note: z.object({
+    title: z.string().min(1).max(160),
+    content: z.string().min(1).max(2000),
+    tags: z.array(z.string().max(30)).max(5).optional(),
+  }).nullable().optional(),
+});
+
+const MultiCaptureResponseSchema = z.object({
+  items: z.array(MultiItemSchema).min(1).max(8),
+});
+
+const MULTI_CAPTURE_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      description: '1 to 8 separate LifeOS actions extracted from the user sentence/voice note.',
+      items: {
+        type: 'object',
+        properties: {
+          entityType: { type: 'string', enum: ['transaction', 'khata', 'task', 'habit', 'note'] },
+          detectedLanguage: { type: 'string', enum: ['en', 'hi', 'hinglish', 'gu', 'mixed'] },
+          confidence: { type: 'number' },
+          summary: { type: 'string' },
+          transaction: {
+            type: ['object', 'null'],
+            properties: {
+              type: { type: 'string', enum: ['expense', 'income', 'transfer'] },
+              scope: { type: 'string', enum: ['personal', 'business'] },
+              amount: { type: 'number' },
+              title: { type: 'string' },
+              category: { type: 'string' },
+              paymentMode: { type: 'string', enum: ['Bank', 'Cash', 'Investment'] },
+              bankAccountName: { type: ['string', 'null'] },
+              projectId: { type: ['string', 'null'] },
+              date: { type: 'string' },
+            },
+            required: ['type', 'scope', 'amount', 'title', 'category', 'paymentMode', 'bankAccountName', 'date'],
+          },
+          khata: {
+            type: ['object', 'null'],
+            properties: {
+              partyId: { type: ['string', 'null'] },
+              partyName: { type: 'string' },
+              entryType: { type: 'string', enum: ['receivable', 'payable', 'payment_in', 'payment_out'] },
+              amount: { type: 'number' },
+              recordInFinance: { type: 'boolean' },
+              paymentMode: { type: 'string', enum: ['Bank', 'Cash'] },
+              bankAccountName: { type: ['string', 'null'] },
+              note: { type: 'string' },
+              date: { type: 'string' },
+            },
+            required: ['partyName', 'entryType', 'amount', 'recordInFinance', 'paymentMode', 'date'],
+          },
+          task: {
+            type: ['object', 'null'],
+            properties: {
+              title: { type: 'string' },
+              priority: { type: 'string', enum: ['High', 'Medium', 'Low'] },
+              isUrgent: { type: 'boolean' },
+              dueDate: { type: 'string' },
+              dueTime: { type: ['string', 'null'] },
+              linkedGoalId: { type: ['string', 'null'] },
+            },
+            required: ['title', 'priority', 'isUrgent', 'dueDate'],
+          },
+          habit: {
+            type: ['object', 'null'],
+            properties: {
+              habitId: { type: ['string', 'null'] },
+              habitTitle: { type: 'string' },
+              date: { type: 'string' },
+              value: { type: ['number', 'null'] },
+              text: { type: 'string' },
+              completed: { type: 'boolean' },
+            },
+            required: ['habitTitle', 'date', 'completed'],
+          },
+          note: {
+            type: ['object', 'null'],
+            properties: {
+              title: { type: 'string' },
+              content: { type: 'string' },
+              tags: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['title', 'content'],
+          },
+        },
+        required: ['entityType', 'detectedLanguage', 'confidence', 'summary'],
+      },
+    },
+  },
+  required: ['items'],
+};
+
+// 2b. MULTI-ITEM PARSER (splits 1 voice/text sentence into multiple Finance/Khata/Task/Habit/Note actions!)
+router.post('/multi-capture', protect, aiLimiter, async (req, res) => {
+  try {
+    const poolStatus = await getPoolStatus(req.user.id);
+    if (!poolStatus.configured) {
+      return res.status(503).json({
+        configured: false,
+        message: 'No Gemini API keys configured yet. Add one or more keys in Settings → AI Keys for auto-failover.',
+      });
+    }
+
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!rawText) {
+      return res.status(400).json({ message: 'Please enter or speak at least one item.' });
+    }
+    if (rawText.length > 1000) {
+      return res.status(400).json({ message: 'Input is too long (max 1000 characters).' });
+    }
+
+    const todayStr = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.contextDate) ? req.body.contextDate : getLocalToday();
+    const preferredMode = ['transaction', 'task', 'any'].includes(req.body?.preferredMode)
+      ? req.body.preferredMode
+      : 'any';
+
+    const [user, habits, goals, parties, projects] = await Promise.all([
+      User.findById(req.user.id).select('customCategories').lean(),
+      Habit.find({ user: req.user.id }).select('_id title trackingType dailyTarget unit').lean(),
+      Goal.find({ user: req.user.id, isCompleted: false }).select('_id title').lean(),
+      KhataParty.find({ user: req.user.id }).select('_id name partyType').lean(),
+      Project.find({ user: req.user.id, status: { $ne: 'completed' } }).select('_id name type').lean(),
+    ]);
+
+    const bankAccounts = user?.customCategories?.bankAccounts || [];
+    const expenseCategories = [
+      'Food', 'Shopping', 'Transport', 'Travel', 'Bills', 'Health',
+      'Education', 'Grocery', 'Entertainment', 'Fuel', 'Other',
+      ...(user?.customCategories?.expense || []),
+    ];
+    const incomeCategories = [
+      'Salary', 'Business', 'Freelance', 'Investment', 'Gift', 'Rental', 'Other',
+      ...(user?.customCategories?.income || []),
+    ];
+
+    const systemInstruction = [
+      'You are the ultra-fast multilingual Multi-Item Quick-Capture engine for LifeOS (an Indian personal & business OS).',
+      'Understand English, Hindi (Devanagari), Hinglish, Gujarati (script & Romanized), and mixed voice transcripts.',
+      `Today's local date (IST) is ${todayStr}. Resolve relative dates ("today", "tomorrow", "kal", "aaj", "aavti kale") accurately to YYYY-MM-DD.`,
+      'Split the input into 1 to 8 separate actionable items inside `items[]`. Each item must have exactly ONE matching sub-object populated (set the other 4 to null).',
+      preferredMode !== 'any'
+        ? `Hint: user opened from ${preferredMode} view; prefer "${preferredMode}" when genuinely ambiguous.`
+        : '',
+      'Rules for transaction:',
+      '- UPI, GPay, PhonePe, Paytm, ICICI, JIO, Kotak, HDFC, SBI, bank, card => paymentMode: "Bank". Cash, rokda, nagad => paymentMode: "Cash".',
+      '- Match bankAccountName to one of the user banks when mentioned (or default to first bank when paymentMode="Bank").',
+      '- If flat/home/interior/electrician/plumber/cement/construction/builder or a project name is mentioned, set projectId to the matching project ID below.',
+      `User bank accounts: ${bankAccounts.length ? bankAccounts.join(', ') : '(none)'}.`,
+      `Expense categories: ${[...new Set(expenseCategories)].join(', ')}.`,
+      `Income categories: ${[...new Set(incomeCategories)].join(', ')}.`,
+      `Active projects: ${projects.length ? projects.map((p) => `[id=${p._id}, name="${p.name}", type=${p.type}]`).join('; ') : '(none)'}.`,
+      'Rules for khata (use when user says khata/udhar/baki/gave to <person>/got from <person>/paid <party>):',
+      '- "gave 2000 to Ramesh khata" (udhar/receivable) => entryType: "receivable", recordInFinance: false unless "cash/icici/bank/paid" clearly happened.',
+      '- "got 5000 from Ramesh" / "Ramesh paid 5000 icici" => entryType: "payment_in", recordInFinance: true.',
+      '- "paid 3000 vendor X" => entryType: "payment_out", recordInFinance: true.',
+      '- "owe 1000 to X / baki" => entryType: "payable", recordInFinance: false.',
+      '- Match partyId from the user Khata parties below when similar; otherwise set partyId: null and put the clean partyName.',
+      `Khata parties: ${parties.length ? parties.map((p) => `[id=${p._id}, name="${p.name}", type=${p.partyType}]`).join('; ') : '(none)'}.`,
+      'Rules for task:',
+      '- Include dueTime (e.g., "11:00 AM") inside dueTime and task title when mentioned.',
+      '- Set isUrgent true only for urgent/asap/jaldi/turant.',
+      `Active goals: ${goals.length ? goals.map((g) => `[id=${g._id}, title="${g.title}"]`).join('; ') : '(none)'}.`,
+      'Rules for habit:',
+      `User habits: ${habits.length ? habits.map((h) => `[id=${h._id}, title="${h.title}", type=${h.trackingType}, target=${h.dailyTarget ?? 'none'}, unit="${h.unit || ''}"]`).join('; ') : '(none)'}.`,
+      'Rules for note:',
+      '- Memos, ideas, lead chat notes, reminders without task intent.',
+    ].filter(Boolean).join('\n');
+
+    const { result: interaction, model: usedModel } = await executeWithFailover(
+      req.user.id,
+      ({ ai, model }) =>
+        ai.interactions.create({
+          model,
+          store: false,
+          system_instruction: systemInstruction,
+          input: rawText,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: MULTI_CAPTURE_JSON_SCHEMA,
+          },
+        })
+    );
+
+    const outputText = interaction?.output_text;
+    if (!outputText) {
+      return res.status(502).json({ message: 'Gemini returned an empty response. Please try again.' });
+    }
+
+    let rawJson;
+    try {
+      rawJson = JSON.parse(outputText);
+    } catch {
+      return res.status(502).json({ message: 'Failed to decode structured JSON from Gemini.' });
+    }
+
+    const validated = MultiCaptureResponseSchema.safeParse(rawJson);
+    if (!validated.success) {
+      return res.status(502).json({
+        message: 'AI output did not match the expected multi-capture schema.',
+        issues: validated.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+      });
+    }
+
+    const validHabitIds = new Set(habits.map((h) => String(h._id)));
+    const validGoalIds = new Set(goals.map((g) => String(g._id)));
+    const validPartyIds = new Set(parties.map((p) => String(p._id)));
+    const validProjectIds = new Set(projects.map((p) => String(p._id)));
+
+    const items = validated.data.items.map((item) => {
+      if (item.habit?.habitId && !validHabitIds.has(item.habit.habitId)) item.habit.habitId = null;
+      if (item.task?.linkedGoalId && !validGoalIds.has(item.task.linkedGoalId)) item.task.linkedGoalId = null;
+      if (item.khata?.partyId && !validPartyIds.has(item.khata.partyId)) item.khata.partyId = null;
+      if (item.transaction?.projectId && !validProjectIds.has(item.transaction.projectId)) item.transaction.projectId = null;
+      if (item.transaction?.paymentMode === 'Bank' && !item.transaction.bankAccountName && bankAccounts.length > 0) {
+        item.transaction.bankAccountName = bankAccounts[0];
+      }
+      if (item.khata?.paymentMode === 'Bank' && !item.khata.bankAccountName && bankAccounts.length > 0) {
+        item.khata.bankAccountName = bankAccounts[0];
+      }
+      return item;
+    });
+
+    res.json({
+      configured: true,
+      model: usedModel || MODEL_ID,
+      items,
+    });
+  } catch (err) {
+    console.error('AI multi-capture error:', err.message);
+    res.status(err.status || 500).json({ message: err.message || 'AI multi-parsing failed.' });
   }
 });
 

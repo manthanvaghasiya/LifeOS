@@ -7,7 +7,7 @@ const Asset = require('../models/Asset');
 const { protect } = require('../middleware/authMiddleware');
 
 const VALID_KINDS = ['sip', 'bill', 'subscription', 'income'];
-const VALID_FUND_CATEGORIES = ['Index', 'Mid-Cap', 'Flexi-Cap', 'Small-Cap', 'Liquid Fund', 'Gold/Silver ETF', 'Debt', 'Other'];
+const VALID_FUND_CATEGORIES = ['Index', 'Large-Cap', 'Mid-Cap', 'Flexi-Cap', 'Small-Cap', 'Liquid Fund', 'Gold/Silver ETF', 'Debt', 'Other'];
 const VALID_BROKERS = ['Groww', 'ICICI Direct', 'Other'];
 const MONTH_REGEX = /^\d{4}-\d{2}$/;
 
