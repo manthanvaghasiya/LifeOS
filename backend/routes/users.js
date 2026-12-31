@@ -34,6 +34,13 @@ router.put('/profile', protect, async (req, res) => {
     user.name = req.body.name || user.name;
     user.email = req.body.email || user.email;
 
+    if (typeof req.body.avatar === 'string') {
+      const val = req.body.avatar.trim();
+      if (val === '' || (val.startsWith('data:image/') && val.length <= 350000) || /^https?:\/\//i.test(val)) {
+        user.avatar = val;
+      }
+    }
+
     if (req.body.password) {
       const salt = await bcrypt.genSalt(10);
       user.password = await bcrypt.hash(req.body.password, salt);
@@ -44,6 +51,10 @@ router.put('/profile', protect, async (req, res) => {
       _id: updatedUser._id,
       name: updatedUser.name,
       email: updatedUser.email,
+      avatar: updatedUser.avatar || '',
+      level: updatedUser.level,
+      currentXP: updatedUser.currentXP,
+      requiredXP: updatedUser.requiredXP,
       token: req.headers.authorization.split(' ')[1] // Keep same token
     });
   } catch (err) { res.status(500).json({ message: 'Update failed' }); }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
-import { LayoutGrid, Repeat, Coins, TrendingUp, Plus } from 'lucide-react';
+import { LayoutGrid, Repeat, Coins, TrendingUp, Plus, Upload, RefreshCw } from 'lucide-react';
 import API from '../services/api';
 import useAssets from '../hooks/useAssets';
 import useCategories from '../hooks/useCategories';
@@ -17,6 +17,7 @@ import IpoTrackerTab from '../components/assets/IpoTrackerTab';
 import HoldingModal from '../components/assets/HoldingModal';
 import UpdatePriceModal from '../components/assets/UpdatePriceModal';
 import PriceHistoryModal from '../components/assets/PriceHistoryModal';
+import ImportHoldingsModal from '../components/assets/ImportHoldingsModal';
 
 const TABS = [
   { id: 'holdings', label: 'Holdings', mobileLabel: 'Holdings', icon: LayoutGrid },
@@ -28,7 +29,10 @@ const TABS = [
 const AssetWatcher = () => {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { assets, addAsset, updateAsset, updateAssetPrice, replaceAsset, removeAsset, loading } = useAssets();
+  const {
+    assets, addAsset, updateAsset, updateAssetPrice, replaceAsset, removeAsset,
+    importAssets, refreshPrices, loading,
+  } = useAssets();
   const { bankAccounts } = useCategories();
 
   const rawTab = searchParams.get('tab');
@@ -40,6 +44,8 @@ const AssetWatcher = () => {
   const [holdingModal, setHoldingModal] = useState({ open: false, asset: null, presetClass: null });
   const [priceAsset, setPriceAsset] = useState(null);
   const [historyAsset, setHistoryAsset] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [refreshingPrices, setRefreshingPrices] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +82,55 @@ const AssetWatcher = () => {
     toast[ok ? 'success' : 'error'](ok ? 'Holding deleted.' : 'Failed to delete holding.');
   };
 
+  const handleImportHoldings = async (payload) => {
+    try {
+      const res = await importAssets(payload);
+      const { imported = 0, updated = 0, skipped = 0 } = res || {};
+      const parts = [];
+      if (imported) parts.push(`${imported} added`);
+      if (updated) parts.push(`${updated} updated`);
+      if (skipped) parts.push(`${skipped} skipped`);
+      toast.success(parts.length ? `Import complete: ${parts.join(' · ')}` : 'No changes needed.');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not import holdings.');
+      return false;
+    }
+  };
+
+  const handleImportIpos = async (iposList) => {
+    try {
+      const res = await API.post('/ipos/import', { ipos: iposList });
+      if (Array.isArray(res.data?.ipos)) setIpos(res.data.ipos);
+      const { imported = 0, updated = 0 } = res.data || {};
+      toast.success(`Realized IPOs saved: ${imported} added · ${updated} updated`);
+      setActiveTab('ipos');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not import realized IPOs.');
+      return false;
+    }
+  };
+
+  const handleRefreshPrices = async () => {
+    if (assets.length === 0) {
+      toast.info('Import or add holdings first to refresh live prices.');
+      return;
+    }
+    setRefreshingPrices(true);
+    Haptics.light();
+    try {
+      const res = await refreshPrices();
+      const { updated = 0, unchanged = 0, failed = 0 } = res || {};
+      const msg = `Live prices: ${updated} updated · ${unchanged} unchanged${failed ? ` · ${failed} unmatched` : ''}`;
+      toast[updated > 0 || failed === 0 ? 'success' : 'info'](msg);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not refresh live prices.');
+    } finally {
+      setRefreshingPrices(false);
+    }
+  };
+
   if (loading) return <AssetSkeleton />;
 
   const openAdd = (presetClass = null) => setHoldingModal({ open: true, asset: null, presetClass });
@@ -86,13 +141,57 @@ const AssetWatcher = () => {
       <PageHeader
         eyebrow="Wealth · Investments"
         title="Portfolio, SIPs & IPOs"
-        subtitle="Multi-broker holdings, recurring SIP schedules, metals hedge, and Mainboard IPO tracking (manual prices)."
+        subtitle="Groww & ICICI Direct CSV import with free live AMFI NAV & NSE/BSE price refresh."
+        secondaryActions={
+          <div className="hidden sm:flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={RefreshCw}
+              loading={refreshingPrices}
+              onClick={handleRefreshPrices}
+            >
+              Refresh Prices
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={Upload}
+              onClick={() => setImportOpen(true)}
+            >
+              Import CSV
+            </Button>
+          </div>
+        }
         primaryAction={
           <Button leftIcon={Plus} onClick={() => openAdd(activeTab === 'metals' ? 'Gold ETF' : null)}>
             Add Holding
           </Button>
         }
       />
+
+      {/* Compact mobile sync/import bar */}
+      <div className="sm:hidden grid grid-cols-2 gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          leftIcon={RefreshCw}
+          loading={refreshingPrices}
+          onClick={handleRefreshPrices}
+          className="w-full"
+        >
+          Refresh Prices
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          leftIcon={Upload}
+          onClick={() => setImportOpen(true)}
+          className="w-full"
+        >
+          Import CSV
+        </Button>
+      </div>
 
       <InvestorKpiStrip assets={assets} sips={sips} ipos={ipos} />
 
@@ -176,6 +275,12 @@ const AssetWatcher = () => {
       />
       <UpdatePriceModal asset={priceAsset} onClose={() => setPriceAsset(null)} onSave={handleSavePrice} />
       <PriceHistoryModal asset={historyAsset} onClose={() => setHistoryAsset(null)} />
+      <ImportHoldingsModal
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImport={handleImportHoldings}
+        onImportIpos={handleImportIpos}
+      />
     </PageContainer>
   );
 };

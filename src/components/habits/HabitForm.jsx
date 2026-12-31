@@ -34,6 +34,7 @@ const HabitForm = ({
   editId,
   cancelEdit,
   submitting,
+  compact = false,
 }) => {
   const currentTypeConfig = TRACKING_TYPES.find((t) => t.id === trackingType) || TRACKING_TYPES[0];
   const needsDailyGoal = trackingType === 'target' || trackingType === 'limit';
@@ -53,13 +54,13 @@ const HabitForm = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className={compact ? 'space-y-3' : 'space-y-4'}>
       {/* Tracking Mode Selector */}
       <div>
         <label className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1.5">
           Tracking Style
         </label>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-1.5">
           {TRACKING_TYPES.map((item) => {
             const Icon = TYPE_ICONS[item.id];
             const isActive = trackingType === item.id;
@@ -69,14 +70,14 @@ const HabitForm = ({
                 type="button"
                 onClick={() => handleSelectType(item.id)}
                 aria-pressed={isActive}
-                className={`min-h-[52px] lg:min-h-0 flex items-start gap-2.5 p-2.5 rounded-2xl lg:rounded-xl border text-left transition-all duration-150 active:scale-[0.98] ${
+                className={`${compact ? 'p-2 rounded-xl gap-2' : 'min-h-[52px] lg:min-h-0 p-2.5 rounded-2xl lg:rounded-xl gap-2.5'} flex items-start border text-left transition-all duration-150 active:scale-[0.98] ${
                   isActive
                     ? 'bg-accent-soft border-accent/45 text-accent shadow-xs'
                     : 'bg-subtle border-line text-ink-secondary hover:border-accent/30 hover:text-ink'
                 }`}
               >
                 <span
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                  className={`${compact ? 'w-6 h-6' : 'w-7 h-7'} rounded-lg flex items-center justify-center shrink-0 ${
                     isActive ? 'bg-accent text-white' : 'bg-surface border border-line text-ink-muted'
                   }`}
                 >
@@ -84,19 +85,21 @@ const HabitForm = ({
                 </span>
                 <div className="min-w-0">
                   <div
-                    className={`text-[12px] font-semibold leading-tight ${
+                    className={`${compact ? 'text-[11.5px]' : 'text-[12px]'} font-semibold leading-tight ${
                       isActive ? 'text-accent' : 'text-ink'
                     }`}
                   >
                     {item.label}
                   </div>
-                  <div
-                    className={`text-[10.5px] leading-tight mt-0.5 truncate ${
-                      isActive ? 'text-accent/80' : 'text-ink-muted'
-                    }`}
-                  >
-                    {item.hint}
-                  </div>
+                  {!compact && (
+                    <div
+                      className={`text-[10.5px] leading-tight mt-0.5 truncate ${
+                        isActive ? 'text-accent/80' : 'text-ink-muted'
+                      }`}
+                    >
+                      {item.hint}
+                    </div>
+                  )}
                 </div>
               </button>
             );

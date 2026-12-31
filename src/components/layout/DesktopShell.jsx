@@ -233,6 +233,7 @@ const DesktopShell = ({ onQuickAdd }) => {
   const xpPct = Math.min(100, Math.round((currentXP / requiredXP) * 100));
   const userName = user?.name && user.name !== 'User' ? user.name.trim() : 'Account';
   const userEmail = user?.email || '';
+  const userAvatar = user?.avatar || '';
   const userInitial = userName.charAt(0).toUpperCase();
   const isSettingsActive = location.pathname.startsWith('/settings');
   const isRemindersActive = isSettingsActive && currentTab === 'reminders';
@@ -419,13 +420,17 @@ const DesktopShell = ({ onQuickAdd }) => {
               aria-label="Open profile menu"
               aria-expanded={profileOpen}
               title={`${userName} · Lv ${level}`}
-              className={`h-9 pl-1 pr-2.5 rounded-full border inline-flex items-center gap-2 transition-all duration-150 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${profileOpen
+              className={`h-9 w-9 p-0 justify-center 2xl:w-auto 2xl:pl-1 2xl:pr-3 rounded-full border inline-flex items-center gap-2 transition-all duration-150 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${profileOpen
                 ? 'bg-accent-soft border-accent/35 text-ink'
                 : 'bg-surface border-line/90 hover:border-accent/40 text-ink'
                 }`}
             >
-              <span className="w-7 h-7 rounded-full bg-accent text-white text-[12px] font-bold inline-flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(37,99,235,0.28)]">
-                {userInitial}
+              <span className="w-7 h-7 rounded-full bg-accent text-white text-[12px] font-bold inline-flex items-center justify-center shrink-0 overflow-hidden shadow-[0_2px_8px_rgba(37,99,235,0.28)]">
+                {userAvatar ? (
+                  <img src={userAvatar} alt={userName} className="w-full h-full object-cover" />
+                ) : (
+                  userInitial
+                )}
               </span>
               <span className="hidden 2xl:inline text-[12.5px] font-semibold max-w-[100px] truncate">
                 {userName.split(' ')[0]}
@@ -446,8 +451,12 @@ const DesktopShell = ({ onQuickAdd }) => {
                   {/* User Summary + XP Mini-Bar */}
                   <div className="px-3 py-2.5 rounded-xl bg-subtle/75 border border-line/60 mb-1.5">
                     <div className="flex items-center gap-2.5">
-                      <span className="w-9 h-9 rounded-xl bg-accent text-white text-[14px] font-bold inline-flex items-center justify-center shrink-0">
-                        {userInitial}
+                      <span className="w-9 h-9 rounded-full bg-accent text-white text-[14px] font-bold inline-flex items-center justify-center shrink-0 overflow-hidden">
+                        {userAvatar ? (
+                          <img src={userAvatar} alt={userName} className="w-full h-full object-cover" />
+                        ) : (
+                          userInitial
+                        )}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="text-[13px] font-bold text-ink truncate">{userName}</div>

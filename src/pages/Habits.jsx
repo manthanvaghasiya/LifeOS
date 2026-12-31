@@ -103,6 +103,14 @@ const Habits = () => {
     setTrackingType('boolean');
     setDailyTarget('');
     setUnit('');
+    if (window.innerWidth >= 1024 && desktopView === 'grid') {
+      const el = document.getElementById('habit-title-input');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus();
+        return;
+      }
+    }
     setShowHabitModal(true);
   };
 
@@ -143,6 +151,14 @@ const Habits = () => {
     setDailyTarget(habit.dailyTarget !== null && habit.dailyTarget !== undefined ? String(habit.dailyTarget) : '');
     setUnit(habit.unit || '');
     setEditId(habit._id);
+    if (window.innerWidth >= 1024 && desktopView === 'grid') {
+      const el = document.getElementById('habit-title-input');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus();
+        return;
+      }
+    }
     setShowHabitModal(true);
   };
 
@@ -408,18 +424,51 @@ const Habits = () => {
               </div>
             </div>
 
-            <HabitGrid
-              habits={habits}
-              weekDays={weekDays}
-              today={today}
-              handlePrevWeek={handlePrevWeek}
-              handleNextWeek={handleNextWeek}
-              toggleHabitDate={toggleHabitDate}
-              openLogModal={(habit, date) => setActiveLog({ habit, date })}
-              handleEdit={handleEdit}
-              deleteHabit={deleteHabit}
-              onNewHabit={openNewHabitModal}
-            />
+            <div className="flex items-start gap-4">
+              {/* Inline New / Edit Habit Form Card */}
+              <Card className="w-[310px] xl:w-[330px] shrink-0 p-4 sticky top-20">
+                <div className="mb-3">
+                  <h3 className="text-[15px] font-bold text-ink leading-tight">
+                    {editId ? 'Update Habit' : 'New Habit'}
+                  </h3>
+                  <p className="text-[11.5px] text-ink-muted mt-0.5">
+                    {editId ? 'Edit target, style, or title.' : 'Add a daily check-in, target, or limit.'}
+                  </p>
+                </div>
+                <HabitForm
+                  handleSubmit={handleSubmit}
+                  newHabit={newHabit}
+                  setNewHabit={setNewHabit}
+                  newTarget={newTarget}
+                  setNewTarget={setNewTarget}
+                  trackingType={trackingType}
+                  setTrackingType={setTrackingType}
+                  dailyTarget={dailyTarget}
+                  setDailyTarget={setDailyTarget}
+                  unit={unit}
+                  setUnit={setUnit}
+                  editId={editId}
+                  cancelEdit={resetForm}
+                  submitting={submitting}
+                  compact
+                />
+              </Card>
+
+              <div className="flex-1 min-w-0">
+                <HabitGrid
+                  habits={habits}
+                  weekDays={weekDays}
+                  today={today}
+                  handlePrevWeek={handlePrevWeek}
+                  handleNextWeek={handleNextWeek}
+                  toggleHabitDate={toggleHabitDate}
+                  openLogModal={(habit, date) => setActiveLog({ habit, date })}
+                  handleEdit={handleEdit}
+                  deleteHabit={deleteHabit}
+                  onNewHabit={openNewHabitModal}
+                />
+              </div>
+            </div>
           </>
         )}
 

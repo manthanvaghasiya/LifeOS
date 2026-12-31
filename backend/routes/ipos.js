@@ -47,6 +47,76 @@ router.get('/', protect, async (req, res) => {
   }
 });
 
+// 1B. BULK IMPORT REALIZED IPOs / TRADES (e.g. from ICICI Direct EQProfitLossDetails .xls)
+router.post('/import', protect, async (req, res) => {
+  try {
+    const items = Array.isArray(req.body?.ipos) ? req.body.ipos : [];
+    if (items.length === 0) {
+      return res.status(400).json({ message: 'No realized trades provided to import.' });
+    }
+    if (items.length > 200) {
+      return res.status(400).json({ message: 'Please import up to 200 items at a time.' });
+    }
+
+    let imported = 0;
+    let updated = 0;
+    for (const item of items) {
+      const companyName = String(item?.companyName || '').trim().slice(0, 120);
+      if (!companyName) continue;
+      const broker = VALID_BROKERS.includes(item?.broker) ? item.broker : 'ICICI Direct';
+      const applicationRef = String(item?.applicationRef || '').trim().toUpperCase().slice(0, 80);
+      const lotSize = Math.max(0, Number(item?.lotSize) || 0);
+      const bidPrice = Math.max(0, Number(item?.bidPrice) || 0);
+      const amountBlocked = Math.max(0, Number(item?.amountBlocked) || 0);
+      const listingPrice = item?.listingPrice !== null && item?.listingPrice !== undefined && item?.listingPrice !== ''
+        ? Number(item.listingPrice)
+        : null;
+      const realizedGainLoss = item?.realizedGainLoss !== null && item?.realizedGainLoss !== undefined && item?.realizedGainLoss !== ''
+        ? Number(item.realizedGainLoss)
+        : null;
+
+      const filter = applicationRef
+        ? { user: req.user.id, applicationRef, broker }
+        : { user: req.user.id, companyName, broker };
+
+      const existing = await Ipo.findOne(filter);
+      const fields = {
+        user: req.user.id,
+        companyName,
+        issueType: VALID_ISSUE_TYPES.includes(item?.issueType) ? item.issueType : 'Mainboard',
+        status: 'Listed',
+        allotmentDate: item?.allotmentDate ? new Date(item.allotmentDate) : null,
+        listingDate: item?.listingDate ? new Date(item.listingDate) : null,
+        lotSize,
+        lotsApplied: 1,
+        bidPrice,
+        amountBlocked,
+        mandateStatus: 'Debited',
+        broker,
+        applicantName: String(item?.applicantName || 'Self').trim().slice(0, 60) || 'Self',
+        applicationRef,
+        listingPrice,
+        realizedGainLoss,
+        notes: String(item?.notes || '').trim().slice(0, 400),
+      };
+
+      if (existing) {
+        Object.assign(existing, fields);
+        await existing.save();
+        updated++;
+      } else {
+        await Ipo.create(fields);
+        imported++;
+      }
+    }
+
+    const ipos = await Ipo.find({ user: req.user.id }).sort({ createdAt: -1 });
+    res.json({ imported, updated, ipos });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // 2. CREATE IPO
 router.post('/', protect, async (req, res) => {
   try {

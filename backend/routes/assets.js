@@ -3,6 +3,7 @@ const router = express.Router();
 const Asset = require('../models/Asset');
 const RecurringItem = require('../models/RecurringItem');
 const { protect } = require('../middleware/authMiddleware');
+const { fetchLiveAssetPrice, mapWithConcurrency } = require('../services/marketPrices');
 
 const VALID_ASSET_CLASSES = ['Equity', 'Mutual Fund', 'Gold ETF', 'Silver ETF', 'Index Fund', 'Liquid Fund', 'Physical Gold', 'Other'];
 const VALID_SUB_CATEGORIES = ['Index', 'Mid-Cap', 'Flexi-Cap', 'Small-Cap', 'Sectoral', 'Liquid', 'Large-Cap', 'Other'];
@@ -118,6 +119,221 @@ router.post('/', protect, async (req, res) => {
     } catch (err) {
         console.error('Error creating asset:', err.message);
         res.status(500).json({ message: 'Server Error' });
+    }
+});
+
+const normalizeKey = (s) =>
+    String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// @route   POST /api/assets/import
+// @desc    Bulk upsert holdings imported from Groww / ICICI Direct / generic CSV
+// @access  Private
+router.post('/import', protect, async (req, res) => {
+    try {
+        const rawHoldings = Array.isArray(req.body?.holdings) ? req.body.holdings : [];
+        const brokerFallback = VALID_BROKERS.includes(req.body?.brokerFallback) ? req.body.brokerFallback : 'Other';
+
+        if (rawHoldings.length === 0) {
+            return res.status(400).json({ message: 'No holdings provided to import.' });
+        }
+        if (rawHoldings.length > 500) {
+            return res.status(400).json({ message: 'Please import up to 500 holdings at a time.' });
+        }
+
+        const existingAssets = await Asset.find({ user: req.user._id });
+        const byTickerBroker = new Map();
+        const byNameBroker = new Map();
+
+        const indexAsset = (doc) => {
+            const b = doc.broker || 'Other';
+            const t = String(doc.tickerOrIsin || '').trim().toUpperCase();
+            if (t) byTickerBroker.set(`${b}::${t}`, doc);
+            const n = normalizeKey(doc.assetName);
+            if (n) byNameBroker.set(`${b}::${n}`, doc);
+        };
+        existingAssets.forEach(indexAsset);
+
+        let imported = 0;
+        let updated = 0;
+        let skipped = 0;
+
+        for (const row of rawHoldings) {
+            const assetName = String(row?.assetName || '').trim().slice(0, 120);
+            if (!assetName) {
+                skipped++;
+                continue;
+            }
+
+            const broker = VALID_BROKERS.includes(row?.broker) ? row.broker : brokerFallback;
+            const assetClass = VALID_ASSET_CLASSES.includes(row?.assetClass) ? row.assetClass : 'Equity';
+            const subCategory = VALID_SUB_CATEGORIES.includes(row?.subCategory) ? row.subCategory : 'Other';
+            const unitType = VALID_UNIT_TYPES.includes(row?.unitType)
+                ? row.unitType
+                : (['Mutual Fund', 'Index Fund', 'Liquid Fund'].includes(assetClass) ? 'units' : 'shares');
+            const tickerOrIsin = typeof row?.tickerOrIsin === 'string'
+                ? row.tickerOrIsin.trim().toUpperCase().slice(0, 40)
+                : '';
+
+            const match =
+                (tickerOrIsin && byTickerBroker.get(`${broker}::${tickerOrIsin}`)) ||
+                byNameBroker.get(`${broker}::${normalizeKey(assetName)}`) ||
+                null;
+
+            if (match) {
+                const prevValue = match.currentValue;
+                const prevUnit = match.unitPrice;
+                const computed = computeHoldingNumbers({
+                    ...row,
+                    useDirectValue: row?.unitPrice === undefined || row?.unitPrice === null || row?.unitPrice === '',
+                }, match);
+
+                match.assetName = assetName;
+                match.assetClass = assetClass;
+                match.category = assetClass;
+                if (subCategory !== 'Other') match.subCategory = subCategory;
+                match.unitType = unitType;
+                if (tickerOrIsin && !match.tickerOrIsin) match.tickerOrIsin = tickerOrIsin;
+                if (typeof row?.notes === 'string' && row.notes.trim()) {
+                    match.notes = row.notes.trim().slice(0, 300);
+                }
+                match.quantity = computed.quantity;
+                match.avgBuyPrice = computed.avgBuyPrice;
+                match.unitPrice = computed.unitPrice;
+                match.investedAmount = computed.investedAmount;
+                match.currentValue = computed.currentValue;
+
+                if (match.currentValue !== prevValue || match.unitPrice !== prevUnit) {
+                    match.priceHistory.push({
+                        date: new Date(),
+                        recordedPrice: match.currentValue,
+                        unitPrice: match.unitPrice,
+                    });
+                }
+                await match.save();
+                indexAsset(match);
+                updated++;
+            } else {
+                const computed = computeHoldingNumbers({
+                    ...row,
+                    useDirectValue: row?.unitPrice === undefined || row?.unitPrice === null || row?.unitPrice === '',
+                });
+                const created = await Asset.create({
+                    user: req.user._id,
+                    assetName,
+                    category: assetClass,
+                    assetClass,
+                    subCategory,
+                    broker,
+                    tickerOrIsin,
+                    unitType,
+                    avgBuyPrice: computed.avgBuyPrice,
+                    unitPrice: computed.unitPrice,
+                    investedAmount: computed.investedAmount,
+                    currentValue: computed.currentValue,
+                    quantity: computed.quantity,
+                    notes: typeof row?.notes === 'string' ? row.notes.trim().slice(0, 300) : '',
+                    priceHistory: [
+                        {
+                            date: new Date(),
+                            recordedPrice: computed.currentValue,
+                            unitPrice: computed.unitPrice,
+                        },
+                    ],
+                });
+                indexAsset(created);
+                imported++;
+            }
+        }
+
+        const assets = await Asset.find({ user: req.user._id }).sort({ createdAt: -1 });
+        res.json({ imported, updated, skipped, assets });
+    } catch (err) {
+        console.error('Error importing holdings:', err.message);
+        res.status(500).json({ message: 'Import failed: ' + err.message });
+    }
+});
+
+// @route   POST /api/assets/refresh-prices
+// @desc    Refresh live NAV (AMFI mfapi.in) & NSE/BSE prices (Yahoo Finance) for user holdings
+// @access  Private
+router.post('/refresh-prices', protect, async (req, res) => {
+    try {
+        const assetIds = Array.isArray(req.body?.assetIds) ? req.body.assetIds.filter(Boolean) : null;
+        const filter = { user: req.user._id };
+        if (assetIds && assetIds.length > 0) filter._id = { $in: assetIds };
+
+        const holdings = await Asset.find(filter);
+        if (holdings.length === 0) {
+            return res.json({ updated: 0, unchanged: 0, failed: 0, details: [], assets: [] });
+        }
+
+        let updated = 0;
+        let unchanged = 0;
+        let failed = 0;
+
+        const details = await mapWithConcurrency(holdings, 4, async (asset) => {
+            if ((asset.assetClass || asset.category) === 'Physical Gold') {
+                unchanged++;
+                return { id: asset._id, assetName: asset.assetName, status: 'skipped', reason: 'Manual price (Physical Gold)' };
+            }
+            if (!(Number(asset.quantity) > 0)) {
+                failed++;
+                return { id: asset._id, assetName: asset.assetName, status: 'skipped', reason: 'Quantity is 0' };
+            }
+
+            const quote = await fetchLiveAssetPrice(asset);
+            if (!quote || !Number.isFinite(quote.price) || quote.price <= 0) {
+                failed++;
+                return { id: asset._id, assetName: asset.assetName, status: 'not_found', reason: 'No matching symbol/NAV found' };
+            }
+
+            const nextUnit = round4(quote.price);
+            const nextValue = round2(asset.quantity * nextUnit);
+            const changed = nextUnit !== asset.unitPrice || nextValue !== asset.currentValue;
+
+            if (!asset.tickerOrIsin && quote.symbol) {
+                asset.tickerOrIsin = String(quote.symbol).toUpperCase().slice(0, 40);
+            }
+
+            if (changed) {
+                asset.unitPrice = nextUnit;
+                asset.currentValue = nextValue;
+                asset.priceHistory.push({
+                    date: new Date(),
+                    recordedPrice: nextValue,
+                    unitPrice: nextUnit,
+                });
+                await asset.save();
+                updated++;
+                return {
+                    id: asset._id,
+                    assetName: asset.assetName,
+                    status: 'updated',
+                    price: nextUnit,
+                    source: quote.source,
+                    symbol: quote.symbol,
+                    asOf: quote.asOf,
+                };
+            }
+
+            if (asset.isModified()) await asset.save();
+            unchanged++;
+            return {
+                id: asset._id,
+                assetName: asset.assetName,
+                status: 'unchanged',
+                price: nextUnit,
+                source: quote.source,
+                symbol: quote.symbol,
+                asOf: quote.asOf,
+            };
+        });
+
+        const assets = await Asset.find({ user: req.user._id }).sort({ createdAt: -1 });
+        res.json({ updated, unchanged, failed, details, assets });
+    } catch (err) {
+        console.error('Error refreshing live asset prices:', err.message);
+        res.status(500).json({ message: 'Failed to refresh live prices.' });
     }
 });
 

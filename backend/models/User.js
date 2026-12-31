@@ -4,6 +4,7 @@ const UserSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 100 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 160 },
   password: { type: String, required: true },
+  avatar: { type: String, default: '', maxlength: 350000 },
 
   // --- GAMIFICATION STATS ---
   level: { type: Number, default: 1, min: 1 },

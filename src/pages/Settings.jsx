@@ -92,6 +92,7 @@ const Settings = () => {
   useEffect(() => {
     if (user) {
       setFormData((prev) => ({ ...prev, name: user.name || '', email: user.email || '' }));
+      setImagePreview((prev) => (prev && prev.startsWith('data:image/') ? prev : user.avatar || null));
     }
   }, [user]);
 
@@ -101,7 +102,31 @@ const Settings = () => {
 
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
-    if (file) setImagePreview(URL.createObjectURL(file));
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please pick an image file.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+        setImagePreview(dataUrl);
+      };
+      img.onerror = () => toast.error('Could not read that image.');
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleUpdate = async (e) => {
@@ -116,7 +141,11 @@ const Settings = () => {
     }
     setSaving(true);
     try {
-      const res = await API.put('/users/profile', formData);
+      const payload = {
+        ...formData,
+        ...(imagePreview !== null ? { avatar: imagePreview } : {}),
+      };
+      const res = await API.put('/users/profile', payload);
       if (res.data) {
         login(res.data.token, res.data);
         toast.success('Profile updated.');
@@ -232,16 +261,18 @@ const Settings = () => {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="relative w-14 h-14 rounded-full bg-accent-soft text-accent font-semibold text-lg flex items-center justify-center overflow-hidden shrink-0 border border-line"
+                      className="relative w-14 h-14 rounded-full shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                       aria-label="Change avatar"
                     >
-                      {imagePreview ? (
-                        <img src={imagePreview} alt="Avatar" className="w-full h-full object-cover" />
-                      ) : (
-                        <span>{(user?.name || 'U').charAt(0).toUpperCase()}</span>
-                      )}
-                      <span className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-surface border border-line flex items-center justify-center">
-                        <Camera className="w-2.5 h-2.5 text-ink-secondary" />
+                      <span className="w-full h-full rounded-full bg-accent-soft text-accent font-semibold text-lg flex items-center justify-center overflow-hidden border border-line">
+                        {imagePreview ? (
+                          <img src={imagePreview} alt="Avatar" className="w-full h-full object-cover" />
+                        ) : (
+                          <span>{(user?.name || 'U').charAt(0).toUpperCase()}</span>
+                        )}
+                      </span>
+                      <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-surface border border-line shadow-xs flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Camera className="w-3 h-3 text-ink-secondary" />
                       </span>
                     </button>
                     <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />

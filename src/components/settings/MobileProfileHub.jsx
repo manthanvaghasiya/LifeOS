@@ -385,16 +385,18 @@ const MobileProfileHub = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="relative w-14 h-14 rounded-full bg-[#EEF2FF] text-[#5B67F1] font-bold text-lg flex items-center justify-center overflow-hidden shrink-0 border border-white"
+                  className="relative w-14 h-14 rounded-full shrink-0"
                   aria-label="Change avatar"
                 >
-                  {avatarSrc ? (
-                    <img src={avatarSrc} alt="Avatar" className="w-full h-full object-cover" />
-                  ) : (
-                    <span>{userInitial}</span>
-                  )}
-                  <span className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-white border border-[#EEF0F6] flex items-center justify-center">
-                    <Camera className="w-2.5 h-2.5 text-[#1A2138]" />
+                  <span className="w-full h-full rounded-full bg-[#EEF2FF] text-[#5B67F1] font-bold text-lg flex items-center justify-center overflow-hidden border-2 border-white shadow-xs">
+                    {avatarSrc ? (
+                      <img src={avatarSrc} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      <span>{userInitial}</span>
+                    )}
+                  </span>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white border border-[#E2E6F0] shadow-xs flex items-center justify-center">
+                    <Camera className="w-3 h-3 text-[#1A2138]" />
                   </span>
                 </button>
                 <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />

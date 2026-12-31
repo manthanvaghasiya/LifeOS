@@ -74,6 +74,22 @@ const useAssets = () => {
     }
   };
 
+  const importAssets = async (payload) => {
+    const res = await API.post('/assets/import', payload);
+    if (Array.isArray(res.data?.assets)) {
+      queryClient.setQueryData(QUERY_KEYS.assets, res.data.assets);
+    }
+    return res.data;
+  };
+
+  const refreshPrices = async (assetIds = null) => {
+    const res = await API.post('/assets/refresh-prices', assetIds ? { assetIds } : {});
+    if (Array.isArray(res.data?.assets)) {
+      queryClient.setQueryData(QUERY_KEYS.assets, res.data.assets);
+    }
+    return res.data;
+  };
+
   return {
     assets,
     addAsset,
@@ -81,6 +97,8 @@ const useAssets = () => {
     updateAssetPrice,
     replaceAsset,
     removeAsset,
+    importAssets,
+    refreshPrices,
     loading,
     refresh: refetch,
   };
