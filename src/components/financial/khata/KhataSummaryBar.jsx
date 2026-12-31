@@ -15,8 +15,8 @@ const KhataSummaryBar = ({ stats }) => {
 
   return (
     <>
-      {/* Mobile 2-Column Split Pill Card (< lg) — Khatabook Pro aesthetic */}
-      <div className="lg:hidden rounded-3xl bg-surface border border-line shadow-card overflow-hidden">
+      {/* Mobile 2-Column Flutter White Tiles (< lg) */}
+      <div className="lg:hidden rounded-[22px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] shadow-[0_10px_28px_-8px_rgba(26,33,56,0.07)] overflow-hidden">
         <div className="grid grid-cols-2 divide-x divide-line">
           <div className="p-4 flex flex-col gap-1 min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-positive">

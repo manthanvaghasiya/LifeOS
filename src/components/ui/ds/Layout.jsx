@@ -20,7 +20,7 @@ export const PageContainer = ({
 }) => (
   <div
     className={`w-full ${MAX_WIDTHS[size] || MAX_WIDTHS.default} mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 ${
-      bottomPad ? 'pb-24 lg:pb-10' : ''
+      bottomPad ? 'pb-[104px] md:pb-24 lg:pb-10' : ''
     } ${className}`}
   >
     {children}

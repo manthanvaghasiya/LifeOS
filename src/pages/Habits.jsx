@@ -509,11 +509,11 @@ const Habits = () => {
           </div>
         </div>
 
-        {/* Crisp 3-Segment Switcher: Today | Monthly | Stats */}
+        {/* Crisp Flutter 3-Segment Switcher: Today | Monthly | Stats */}
         <div
           role="tablist"
           aria-label="Habits mobile views"
-          className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-subtle border border-line"
+          className="grid grid-cols-3 gap-1 p-1 rounded-full md:rounded-2xl bg-white dark:bg-[#1A2138] md:bg-subtle border border-[#EEF0F6] dark:border-[#28324E] md:border-line shadow-[0_8px_22px_-10px_rgba(26,33,56,0.1)] md:shadow-none"
         >
           {[
             { id: 'today', label: 'Today', icon: CheckCircle2 },
@@ -534,15 +534,15 @@ const Habits = () => {
                     setMobileView(t.id);
                   }
                 }}
-                className={`relative min-h-[44px] rounded-xl inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors ${
-                  active ? 'text-ink' : 'text-ink-muted'
+                className={`relative min-h-[42px] md:min-h-[44px] rounded-full md:rounded-xl inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors ${
+                  active ? 'text-white md:text-ink' : 'text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-muted'
                 }`}
               >
                 {active && (
                   <Motion.span
                     layoutId="mobile-habits-tab-pill"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-xl bg-surface border border-line shadow-xs"
+                    className="absolute inset-0 rounded-full md:rounded-xl bg-[#5B67F1] md:bg-surface md:border md:border-line shadow-xs"
                   />
                 )}
                 <IconComp className="relative z-10 w-4 h-4 shrink-0" strokeWidth={2.2} />

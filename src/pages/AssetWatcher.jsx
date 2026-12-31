@@ -113,15 +113,17 @@ const AssetWatcher = () => {
                     setActiveTab(t.id);
                   }
                 }}
-                className={`relative snap-start min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors active:scale-95 ${
-                  isActive ? 'text-white' : 'bg-surface border border-line text-ink-secondary'
+                className={`relative snap-start min-h-[42px] md:min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors tap-scale ${
+                  isActive
+                    ? 'text-white'
+                    : 'bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-secondary shadow-[0_4px_14px_-6px_rgba(26,33,56,0.08)] md:shadow-none'
                 }`}
               >
                 {isActive && (
                   <Motion.span
                     layoutId="mobile-assets-tab-pill"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-accent shadow-xs"
+                    className="absolute inset-0 rounded-full bg-[#5B67F1] md:bg-accent shadow-[0_6px_16px_-4px_rgba(91,103,241,0.45)] md:shadow-xs"
                   />
                 )}
                 <IconComp className="relative z-10 w-4 h-4 shrink-0" strokeWidth={2.2} />

@@ -10,6 +10,7 @@ import HeadlineScoreCard from '../components/review/HeadlineScoreCard';
 import HabitHeatmapCard from '../components/review/HabitHeatmapCard';
 import MonthlyFinanceCard from '../components/review/MonthlyFinanceCard';
 import ReflectionNotesCard from '../components/review/ReflectionNotesCard';
+import MobileAnalyticsView from '../components/review/MobileAnalyticsView';
 import {
   toLocalKey,
   getWeekDays,
@@ -58,12 +59,23 @@ const Review = () => {
   }, [loadAll]);
 
   const weekDays = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
+  const prevWeekDays = useMemo(() => getWeekDays(weekOffset - 1), [weekOffset]);
   const weekStartKey = weekDays[0].key;
   const weekRangeLabel = `${weekDays[0].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekDays[6].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
   const weeklyMetrics = useMemo(
     () => computeWeeklyMetrics({ routines, habits, leads, transactions, weekDays, todayKey }),
     [routines, habits, leads, transactions, weekDays, todayKey]
+  );
+
+  const previousWeeklyMetrics = useMemo(
+    () => computeWeeklyMetrics({ routines, habits, leads, transactions, weekDays: prevWeekDays, todayKey }),
+    [routines, habits, leads, transactions, prevWeekDays, todayKey]
+  );
+
+  const dailyRoutinesCount = useMemo(
+    () => routines.filter((r) => (r.kind || 'daily') === 'daily').length,
+    [routines]
   );
 
   const monthlyReport = useMemo(
@@ -128,62 +140,84 @@ const Review = () => {
   }
 
   return (
-    <PageContainer className="lg:max-w-[1280px] lg:mx-auto space-y-6 animate-fade-in">
-      <PageHeader
-        eyebrow="Personal · Executive Digest"
-        title="Weekly Review"
-        subtitle="Curated weekly scorecard, consistency heatmap, cashflow snapshot, and reflection journal."
-        primaryAction={
-          <div className="inline-flex items-center gap-1 p-1 rounded-[10px] bg-surface border border-line print:hidden">
-            <button
-              type="button"
-              onClick={() => setWeekOffset((w) => w - 1)}
-              className="w-8 h-8 rounded-[8px] hover:bg-subtle text-ink-secondary inline-flex items-center justify-center"
-              aria-label="Previous week"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setWeekOffset(0)}
-              className="num px-3 text-[12px] font-semibold text-ink min-w-[140px] text-center"
-            >
-              {weekOffset === 0 ? 'This Week' : weekRangeLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
-              disabled={weekOffset >= 0}
-              className="w-8 h-8 rounded-[8px] hover:bg-subtle text-ink-secondary disabled:opacity-35 inline-flex items-center justify-center"
-              aria-label="Next week"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        }
-      />
-
-      <HeadlineScoreCard metrics={weeklyMetrics} weekRangeLabel={weekRangeLabel} />
-
-      {/* Balanced 2-Column Executive Analytics Row on lg+ */}
-      <HabitHeatmapCard habits={habits} chartData={weeklyMetrics.chartData} />
-
-      <MonthlyFinanceCard
+    <>
+      <MobileAnalyticsView
+        weekOffset={weekOffset}
+        setWeekOffset={setWeekOffset}
+        weekRangeLabel={weekRangeLabel}
+        weeklyMetrics={weeklyMetrics}
+        previousWeeklyMetrics={previousWeeklyMetrics}
+        dailyRoutinesCount={dailyRoutinesCount}
+        habits={habits}
         reportMonth={reportMonth}
-        onChangeMonth={setReportMonth}
+        setReportMonth={setReportMonth}
         monthlyReport={monthlyReport}
         onExportCsv={handleExportMonthlyCsv}
         onPrintPdf={() => window.print()}
-      />
-
-      <ReflectionNotesCard
         weekStartKey={weekStartKey}
         leads={leads}
         todayKey={todayKey}
         onStageChange={handleLeadStageChange}
         onDeleteLead={handleDeleteLead}
       />
-    </PageContainer>
+
+      <PageContainer className="hidden md:block lg:max-w-[1280px] lg:mx-auto space-y-6 animate-fade-in">
+        <PageHeader
+          eyebrow="Personal · Executive Digest"
+          title="Weekly Review"
+          subtitle="Curated weekly scorecard, consistency heatmap, cashflow snapshot, and reflection journal."
+          primaryAction={
+            <div className="inline-flex items-center gap-1 p-1 rounded-[10px] bg-surface border border-line print:hidden">
+              <button
+                type="button"
+                onClick={() => setWeekOffset((w) => w - 1)}
+                className="w-8 h-8 rounded-[8px] hover:bg-subtle text-ink-secondary inline-flex items-center justify-center"
+                aria-label="Previous week"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekOffset(0)}
+                className="num px-3 text-[12px] font-semibold text-ink min-w-[140px] text-center"
+              >
+                {weekOffset === 0 ? 'This Week' : weekRangeLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
+                disabled={weekOffset >= 0}
+                className="w-8 h-8 rounded-[8px] hover:bg-subtle text-ink-secondary disabled:opacity-35 inline-flex items-center justify-center"
+                aria-label="Next week"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          }
+        />
+
+        <HeadlineScoreCard metrics={weeklyMetrics} weekRangeLabel={weekRangeLabel} />
+
+        {/* Balanced 2-Column Executive Analytics Row on lg+ */}
+        <HabitHeatmapCard habits={habits} chartData={weeklyMetrics.chartData} />
+
+        <MonthlyFinanceCard
+          reportMonth={reportMonth}
+          onChangeMonth={setReportMonth}
+          monthlyReport={monthlyReport}
+          onExportCsv={handleExportMonthlyCsv}
+          onPrintPdf={() => window.print()}
+        />
+
+        <ReflectionNotesCard
+          weekStartKey={weekStartKey}
+          leads={leads}
+          todayKey={todayKey}
+          onStageChange={handleLeadStageChange}
+          onDeleteLead={handleDeleteLead}
+        />
+      </PageContainer>
+    </>
   );
 };
 

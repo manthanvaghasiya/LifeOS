@@ -263,12 +263,13 @@ const AiKeysSettings = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                     <Button
                       size="sm"
                       variant="secondary"
                       loading={isBusy}
                       onClick={() => handleTest(k.id)}
+                      className="min-h-[40px] sm:min-h-0"
                     >
                       Test
                     </Button>
@@ -278,9 +279,9 @@ const AiKeysSettings = () => {
                         disabled={isBusy}
                         onClick={() => handleReset(k.id)}
                         title="Clear cooldown / invalid flag"
-                        className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-accent hover:bg-accent-soft"
+                        className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-subtle sm:bg-transparent inline-flex items-center justify-center text-accent hover:bg-accent-soft"
                       >
-                        <RefreshCw className="w-3.5 h-3.5" />
+                        <RefreshCw className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </button>
                     )}
                     <button
@@ -288,20 +289,20 @@ const AiKeysSettings = () => {
                       disabled={isBusy}
                       onClick={() => handleToggle(k.id)}
                       title={k.isDisabled ? 'Enable key' : 'Disable key'}
-                      className={`w-8 h-8 rounded-lg inline-flex items-center justify-center ${
+                      className={`w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-subtle sm:bg-transparent inline-flex items-center justify-center ${
                         k.isDisabled ? 'text-ink-muted hover:bg-subtle' : 'text-positive hover:bg-positive-soft'
                       }`}
                     >
-                      <Power className="w-3.5 h-3.5" />
+                      <Power className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
                     <button
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleDelete(k.id)}
                       title="Delete key"
-                      className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft"
+                      className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-subtle sm:bg-transparent inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
                   </div>
                 </div>

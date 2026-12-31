@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Phone, Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle } from 'lucide-react';
+import { User, Phone, Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { Haptics } from '../../utils/haptics';
 import { Input, Button } from '../ui/ds';
 
 const getStrength = (pwd = '') => {
@@ -22,7 +23,7 @@ const STRENGTH_META = {
   4: { label: 'Strong', bar: 'bg-positive', text: 'text-positive' },
 };
 
-const SignupForm = () => {
+const SignupForm = ({ mobileNative = false }) => {
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -68,17 +69,136 @@ const SignupForm = () => {
       localStorage.setItem('user', JSON.stringify(data));
       window.dispatchEvent(new Event('authChange'));
       toast.success(`Welcome, ${data.name}!`);
+      if (mobileNative) Haptics.success();
       navigate('/');
     } catch (err) {
       const msg = err.response?.data?.message || 'Registration failed. Please try again.';
       setErrors({ submit: msg });
       toast.error(msg);
+      if (mobileNative) Haptics.error();
     } finally {
       setIsLoading(false);
     }
   };
 
   const meta = STRENGTH_META[strength];
+
+  if (mobileNative) {
+    const fieldCls =
+      'w-full h-[52px] pl-11 pr-4 rounded-[16px] bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#E8ECF4] dark:border-[#28324E] focus:border-[#5B67F1] focus:bg-white dark:focus:bg-[#141A2C] text-[15px] text-ink placeholder:text-[#8E95A9] outline-none transition-all';
+
+    return (
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {errors.submit && (
+          <div role="alert" className="flex items-start gap-2 px-3.5 py-2.5 rounded-2xl bg-negative-soft text-negative text-[12.5px] font-semibold">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{errors.submit}</span>
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <div className="relative">
+            <User className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              placeholder="Full Name"
+              value={formData.fullName}
+              onChange={(e) => { setFormData({ ...formData, fullName: e.target.value }); setErrors((prev) => ({ ...prev, fullName: '' })); }}
+              className={fieldCls}
+            />
+          </div>
+          {errors.fullName && <p className="text-[11px] font-semibold text-negative pl-1">{errors.fullName}</p>}
+        </div>
+
+        <div className="space-y-1">
+          <div className="relative">
+            <Phone className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="tel"
+              placeholder="10-digit Mobile Number"
+              value={formData.mobileNumber}
+              onChange={(e) => { setFormData({ ...formData, mobileNumber: e.target.value }); setErrors((prev) => ({ ...prev, mobileNumber: '' })); }}
+              className={`${fieldCls} num`}
+            />
+          </div>
+          {errors.mobileNumber && <p className="text-[11px] font-semibold text-negative pl-1">{errors.mobileNumber}</p>}
+        </div>
+
+        <div className="space-y-1">
+          <div className="relative">
+            <Mail className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="email"
+              autoComplete="email"
+              placeholder="Email Address"
+              value={formData.email}
+              onChange={(e) => { setFormData({ ...formData, email: e.target.value }); setErrors((prev) => ({ ...prev, email: '' })); }}
+              className={fieldCls}
+            />
+          </div>
+          {errors.email && <p className="text-[11px] font-semibold text-negative pl-1">{errors.email}</p>}
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="relative">
+            <Lock className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="Password (min 6 chars)"
+              value={formData.password}
+              onChange={(e) => { setFormData({ ...formData, password: e.target.value }); setErrors((prev) => ({ ...prev, password: '' })); }}
+              className={`${fieldCls} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[#8E95A9] absolute right-1.5 top-1/2 -translate-y-1/2 tap-scale"
+            >
+              {showPassword ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
+            </button>
+          </div>
+          {formData.password && meta && (
+            <div className="space-y-1 px-1">
+              <div className="flex h-1 gap-1">
+                {[1, 2, 3, 4].map((lvl) => (
+                  <div key={lvl} className={`h-full flex-1 rounded-full transition-colors ${strength >= lvl ? meta.bar : 'bg-subtle'}`} />
+                ))}
+              </div>
+              <p className={`text-[11px] font-semibold ${meta.text}`}>Strength: {meta.label}</p>
+            </div>
+          )}
+          {errors.password && <p className="text-[11px] font-semibold text-negative pl-1">{errors.password}</p>}
+        </div>
+
+        <div className="space-y-1 pt-0.5">
+          <label className="inline-flex items-start gap-2 text-[12px] text-[#5B6278] dark:text-[#A3ACC4] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={agreeTerms}
+              onChange={(e) => { setAgreeTerms(e.target.checked); setErrors((prev) => ({ ...prev, terms: '' })); }}
+              className="w-4 h-4 mt-0.5 rounded accent-[#5B67F1] shrink-0"
+            />
+            <span>I understand my data is stored securely and can be exported anytime.</span>
+          </label>
+          {errors.terms && <p className="text-[11px] font-semibold text-negative pl-1">{errors.terms}</p>}
+        </div>
+
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="w-full h-[52px] rounded-full bg-[#1A2138] dark:bg-[#5B67F1] disabled:opacity-45 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_10px_24px_-8px_rgba(26,33,56,0.35)] tap-scale mt-1"
+        >
+          {isLoading ? <Loader2 className="w-[18px] h-[18px] animate-spin" /> : (
+            <>
+              <span>Create Free Account</span>
+              <ArrowRight className="w-[18px] h-[18px]" />
+            </>
+          )}
+        </button>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">

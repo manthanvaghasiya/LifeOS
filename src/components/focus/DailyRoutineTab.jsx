@@ -490,9 +490,31 @@ const DailyRoutineTab = ({
                 const isLast = index === filtered.length - 1;
                 const dayNote = item.dailyNotes?.[selectedDate] || '';
                 const slotLabel = item.scheduledTime || String(index + 1).padStart(2, '0');
+                const nTotal = filtered.length;
+                const c1 = Math.ceil(nTotal / 3);
+                const c2 = Math.ceil((2 * nTotal) / 3);
+                const periodHeader =
+                  index === 0
+                    ? { label: 'Morning', Icon: Sunrise, cls: 'bg-[#FFF7ED] text-[#F59E0B] dark:bg-amber-500/18 dark:text-amber-300' }
+                    : index === c1 && c1 < nTotal
+                    ? { label: 'Afternoon', Icon: Sun, cls: 'bg-[#EFF6FF] text-sky-600 dark:bg-sky-500/18 dark:text-sky-300' }
+                    : index === c2 && c2 < nTotal && c2 !== c1
+                    ? { label: 'Evening', Icon: Sunset, cls: 'bg-[#F5F3FF] text-violet-600 dark:bg-violet-500/18 dark:text-violet-300' }
+                    : null;
 
                 return (
-                  <div key={item._id} className="flex items-stretch gap-2.5">
+                  <React.Fragment key={item._id}>
+                    {periodHeader && (
+                      <div className="md:hidden flex items-center gap-2 pt-2.5 pb-2 px-0.5">
+                        <span className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${periodHeader.cls}`}>
+                          <periodHeader.Icon className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#6B7280] dark:text-[#9CA3B8]">
+                          {periodHeader.label}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-stretch gap-2.5">
                     {/* Left Time Pill + Vertical Connecting Line */}
                     <div className="w-12 flex flex-col items-center shrink-0 pt-2">
                       <span
@@ -597,6 +619,7 @@ const DailyRoutineTab = ({
                       )}
                     </div>
                   </div>
+                  </React.Fragment>
                 );
               })}
             </div>

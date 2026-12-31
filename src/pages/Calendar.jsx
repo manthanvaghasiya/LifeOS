@@ -12,6 +12,7 @@ import {
 } from '../components/ui/ds';
 import CalendarConnectCard from '../components/calendar/CalendarConnectCard';
 import EventModal from '../components/calendar/EventModal';
+import MobileCalendarView from '../components/calendar/MobileCalendarView';
 
 const VIEW_TABS = [
   { id: 'month', label: 'Month', icon: LayoutGrid },
@@ -408,6 +409,42 @@ const Calendar = () => {
 
   return (
     <PageContainer className="space-y-5 animate-fade-in">
+      {/* Flagship Flutter Mobile Calendar (< 768px / md:hidden) */}
+      <MobileCalendarView
+        cursor={cursor}
+        setCursor={setCursor}
+        selectedKey={selectedKey}
+        setSelectedKey={setSelectedKey}
+        todayKey={todayKey}
+        monthDays={monthDays}
+        itemsByDay={itemsByDay}
+        isConnected={isConnected}
+        isOAuth={isOAuth}
+        refreshing={refreshing}
+        onSync={async () => {
+          if (!isOAuth) return fetchFeed(true);
+          setRefreshing(true);
+          try {
+            const res = await calendarApi.syncNow();
+            const parts = [];
+            if (res.pushed > 0) parts.push(`${res.pushed} pushed`);
+            if (res.created > 0) parts.push(`${res.created} imported`);
+            if (res.updated > 0) parts.push(`${res.updated} updated`);
+            toast.success(parts.length ? `2-way sync complete (${parts.join(', ')}).` : 'Already fully synced.');
+          } catch {
+            toast.error('Full sync failed, refreshing view.');
+          }
+          await fetchFeed(true);
+        }}
+        onCreateEvent={openCreateModal}
+        onEditEvent={openEditModal}
+        onSyncTask={handleSyncTaskToGoogle}
+        syncingTaskId={syncingTaskId}
+        connectCard={<CalendarConnectCard status={connection} returnTo="calendar" />}
+      />
+
+      {/* Existing Desktop & Tablet Calendar (md+ — untouched) */}
+      <div className="hidden md:block space-y-5">
       <PageHeader
         eyebrow="Core · Schedule"
         title="Calendar"
@@ -896,6 +933,7 @@ const Calendar = () => {
             </Card>
           )}
         </div>
+      </div>
       </div>
 
       <EventModal

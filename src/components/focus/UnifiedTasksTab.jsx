@@ -1,11 +1,21 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { Check, Plus, Trash2, Pencil, CheckSquare, Calendar, Sparkles } from 'lucide-react';
+import {
+  Check, Plus, Trash2, Pencil, CheckSquare, Calendar, Sparkles,
+  Search, SlidersHorizontal, Clock
+} from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
 import { Card, Badge, Button, EmptyState } from '../ui/ds';
+import ModalBottomSheet from '../ui/ModalBottomSheet';
 import { PRIORITY_RANK } from '../routines/routineConstants';
 import TaskForm from '../goals/TaskForm';
+
+const PRIORITY_BADGE_MOBILE = {
+  High: 'bg-[#FEF2F2] text-[#EF4444] dark:bg-rose-500/18 dark:text-rose-300',
+  Medium: 'bg-[#FFF7ED] text-[#F59E0B] dark:bg-amber-500/18 dark:text-amber-300',
+  Low: 'bg-[#ECFDF5] text-[#10B981] dark:bg-emerald-500/18 dark:text-emerald-300',
+};
 
 const PRIORITY_DOT = {
   High: 'bg-negative',
@@ -29,6 +39,8 @@ const UnifiedTasksTab = ({
 }) => {
   const toast = useToast();
   const [filter, setFilter] = useState('all'); // 'all' | 'today' | 'upcoming' | 'high' | 'business' | 'completed'
+  const [mobileSearch, setMobileSearch] = useState('');
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const quickInputRef = useRef(null);
 
   // Inline quick-add bar state
@@ -245,10 +257,193 @@ const UnifiedTasksTab = ({
     };
   }, [allNormalized, todayStr]);
 
+  const mobileRows = useMemo(() => {
+    const q = mobileSearch.trim().toLowerCase();
+    if (!q) return normalizedRows;
+    return normalizedRows.filter(
+      (r) => r.title.toLowerCase().includes(q) || (r.tagLabel || '').toLowerCase().includes(q)
+    );
+  }, [normalizedRows, mobileSearch]);
+
+  const formatMobileDue = (dueDate, dueKey) => {
+    if (!dueDate) return 'No due date';
+    if (dueKey === todayStr) {
+      const d = new Date(dueDate);
+      if (d.getHours() !== 0 || d.getMinutes() !== 0) {
+        return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      }
+      return 'Today';
+    }
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowKey = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    if (dueKey === tomorrowKey) return 'Tomorrow';
+    return new Date(dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  };
+
   return (
     <div className="space-y-4">
-      {/* MOBILE 1-TAP QUICK-ADD PILL BAR (< lg) */}
-      <form onSubmit={handleQuickAdd} className="lg:hidden flex items-center gap-2">
+      {/* MOBILE FLUTTER HEADER + SEARCH + FILTER BUTTON (< 768px) */}
+      <div className="md:hidden space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-[22px] font-extrabold tracking-[-0.025em] text-[#1A2138] dark:text-white">
+            My Tasks
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              Haptics.light();
+              window.dispatchEvent(new CustomEvent('lifeos-open-quick-add', { detail: { tab: 'ai' } }));
+            }}
+            aria-label="AI Quick-Capture"
+            className="h-9 px-3 rounded-full bg-[#EEF0FF] dark:bg-[#5B67F1]/20 text-[#5B67F1] dark:text-[#98A0FB] text-[12px] font-semibold inline-flex items-center gap-1 tap-scale"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            AI Add
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <div className="flex-1 h-[46px] px-4 rounded-[16px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] shadow-[0_6px_18px_-8px_rgba(26,33,56,0.08)] flex items-center gap-2.5 min-w-0">
+            <Search className="w-[18px] h-[18px] text-[#8E95A9] shrink-0" />
+            <input
+              type="search"
+              placeholder="Search tasks..."
+              value={mobileSearch}
+              onChange={(e) => setMobileSearch(e.target.value)}
+              className="flex-1 min-w-0 bg-transparent text-[14px] text-[#1A2138] dark:text-white placeholder:text-[#8E95A9] outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => { Haptics.light(); setFilterSheetOpen(true); }}
+            aria-label="Open task filters"
+            className="w-[46px] h-[46px] rounded-[16px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] shadow-[0_6px_18px_-8px_rgba(26,33,56,0.08)] inline-flex items-center justify-center text-[#1A2138] dark:text-white shrink-0 tap-scale"
+          >
+            <SlidersHorizontal className="w-[18px] h-[18px]" />
+          </button>
+        </div>
+
+        {/* Flutter Pill Filter Bar */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'today', label: 'Today' },
+            { id: 'upcoming', label: 'Upcoming' },
+            { id: 'completed', label: 'Completed' },
+          ].map((chip) => {
+            const active = filter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => { Haptics.selection(); setFilter(chip.id); }}
+                className={`h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap transition-all tap-scale ${
+                  active
+                    ? 'bg-[#5B67F1] text-white shadow-[0_6px_16px_-4px_rgba(91,103,241,0.45)]'
+                    : 'bg-white dark:bg-[#1A2138] text-[#6B7280] dark:text-[#9CA3B8] border border-[#EEF0F6] dark:border-[#28324E]'
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Flutter Task Cards */}
+        {mobileRows.length > 0 ? (
+          <div className="space-y-2.5">
+            {mobileRows.map((row) => {
+              const isOverdue = row.dueKey && row.dueKey < todayStr && !row.done;
+              const prioCls = PRIORITY_BADGE_MOBILE[row.priority] || PRIORITY_BADGE_MOBILE.Medium;
+              return (
+                <div
+                  key={`fm-${row.kind}-${row._id}`}
+                  className="rounded-[20px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] p-4 shadow-[0_10px_28px_-8px_rgba(26,33,56,0.07)] flex items-center gap-3.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleToggle(row)}
+                    aria-label={`Toggle ${row.title}`}
+                    className={`w-[24px] h-[24px] rounded-full inline-flex items-center justify-center shrink-0 transition-all tap-scale ${
+                      row.done
+                        ? 'bg-[#10B981] border-2 border-[#10B981] text-white'
+                        : 'border-2 border-[#CBD5E1] dark:border-[#475569] bg-transparent'
+                    }`}
+                  >
+                    {row.done && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => { Haptics.light(); setEditRow(row); setModalOpen(true); }}
+                    className="flex-1 min-w-0 text-left"
+                  >
+                    <div
+                      className={`text-[15px] font-semibold leading-snug truncate ${
+                        row.done ? 'line-through text-[#8E95A9]' : 'text-[#1A2138] dark:text-white'
+                      }`}
+                    >
+                      {row.title}
+                    </div>
+                    <div className={`num text-[11.5px] inline-flex items-center gap-1 mt-0.5 ${isOverdue ? 'text-rose-500 font-semibold' : 'text-[#8E95A9]'}`}>
+                      <Clock className="w-3 h-3" />
+                      <span>{formatMobileDue(row.dueDate, row.dueKey)}</span>
+                      {row.tagLabel && <span className="truncate max-w-[110px]">· {row.tagLabel}</span>}
+                    </div>
+                  </button>
+
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${prioCls}`}>
+                    {row.priority}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-[22px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] p-7 text-center">
+            <CheckSquare className="w-8 h-8 text-[#5B67F1] mx-auto mb-2 opacity-70" />
+            <div className="text-[14px] font-bold text-[#1A2138] dark:text-white">No tasks here</div>
+            <p className="text-[12px] text-[#8E95A9] mt-0.5">Tap + below to create your next task.</p>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Filter Bottom Sheet */}
+      <ModalBottomSheet
+        isOpen={filterSheetOpen}
+        onClose={() => setFilterSheetOpen(false)}
+        title="Filter Tasks"
+        subtitle="Show tasks by status, priority or list"
+      >
+        <div className="grid grid-cols-2 gap-2.5">
+          {[
+            { id: 'all', label: 'All Open', count: counts.all },
+            { id: 'today', label: 'Today', count: counts.today },
+            { id: 'upcoming', label: 'Upcoming', count: counts.upcoming },
+            { id: 'high', label: 'High Priority', count: counts.high },
+            { id: 'business', label: 'Business', count: counts.business },
+            { id: 'completed', label: 'Completed', count: counts.completed },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => { Haptics.selection(); setFilter(opt.id); setFilterSheetOpen(false); }}
+              className={`p-3.5 rounded-2xl border flex items-center justify-between text-[13px] font-semibold tap-scale ${
+                filter === opt.id
+                  ? 'bg-[#EEF0FF] dark:bg-[#5B67F1]/20 border-[#5B67F1] text-[#5B67F1]'
+                  : 'bg-[#F5F6FA] dark:bg-[#0F1423] border-[#EEF0F6] dark:border-[#28324E] text-ink'
+              }`}
+            >
+              <span>{opt.label}</span>
+              <span className="num text-[11px] font-bold opacity-75">{opt.count}</span>
+            </button>
+          ))}
+        </div>
+      </ModalBottomSheet>
+
+      {/* TABLET 1-TAP QUICK-ADD PILL BAR (768px–1023px — preserved) */}
+      <form onSubmit={handleQuickAdd} className="hidden md:flex lg:hidden items-center gap-2">
         <div className="flex-1 h-12 px-4 rounded-full bg-surface border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 flex items-center gap-2 shadow-xs min-w-0 transition-all">
           <Plus className="w-4 h-4 text-ink-muted shrink-0" />
           <input
@@ -356,8 +551,8 @@ const UnifiedTasksTab = ({
         </form>
       </Card>
 
-      {/* Grouping / Filter Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      {/* Grouping / Filter Pills (md+ preserved) */}
+      <div className="hidden md:flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         {[
           { id: 'all', label: 'All Open', count: counts.all },
           { id: 'today', label: 'Today', count: counts.today },
@@ -388,8 +583,8 @@ const UnifiedTasksTab = ({
         ))}
       </div>
 
-      {/* MOBILE THINGS 3-STYLE TASK ROWS (< lg) */}
-      <Card padding="none" className="lg:hidden overflow-hidden">
+      {/* TABLET THINGS 3-STYLE TASK ROWS (768px–1023px — preserved) */}
+      <Card padding="none" className="hidden md:block lg:hidden overflow-hidden">
         {normalizedRows.length > 0 ? (
           <div className="divide-y divide-line">
             {normalizedRows.map((row) => {

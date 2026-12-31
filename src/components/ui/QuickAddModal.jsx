@@ -1,15 +1,29 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Wallet, CheckSquare, CalendarCheck, StickyNote, Sparkles, Check, Loader2, Flag } from 'lucide-react';
+import {
+  Wallet, CheckSquare, CalendarCheck, StickyNote, Sparkles, Check, Loader2, Flag,
+  CalendarDays, Target, ArrowLeft
+} from 'lucide-react';
 import API from '../../services/api';
 import { queryClient } from '../../lib/queryClient';
 import { useToast } from '../../context/ToastContext';
 import useCategories from '../../hooks/useCategories';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { getTodayStr, getHabitTrackingType } from '../../utils/habitUtils';
 import { Haptics } from '../../utils/haptics';
 import { ResponsiveModal, SegmentedTabs, Button, Input, Select } from './ds';
 import ModalBottomSheet from './ModalBottomSheet';
 import QuickCaptureBar from './QuickCaptureBar';
+
+const PASTEL_QUICK_TILES = [
+  { id: 'task', label: 'Add Task', desc: 'To-do & priority', icon: CheckSquare, bg: 'bg-[#EEF0FF] dark:bg-[#5B67F1]/18', color: 'text-[#5B67F1] dark:text-[#98A0FB]' },
+  { id: 'expense', label: 'Log Expense', desc: 'Cash, bank or income', icon: Wallet, bg: 'bg-[#ECFDF5] dark:bg-emerald-500/15', color: 'text-emerald-600 dark:text-emerald-300' },
+  { id: 'note', label: 'Quick Note', desc: 'Ideas & reminders', icon: StickyNote, bg: 'bg-[#FFFBEB] dark:bg-amber-500/15', color: 'text-amber-600 dark:text-amber-300' },
+  { id: 'event', label: 'Add Event', desc: 'Open Google Calendar', icon: CalendarDays, bg: 'bg-[#EFF6FF] dark:bg-sky-500/15', color: 'text-sky-600 dark:text-sky-300', route: '/calendar' },
+  { id: 'habit', label: 'Log Habit', desc: 'Keep your streak alive', icon: CalendarCheck, bg: 'bg-[#F5F3FF] dark:bg-violet-500/15', color: 'text-violet-600 dark:text-violet-300' },
+  { id: 'goal', label: 'Add Goal', desc: 'Track a milestone', icon: Target, bg: 'bg-[#FFF1F2] dark:bg-rose-500/15', color: 'text-rose-500 dark:text-rose-300', route: '/routine?tab=goals' },
+];
 
 const TABS = [
   { id: 'expense', label: 'Expense', icon: Wallet },
@@ -60,13 +74,18 @@ const SubmitHint = () => (
  */
 const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) => {
   const toast = useToast();
+  const navigate = useNavigate();
   const isDesktop = useIsDesktop();
+  const isPhone = useMediaQuery('(max-width: 767px)');
   const todayStr = getTodayStr();
   const { expenseCategories, incomeCategories, bankAccounts } = useCategories();
   const formRef = useRef(null);
   const mobileAmountRef = useRef(null);
 
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState(initialTab === 'menu' ? 'expense' : initialTab);
+  const [phoneMenuOpen, setPhoneMenuOpen] = useState(
+    () => isPhone && (!initialTab || initialTab === 'menu')
+  );
   const [saving, setSaving] = useState(false);
 
   // Expense / Income state
@@ -100,15 +119,18 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
   const [note, setNote] = useState({ title: '', content: '', tags: '' });
 
   useEffect(() => {
-    if (isOpen) setTab(initialTab || 'expense');
-  }, [isOpen, initialTab]);
+    if (isOpen) {
+      setTab(initialTab === 'menu' ? 'expense' : (initialTab || 'expense'));
+      setPhoneMenuOpen(isPhone && (!initialTab || initialTab === 'menu'));
+    }
+  }, [isOpen, initialTab, isPhone]);
 
   // Fast mobile entry: focus amount field when Expense opens on touch device
   useEffect(() => {
-    if (!isOpen || isDesktop || tab !== 'expense') return undefined;
+    if (!isOpen || isDesktop || (isPhone && phoneMenuOpen) || tab !== 'expense') return undefined;
     const t = setTimeout(() => mobileAmountRef.current?.focus(), 180);
     return () => clearTimeout(t);
-  }, [isOpen, isDesktop, tab]);
+  }, [isOpen, isDesktop, isPhone, phoneMenuOpen, tab]);
 
   useEffect(() => {
     if (!isOpen || tab !== 'habit' || habitsLoaded) return undefined;
@@ -286,17 +308,77 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
   })();
 
   if (!isDesktop) {
-    const mobileFooter = mobileCta ? (
+    const showTileGrid = isPhone && phoneMenuOpen;
+
+    const mobileFooter = !showTileGrid && mobileCta ? (
       <button
         type="submit"
         form="mobile-quick-add-form"
         disabled={mobileCta.disabled}
-        className="w-full h-12 rounded-2xl bg-accent hover:bg-accent-hover disabled:opacity-45 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.985] transition-all"
+        className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#5B67F1] to-[#746CF5] hover:opacity-95 disabled:opacity-45 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 m-fab-shadow tap-scale transition-all"
       >
         {saving ? <Loader2 className="w-[18px] h-[18px] animate-spin" /> : <Check className="w-[18px] h-[18px]" strokeWidth={2.5} />}
         <span>{mobileCta.label}</span>
       </button>
     ) : null;
+
+    if (showTileGrid) {
+      return (
+        <ModalBottomSheet
+          isOpen={isOpen}
+          onClose={onClose}
+          title="Quick Add"
+          subtitle="Choose what you want to create"
+          maxHeight="max-h-[85dvh]"
+        >
+          <div className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              {PASTEL_QUICK_TILES.map((tile) => {
+                const IconComp = tile.icon;
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    onClick={() => {
+                      Haptics.light();
+                      if (tile.route) {
+                        onClose?.();
+                        navigate(tile.route);
+                        return;
+                      }
+                      setTab(tile.id);
+                      setPhoneMenuOpen(false);
+                    }}
+                    className={`p-4 rounded-[22px] ${tile.bg} border border-black/[0.03] dark:border-white/[0.06] flex flex-col items-start text-left gap-3 tap-scale transition-transform`}
+                  >
+                    <span className={`w-11 h-11 rounded-[14px] bg-white/85 dark:bg-white/10 inline-flex items-center justify-center shadow-xs ${tile.color}`}>
+                      <IconComp className="w-5 h-5" strokeWidth={2.2} />
+                    </span>
+                    <div>
+                      <div className="text-[14px] font-bold text-ink leading-tight">{tile.label}</div>
+                      <div className="text-[11px] text-ink-secondary mt-0.5 leading-snug">{tile.desc}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                Haptics.selection();
+                setTab('ai');
+                setPhoneMenuOpen(false);
+              }}
+              className="w-full h-12 px-4 rounded-2xl bg-[#1A2138] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 tap-scale"
+            >
+              <Sparkles className="w-4 h-4 text-[#98A0FB]" />
+              <span>AI Natural Capture (Gujarati / Hindi / English)</span>
+            </button>
+          </div>
+        </ModalBottomSheet>
+      );
+    }
 
     return (
       <ModalBottomSheet
@@ -308,6 +390,16 @@ const QuickAddModal = ({ isOpen, onClose, initialTab = 'expense', onSuccess }) =
         maxHeight="max-h-[92dvh]"
       >
         <div className="space-y-4">
+          {isPhone && (
+            <button
+              type="button"
+              onClick={() => { Haptics.light(); setPhoneMenuOpen(true); }}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-subtle text-[12px] font-semibold text-ink-secondary tap-scale"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              All Actions
+            </button>
+          )}
           {/* Smooth Horizontal Pill Switcher with layoutId */}
           <div
             role="tablist"

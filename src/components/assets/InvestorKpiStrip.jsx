@@ -48,9 +48,9 @@ const InvestorKpiStrip = ({ assets = [], sips = [], ipos = [] }) => {
 
   return (
     <>
-      {/* Mobile Groww / Zerodha Portfolio Hero Card (< lg) */}
-      <div className="lg:hidden rounded-[26px] bg-[#2563EB] text-white p-5 shadow-[0_14px_32px_rgba(37,99,235,0.28)] relative overflow-hidden space-y-4">
-        <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-white/10" />
+      {/* Mobile Deep Midnight Navy Portfolio Hero Card (< lg) */}
+      <div className="lg:hidden rounded-[26px] bg-gradient-to-br from-[#1A2138] via-[#212A48] to-[#263154] md:bg-[#2563EB] md:from-[#2563EB] md:to-[#2563EB] text-white p-5 shadow-[0_14px_34px_-10px_rgba(26,33,56,0.45)] md:shadow-[0_14px_32px_rgba(37,99,235,0.28)] relative overflow-hidden space-y-4">
+        <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-[#5B67F1]/25 blur-xl" />
         <div className="pointer-events-none absolute -bottom-12 -left-8 w-28 h-28 rounded-full bg-sky-300/15" />
 
         <div className="relative z-10 flex items-start justify-between gap-3">

@@ -22,7 +22,7 @@ const MonthlyFinanceCard = ({
   ];
 
   return (
-    <Card className="p-5 sm:p-6 space-y-5">
+    <Card className="p-5 sm:p-6 space-y-5 rounded-[22px] md:rounded-2xl lg:rounded-[24px] border-[#EEF0F6] dark:border-[#28324E] md:border-line/80 bg-white dark:bg-[#1A2138] m-card-shadow md:shadow-bento">
       <SectionHeader
         title="Monthly Financial Summary"
         subtitle="Export a CSV spreadsheet or printable PDF digest."

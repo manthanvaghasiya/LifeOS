@@ -1,7 +1,8 @@
-import React from 'react';
-import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, Scale, PiggyBank, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, Scale, PiggyBank, ArrowDownLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react';
 import { Card } from '../ui/ds';
 import InkWell from '../ui/InkWell';
+import { Haptics } from '../../utils/haptics';
 import { formatCurrency } from '../../utils/helpers';
 
 const formatBreakdown = (breakdown) => {
@@ -40,15 +41,17 @@ const FinancialSummary = ({
       ? bankList.reduce((sum, b) => sum + (Number(b.amount) || 0), 0)
       : Number(bankBalance) || 0) + (Number(cashBalance) || 0);
 
+  const [hideAmounts, setHideAmounts] = useState(false);
   const netCashflow = monthlyIncome - monthlyExpenses;
   const savingsRate = monthlyIncome > 0 ? Math.round((netCashflow / monthlyIncome) * 100) : null;
+  const maskVal = (val) => (hideAmounts ? '••••••' : formatCurrency(val));
 
   return (
     <>
-      {/* Mobile Hero Balance & Cashflow Card (< lg) — Apple Wallet / Jupiter style */}
+      {/* Mobile Deep Midnight Navy Wallet Card (< lg) — Flutter style */}
       <div className="lg:hidden space-y-3">
-        <div className="rounded-[26px] bg-[#2563EB] text-white p-5 shadow-[0_14px_32px_rgba(37,99,235,0.28)] relative overflow-hidden">
-          <div className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full bg-white/10" />
+        <div className="rounded-[26px] bg-gradient-to-br from-[#1A2138] via-[#212A48] to-[#263154] md:bg-[#2563EB] md:from-[#2563EB] md:to-[#2563EB] text-white p-5 shadow-[0_14px_34px_-10px_rgba(26,33,56,0.45)] md:shadow-[0_14px_32px_rgba(37,99,235,0.28)] relative overflow-hidden">
+          <div className="pointer-events-none absolute -top-12 -right-10 w-36 h-36 rounded-full bg-[#5B67F1]/25 blur-xl" />
           <div className="pointer-events-none absolute -bottom-14 -left-10 w-32 h-32 rounded-full bg-sky-300/15" />
 
           <div className="relative z-10 flex items-start justify-between gap-3">
@@ -56,14 +59,14 @@ const FinancialSummary = ({
               <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
                 Available Balance · {monthLabel}
               </div>
-              <div className="num text-[30px] font-bold tracking-[-0.03em] leading-tight mt-1 truncate">
-                {formatCurrency(totalAvailable)}
+              <div className="num text-[28px] md:text-[30px] font-extrabold tracking-[-0.03em] leading-tight mt-1 truncate">
+                {maskVal(totalAvailable)}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 mt-2">
                 <span className="num inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">
-                  Net {netCashflow >= 0 ? '+' : '−'}{formatCurrency(Math.abs(netCashflow))}
+                  Net {hideAmounts ? '••••' : `${netCashflow >= 0 ? '+' : '−'}${formatCurrency(Math.abs(netCashflow))}`}
                 </span>
-                {savingsRate !== null && (
+                {savingsRate !== null && !hideAmounts && (
                   <span
                     className={`num inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                       savingsRate >= 0
@@ -76,33 +79,43 @@ const FinancialSummary = ({
                 )}
               </div>
             </div>
-            <span className="w-10 h-10 rounded-2xl bg-white/15 inline-flex items-center justify-center shrink-0">
-              <Wallet className="w-[18px] h-[18px]" />
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => { Haptics.light(); setHideAmounts((v) => !v); }}
+                aria-label={hideAmounts ? 'Show balances' : 'Hide balances'}
+                className="md:hidden w-9 h-9 rounded-full bg-white/12 hover:bg-white/20 inline-flex items-center justify-center tap-scale"
+              >
+                {hideAmounts ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+              </button>
+              <span className="w-10 h-10 rounded-2xl bg-white/15 inline-flex items-center justify-center">
+                <Wallet className="w-[18px] h-[18px]" />
+              </span>
+            </div>
           </div>
 
           {/* Side-by-side Inflow & Outflow Sub-Pills */}
           <div className="relative z-10 grid grid-cols-2 gap-2.5 mt-4">
-            <div className="rounded-2xl bg-white/14 backdrop-blur-sm border border-white/15 px-3.5 py-2.5 flex items-center gap-2.5 min-w-0">
+            <div className="rounded-2xl bg-white/12 backdrop-blur-sm border border-white/15 px-3.5 py-2.5 flex items-center gap-2.5 min-w-0">
               <span className="w-8 h-8 rounded-xl bg-[#2DD4BF]/20 text-[#5EEAD4] inline-flex items-center justify-center shrink-0">
                 <ArrowDownLeft className="w-4 h-4" strokeWidth={2.5} />
               </span>
               <div className="min-w-0">
-                <div className="text-[10.5px] font-medium text-white/75">Inflow</div>
+                <div className="text-[10.5px] font-medium text-white/75">Income</div>
                 <div className="num text-[14.5px] font-bold truncate">
-                  {formatCurrency(monthlyIncome)}
+                  {maskVal(monthlyIncome)}
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/14 backdrop-blur-sm border border-white/15 px-3.5 py-2.5 flex items-center gap-2.5 min-w-0">
+            <div className="rounded-2xl bg-white/12 backdrop-blur-sm border border-white/15 px-3.5 py-2.5 flex items-center gap-2.5 min-w-0">
               <span className="w-8 h-8 rounded-xl bg-[#FB7185]/20 text-[#FDA4AF] inline-flex items-center justify-center shrink-0">
                 <ArrowUpRight className="w-4 h-4" strokeWidth={2.5} />
               </span>
               <div className="min-w-0">
-                <div className="text-[10.5px] font-medium text-white/75">Outflow</div>
+                <div className="text-[10.5px] font-medium text-white/75">Expense</div>
                 <div className="num text-[14.5px] font-bold truncate">
-                  {formatCurrency(monthlyExpenses)}
+                  {maskVal(monthlyExpenses)}
                 </div>
               </div>
             </div>

@@ -99,7 +99,7 @@ const MobileWalletList = ({ items = [], selectedSource = 'all', onEdit, onDuplic
           </div>
 
           {/* Elevated Grouped Card List */}
-          <div className="mx-3 mb-2 rounded-2xl bg-surface border border-line overflow-hidden divide-y divide-line shadow-xs">
+          <div className="mx-3 mb-2 rounded-[22px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] overflow-hidden divide-y divide-[#EEF0F6] dark:divide-[#28324E] shadow-[0_10px_28px_-8px_rgba(26,33,56,0.07)]">
             {group.list.map((t) => {
               const source = t.paymentMode === 'Bank' ? (t.bankAccountName || 'Bank') : (t.paymentMode || 'Bank');
               const flow = selectedSource !== 'all' ? getTransactionFlowForSource(t, selectedSource) : null;
@@ -119,7 +119,7 @@ const MobileWalletList = ({ items = [], selectedSource = 'all', onEdit, onDuplic
                   className="w-full min-h-[64px] px-3.5 py-3 flex items-center gap-3 text-left"
                 >
                   <span
-                    className={`w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 ${visual.bg}`}
+                    className={`w-10 h-10 rounded-[14px] inline-flex items-center justify-center shrink-0 ${visual.bg}`}
                   >
                     <IconComp className="w-[18px] h-[18px]" strokeWidth={2.1} />
                   </span>

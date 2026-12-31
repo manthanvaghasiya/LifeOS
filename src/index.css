@@ -390,6 +390,121 @@
     animation: inkwell-ripple 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     will-change: transform, opacity;
   }
+
+  .tap-scale {
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tap-scale:active {
+    transform: scale(0.97);
+  }
+
+  .m-fab-shadow {
+    box-shadow: var(--m-shadow-fab, 0 10px 24px -4px rgba(91, 103, 241, 0.48));
+  }
+
+  .m-nav-shadow {
+    box-shadow: var(--m-shadow-bar, 0 -8px 28px -6px rgba(26, 33, 56, 0.08));
+  }
+
+  .m-card-shadow {
+    box-shadow: var(--m-shadow-card, 0 10px 28px -8px rgba(26, 33, 56, 0.07));
+  }
+}
+
+/* ==========================================================================
+   MOBILE-ONLY (< 768px) — FLAGSHIP FLUTTER DESIGN TOKENS & NATIVE POLISH
+   Strictly scoped to max-width: 767px so md:/lg: desktop is 100% untouched.
+   ========================================================================== */
+@media (max-width: 767px) {
+  :root {
+    --bg-canvas: #F5F6FA;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #EEF0F6;
+    --border-subtle: #EEF0F6;
+
+    --text-primary: #1A2138;
+    --text-secondary: #5B6278;
+    --text-muted: #8E95A9;
+
+    --accent: #5B67F1;
+    --accent-hover: #4A56E2;
+    --accent-soft: #EEF0FF;
+
+    --m-navy: #1A2138;
+    --m-navy-2: #252E4A;
+    --m-indigo-start: #5B67F1;
+    --m-indigo-end: #7579F7;
+    --m-muted: #8E95A9;
+    --m-shadow-card: 0 10px 28px -8px rgba(26, 33, 56, 0.07);
+    --m-shadow-fab: 0 10px 24px -4px rgba(91, 103, 241, 0.48);
+    --m-shadow-bar: 0 -8px 28px -6px rgba(26, 33, 56, 0.08);
+  }
+
+  .dark {
+    --bg-canvas: #0F1423;
+    --bg-surface: #1A2138;
+    --bg-subtle: #222B45;
+    --border-subtle: #28324E;
+
+    --text-primary: #F3F5FC;
+    --text-secondary: #A3ACC4;
+    --text-muted: #7C86A2;
+
+    --accent: #6E78F7;
+    --accent-hover: #5B67F1;
+    --accent-soft: rgba(91, 103, 241, 0.2);
+
+    --m-navy: #0B1020;
+    --m-navy-2: #1A2138;
+    --m-indigo-start: #5B67F1;
+    --m-indigo-end: #7579F7;
+    --m-muted: #7C86A2;
+    --m-shadow-card: 0 12px 30px -8px rgba(0, 0, 0, 0.45);
+    --m-shadow-fab: 0 10px 24px -4px rgba(91, 103, 241, 0.56);
+    --m-shadow-bar: 0 -10px 30px -6px rgba(0, 0, 0, 0.52);
+  }
+
+  html,
+  body {
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+
+  .bento-card,
+  .ds-card,
+  .glass-panel {
+    border-radius: 22px;
+    border-color: var(--border-subtle);
+    box-shadow: var(--m-shadow-card);
+  }
+
+  button,
+  a,
+  nav,
+  header,
+  [role="button"],
+  [role="tab"],
+  .bento-card,
+  .ds-card {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  select {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* Clean mobile scrollbars */
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes inkwell-ripple {

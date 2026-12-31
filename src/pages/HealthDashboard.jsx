@@ -305,32 +305,64 @@ const HealthDashboard = () => {
             },
           ].map((tile) => {
             const Icon = tile.icon;
+            const ringPct = tile.pct === null ? null : Math.min(100, Math.max(0, Math.round(tile.pct)));
+            const ringColor =
+              tile.key === 'calories'
+                ? (remainingCalories < 0 ? '#EF4444' : '#5B67F1')
+                : tile.key === 'steps'
+                ? '#10B981'
+                : tile.key === 'workout'
+                ? '#F59E0B'
+                : '#5B67F1';
+            const circ = 2 * Math.PI * 16;
             return (
               <div
                 key={tile.key}
-                className="rounded-3xl bg-surface border border-line shadow-xs p-3.5 flex flex-col justify-between gap-2.5"
+                className="rounded-[22px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] shadow-[0_10px_28px_-8px_rgba(26,33,56,0.07)] p-4 flex flex-col justify-between gap-2.5"
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className={`w-8 h-8 rounded-xl inline-flex items-center justify-center shrink-0 ${tile.iconBg}`}>
-                    <Icon className="w-4 h-4" />
-                  </span>
+                  <div className="relative w-10 h-10 shrink-0 inline-flex items-center justify-center">
+                    {ringPct !== null ? (
+                      <>
+                        <svg viewBox="0 0 40 40" className="w-10 h-10 -rotate-90">
+                          <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-[#EEF0F8] dark:text-[#28324E]" />
+                          <circle
+                            cx="20"
+                            cy="20"
+                            r="16"
+                            fill="none"
+                            stroke={ringColor}
+                            strokeWidth="3.5"
+                            strokeLinecap="round"
+                            strokeDasharray={circ}
+                            strokeDashoffset={circ - (circ * ringPct) / 100}
+                          />
+                        </svg>
+                        <Icon className="w-4 h-4 absolute" style={{ color: ringColor }} />
+                      </>
+                    ) : (
+                      <span className={`w-9 h-9 rounded-2xl inline-flex items-center justify-center ${tile.iconBg}`}>
+                        <Icon className="w-4 h-4" />
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     disabled={saving}
                     onClick={tile.onBump}
                     aria-label={`Quick add ${tile.label}`}
-                    className="num min-h-[32px] px-2.5 rounded-full bg-subtle hover:bg-accent-soft text-ink text-[11px] font-bold inline-flex items-center gap-0.5 active:scale-90 transition-all disabled:opacity-50"
+                    className="num min-h-[32px] px-2.5 rounded-full bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#EEF0F6] dark:border-[#28324E] hover:bg-[#EEF0FF] text-ink text-[11px] font-bold inline-flex items-center gap-0.5 tap-scale disabled:opacity-50"
                   >
-                    <Plus className="w-3 h-3 text-accent" strokeWidth={2.5} />
+                    <Plus className="w-3 h-3 text-[#5B67F1]" strokeWidth={2.5} />
                     <span>{tile.bumpLabel.replace('+', '')}</span>
                   </button>
                 </div>
 
                 <div>
-                  <div className="text-[11px] font-semibold text-ink-muted">{tile.label}</div>
+                  <div className="text-[11px] font-semibold text-[#8E95A9]">{tile.label}</div>
                   <div className="flex items-baseline gap-1 mt-0.5">
-                    <span className="num text-[22px] font-bold text-ink leading-none">{tile.value}</span>
-                    <span className="num text-[11px] font-medium text-ink-muted">{tile.unit}</span>
+                    <span className="num text-[22px] font-extrabold text-[#1A2138] dark:text-white leading-none">{tile.value}</span>
+                    <span className="num text-[11px] font-medium text-[#8E95A9]">{tile.unit}</span>
                   </div>
                 </div>
 

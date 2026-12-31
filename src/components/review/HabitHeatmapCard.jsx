@@ -24,7 +24,7 @@ const HabitHeatmapCard = ({ habits = [], chartData = [] }) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       {/* 10-week Habit Consistency Heatmap */}
-      <Card className="lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between gap-4">
+      <Card className="lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between gap-4 rounded-[22px] md:rounded-2xl lg:rounded-[24px] border-[#EEF0F6] dark:border-[#28324E] md:border-line/80 bg-white dark:bg-[#1A2138] m-card-shadow md:shadow-bento">
         <SectionHeader
           title="Habit Consistency Heatmap"
           subtitle="Last 10 weeks across all active habits"
@@ -73,7 +73,7 @@ const HabitHeatmapCard = ({ habits = [], chartData = [] }) => {
       </Card>
 
       {/* Mon-Sun Routine vs Habits Bar Chart */}
-      <Card className="lg:col-span-7 p-5 sm:p-6 flex flex-col gap-4">
+      <Card className="lg:col-span-7 p-5 sm:p-6 flex flex-col gap-4 rounded-[22px] md:rounded-2xl lg:rounded-[24px] border-[#EEF0F6] dark:border-[#28324E] md:border-line/80 bg-white dark:bg-[#1A2138] m-card-shadow md:shadow-bento">
         <SectionHeader
           title="Daily Execution"
           subtitle="Completed routines vs habits for the selected week"

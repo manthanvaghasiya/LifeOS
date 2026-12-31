@@ -11,9 +11,87 @@ const Shimmer = ({ className = '' }) => (
 const DashboardSkeleton = () => {
   return (
     <>
-      {/* Mobile Skeleton (< lg) — 1:1 mirror of MobileDashboard.jsx */}
+      {/* Phone Skeleton (< 768px / md:hidden) — 1:1 mirror of FlutterMobileDashboard */}
       <div
-        className="lg:hidden px-4 pt-3 pb-24 space-y-4 max-w-lg mx-auto"
+        className="md:hidden min-h-[100dvh] bg-[#F5F6FA] dark:bg-[#0F1423] px-4 pt-safe pb-28 space-y-5"
+        aria-busy="true"
+        aria-label="Loading dashboard"
+      >
+        {/* Greeting + Bell + Avatar */}
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="space-y-1.5">
+            <Shimmer className="h-3 w-24 rounded-full" />
+            <Shimmer className="h-7 w-32 rounded-xl" />
+            <Shimmer className="h-2.5 w-40 rounded-full" />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Shimmer className="w-10 h-10 rounded-full" />
+            <Shimmer className="w-10 h-10 rounded-full" />
+          </div>
+        </div>
+
+        {/* Hero Daily Progress Ring Card */}
+        <div className="rounded-[24px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] p-5 flex items-center gap-4">
+          <Shimmer className="w-[76px] h-[76px] rounded-full shrink-0" />
+          <div className="flex-1 space-y-2">
+            <Shimmer className="h-4 w-28 rounded-lg" />
+            <Shimmer className="h-3.5 w-36 rounded-md" />
+            <Shimmer className="h-3 w-44 rounded-md" />
+          </div>
+        </div>
+
+        {/* 2x2 KPI Grid */}
+        <div className="grid grid-cols-2 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="rounded-[20px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] p-4 flex items-center gap-3">
+              <Shimmer className="w-[38px] h-[38px] rounded-2xl shrink-0" />
+              <div className="flex-1 space-y-1.5">
+                <Shimmer className="h-2.5 w-14 rounded-md" />
+                <Shimmer className="h-5 w-12 rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Quick Actions */}
+        <div className="space-y-3">
+          <Shimmer className="h-4 w-28 rounded-lg" />
+          <div className="grid grid-cols-4 gap-2.5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="rounded-[20px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] py-3.5 flex flex-col items-center gap-2">
+                <Shimmer className="w-10 h-10 rounded-[14px]" />
+                <Shimmer className="h-2.5 w-10 rounded-md" />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2 overflow-hidden">
+            {[1, 2, 3, 4].map((i) => (
+              <Shimmer key={i} className="h-9 w-20 rounded-full shrink-0" />
+            ))}
+          </div>
+        </div>
+
+        {/* Today's Tasks Preview */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <Shimmer className="h-4 w-28 rounded-lg" />
+            <Shimmer className="h-3.5 w-12 rounded-md" />
+          </div>
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="rounded-[18px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] px-4 py-3.5 flex items-center gap-3">
+              <Shimmer className="w-6 h-6 rounded-full shrink-0" />
+              <div className="flex-1 space-y-1.5">
+                <Shimmer className="h-3.5 w-3/5 rounded-md" />
+                <Shimmer className="h-2.5 w-20 rounded-md" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Tablet Skeleton (768px–1023px) — preserved */}
+      <div
+        className="hidden md:block lg:hidden px-4 pt-3 pb-24 space-y-4 max-w-lg mx-auto"
         aria-busy="true"
         aria-label="Loading dashboard"
       >

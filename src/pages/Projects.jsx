@@ -691,7 +691,7 @@ const Projects = () => {
   }
 
   return (
-    <PageContainer className="space-y-6 animate-fade-in">
+    <PageContainer className="space-y-6 pb-[104px] md:pb-24 lg:pb-10 animate-fade-in">
       <PageHeader
         eyebrow={mode === 'flat' ? 'Personal · Home Notebook' : 'Personal · Side Projects'}
         title={mode === 'flat' ? 'My Flat' : (otherDetail?.project?.name || 'Other Projects')}
@@ -994,44 +994,47 @@ const Projects = () => {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className={`num text-[15px] font-bold mr-1 ${m.isPaid ? 'text-ink-muted' : 'text-ink'}`}>
+                      <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                        <span className={`num text-[16px] sm:text-[15px] font-bold sm:mr-1 ${m.isPaid ? 'text-ink-muted' : 'text-ink'}`}>
                           {formatCurrency(m.amount)}
                         </span>
-                        {!m.isPaid && (
-                          <Button
-                            size="sm"
-                            onClick={() =>
-                              setPaymentModal({
-                                open: true,
-                                phaseId: m.phaseId || '',
-                                vendorId: '',
-                                title: m.label,
-                                amount: m.amount,
-                                paymentMode: m.mode === 'cash' ? 'Cash' : 'Bank',
-                                milestoneId: m._id,
-                              })
-                            }
+                        <div className="flex items-center gap-1.5">
+                          {!m.isPaid && (
+                            <Button
+                              size="sm"
+                              className="min-h-[38px] sm:min-h-0"
+                              onClick={() =>
+                                setPaymentModal({
+                                  open: true,
+                                  phaseId: m.phaseId || '',
+                                  vendorId: '',
+                                  title: m.label,
+                                  amount: m.amount,
+                                  paymentMode: m.mode === 'cash' ? 'Cash' : 'Bank',
+                                  milestoneId: m._id,
+                                })
+                              }
+                            >
+                              Pay Now
+                            </Button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setMilestoneModal({ open: true, milestone: m })}
+                            className="w-9 h-9 sm:w-7 sm:h-7 rounded-xl sm:rounded-lg bg-subtle sm:bg-transparent inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle active:scale-95"
+                            aria-label="Edit upcoming payment"
                           >
-                            Pay Now
-                          </Button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setMilestoneModal({ open: true, milestone: m })}
-                          className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-subtle"
-                          aria-label="Edit upcoming payment"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteMilestone(m._id)}
-                          className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft"
-                          aria-label="Delete upcoming payment"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMilestone(m._id)}
+                            className="w-9 h-9 sm:w-7 sm:h-7 rounded-xl sm:rounded-lg bg-subtle sm:bg-transparent inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft active:scale-95"
+                            aria-label="Delete upcoming payment"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1102,13 +1105,66 @@ const Projects = () => {
                 title="Your cost book is clean & ready"
                 description="Tap '+ Paid ₹' on any work whenever you make a payment — your running grand total updates automatically."
                 action={
-                  <Button size="sm" leftIcon={Plus} onClick={() => setPaymentModal({ open: true, phaseId: '', vendorId: '' })}>
+                  <Button size="sm" leftIcon={Plus} onClick={() => setPaymentModal({ open: true, phaseId: '', vendorId: '', title: '', amount: '', paymentMode: '', milestoneId: null })}>
                     Add First Payment
                   </Button>
                 }
               />
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                {/* Mobile Passbook Cards (< md) — zero sideways scrolling */}
+                <div className="md:hidden divide-y divide-line/60">
+                  {filteredLedger.map((tx) => (
+                    <div key={tx._id} className="px-4 py-3.5 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-bold text-ink leading-snug">{tx.title}</div>
+                          <div className="num text-[11px] text-ink-muted mt-0.5">
+                            {formatDate(tx.date)}
+                            {vendorById.get(tx.vendorId)?.name ? ` · ${vendorById.get(tx.vendorId).name}` : ''}
+                            {tx.paymentKind ? ` · ${tx.paymentKind}` : ''}
+                          </div>
+                        </div>
+                        <div className="num text-[15px] font-bold text-ink whitespace-nowrap shrink-0">
+                          {formatCurrency(tx.amount)}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                          <Badge tone={phaseById.get(tx.phaseId)?.bucket === 'property' ? 'accent' : 'neutral'}>
+                            {phaseById.get(tx.phaseId)?.name || 'General'}
+                          </Badge>
+                          {tx.excludeFromBalance ? (
+                            <Badge tone="neutral">Past Record</Badge>
+                          ) : (
+                            <span className="text-[11px] font-medium text-ink-secondary">
+                              {tx.paymentMode === 'Bank' ? (tx.bankAccountName || 'Bank') : 'Cash'}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePayment(tx._id)}
+                          className="w-9 h-9 -mr-1.5 rounded-xl inline-flex items-center justify-center text-ink-muted hover:text-negative hover:bg-negative-soft active:scale-95 shrink-0 print:hidden"
+                          aria-label="Delete payment"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="px-4 py-3 bg-subtle/45 border-t border-line flex items-center justify-between">
+                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-ink-muted">
+                      Filtered Total ({filteredLedger.length})
+                    </span>
+                    <span className="num text-[16px] font-bold text-ink">
+                      {formatCurrency(filteredLedger.reduce((s, t) => s + (Number(t.amount) || 0), 0))}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Crisp Desktop Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-white/70 dark:bg-[#161E30]/75 backdrop-blur-xl border-b border-line/70">
                     <tr className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
@@ -1175,6 +1231,7 @@ const Projects = () => {
                   </tfoot>
                 </table>
               </div>
+              </>
             )}
           </Card>
         </>

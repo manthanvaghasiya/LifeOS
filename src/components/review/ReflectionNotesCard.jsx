@@ -59,7 +59,7 @@ const ReflectionNotesCard = ({
   return (
     <div className="space-y-5">
       {/* Distraction-free Editorial Reflection Surface */}
-      <Card className="p-5 sm:p-7 space-y-5">
+      <Card className="p-5 sm:p-7 space-y-5 rounded-[22px] md:rounded-2xl lg:rounded-[24px] border-[#EEF0F6] dark:border-[#28324E] md:border-line/80 bg-white dark:bg-[#1A2138] m-card-shadow md:shadow-bento">
         <SectionHeader
           title="Weekly Reflection"
           subtitle="Private executive journal saved locally for this week."
@@ -141,7 +141,7 @@ const ReflectionNotesCard = ({
       </Card>
 
       {/* Leads & Follow-Ups Pipeline */}
-      <Card className="overflow-hidden print:hidden">
+      <Card className="overflow-hidden print:hidden rounded-[22px] md:rounded-2xl lg:rounded-[24px] border-[#EEF0F6] dark:border-[#28324E] md:border-line/80 bg-white dark:bg-[#1A2138] m-card-shadow md:shadow-bento">
         <div className="px-5 sm:px-6 py-4 border-b border-line flex items-center justify-between gap-2">
           <div>
             <h3 className="text-[15px] font-semibold text-ink">Leads &amp; Follow-Ups</h3>

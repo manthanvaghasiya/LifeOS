@@ -52,14 +52,14 @@ const CrmTechPulseCard = () => {
 
   if (!data?.connected) {
     return (
-      <Card padding="md" className="flex items-center justify-between gap-4">
+      <Card padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-9 h-9 rounded-xl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0">
             <Briefcase className="w-4 h-4" />
           </span>
           <div className="min-w-0">
             <div className="text-[13.5px] font-bold text-ink">Webiox Tech CRM Bridge</div>
-            <p className="text-[12px] text-ink-muted truncate">
+            <p className="text-[12px] text-ink-muted leading-snug sm:truncate">
               {data?.reason || 'Set CRM_BRIDGE_SECRET in both Vercel projects to see live tech follow-ups here.'}
             </p>
           </div>
@@ -68,7 +68,7 @@ const CrmTechPulseCard = () => {
           href={crmBase}
           target="_blank"
           rel="noreferrer"
-          className="h-8 px-3 rounded-lg bg-subtle border border-line text-[12px] font-semibold text-ink-secondary hover:text-accent inline-flex items-center gap-1.5 shrink-0"
+          className="h-10 sm:h-8 px-3.5 rounded-xl sm:rounded-lg bg-subtle border border-line text-[12px] font-semibold text-ink-secondary hover:text-accent inline-flex items-center justify-center gap-1.5 shrink-0"
         >
           Open CRM <ExternalLink className="w-3.5 h-3.5" />
         </a>
@@ -82,23 +82,23 @@ const CrmTechPulseCard = () => {
 
   return (
     <Card padding="md" className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-9 h-9 rounded-xl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0">
             <PhoneCall className="w-4 h-4" />
           </span>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-[15px] font-bold text-ink">Webiox Tech CRM</h3>
               <Badge tone="accent">Tech Only</Badge>
             </div>
-            <p className="num text-[11.5px] text-ink-muted">
-              {calls.today || 0} calls today · {calls.last7d || 0} last 7d · {c.activePipeline || 0} active leads
+            <p className="num text-[11.5px] text-ink-muted truncate">
+              {calls.today || 0} calls today · {calls.last7d || 0} last 7d · {c.activePipeline || 0} active
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <Button
             size="sm"
             variant="secondary"
@@ -113,7 +113,7 @@ const CrmTechPulseCard = () => {
             type="button"
             onClick={() => loadSummary(true)}
             disabled={refreshing}
-            className="w-8 h-8 rounded-lg hover:bg-subtle text-ink-muted hover:text-accent inline-flex items-center justify-center transition-colors"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-subtle sm:bg-transparent border border-line sm:border-transparent hover:bg-subtle text-ink-muted hover:text-accent inline-flex items-center justify-center transition-colors"
             aria-label="Refresh Webiox CRM pulse"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
@@ -122,15 +122,15 @@ const CrmTechPulseCard = () => {
             href={crmBase}
             target="_blank"
             rel="noreferrer"
-            className="h-8 px-3 rounded-lg bg-accent-soft text-accent text-[12px] font-semibold inline-flex items-center gap-1 hover:bg-accent hover:text-white transition-colors"
+            className="h-9 sm:h-8 px-3 rounded-lg bg-accent-soft text-accent text-[12px] font-semibold inline-flex items-center gap-1 hover:bg-accent hover:text-white transition-colors"
           >
             Open CRM <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-5 gap-2.5">
+      {/* KPI Strip (3-col on mobile, 5-col on sm+) */}
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
         <div className="p-2.5 rounded-xl bg-subtle/60 border border-line">
           <div className="text-[10px] font-semibold uppercase tracking-wide text-negative inline-flex items-center gap-1">
             <AlertCircle className="w-3 h-3" /> Overdue
@@ -168,11 +168,11 @@ const CrmTechPulseCard = () => {
               href={f.crmUrl}
               target="_blank"
               rel="noreferrer"
-              className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-accent/[0.04] dark:hover:bg-white/[0.03] transition-colors"
+              className="px-3.5 py-3 min-h-[56px] flex items-center justify-between gap-2.5 hover:bg-accent/[0.04] dark:hover:bg-white/[0.03] active:bg-accent/[0.06] transition-colors"
             >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-semibold text-ink truncate">{f.name}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[13px] font-semibold text-ink truncate max-w-[170px] sm:max-w-none">{f.name}</span>
                   {f.followupImportant && (
                     <Badge tone="warning">
                       <span className="inline-flex items-center gap-0.5">

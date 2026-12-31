@@ -59,7 +59,7 @@ export const ToastProvider = ({ children }) => {
       <div
         className="fixed z-[9999] pointer-events-none flex flex-col gap-2 left-3 right-3 items-center lg:bottom-auto lg:top-16 lg:right-6 lg:left-auto lg:items-end"
         style={{
-          bottom: 'calc(4.9rem + env(safe-area-inset-bottom, 0px))',
+          bottom: 'calc(5.85rem + env(safe-area-inset-bottom, 0px))',
         }}
       >
         <AnimatePresence mode="popLayout">

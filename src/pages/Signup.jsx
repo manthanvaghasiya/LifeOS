@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ShieldCheck, Layers, BookOpen, Smartphone } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, Layers, BookOpen, Smartphone, ArrowLeft, LayoutGrid } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useKeyboardViewport } from '../hooks/useKeyboardViewport';
+import { Haptics } from '../utils/haptics';
 import SignupForm from '../components/auth/SignupForm';
 import { Card } from '../components/ui/ds';
 
@@ -13,10 +15,55 @@ const BENEFITS = [
 
 const Signup = () => {
   const { theme } = useTheme();
+  const { isKeyboardOpen } = useKeyboardViewport();
   const logoSrc = theme === 'dark' ? '/logo-white.webp' : '/logo.webp';
 
   return (
-    <div className="min-h-[100dvh] w-full bg-canvas text-ink grid grid-cols-1 lg:grid-cols-2">
+    <>
+      {/* Flagship Flutter Mobile Signup (< 768px) */}
+      <div className="md:hidden min-h-[100dvh] w-full bg-[#F5F6FA] dark:bg-[#0F1423] text-ink flex flex-col justify-between px-5 pt-safe pb-safe overflow-y-auto">
+        <div className="flex items-center justify-between pt-2">
+          <Link
+            to="/"
+            onClick={() => Haptics.light()}
+            aria-label="Back"
+            className="w-10 h-10 rounded-full bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] inline-flex items-center justify-center text-[#1A2138] dark:text-white shadow-xs tap-scale"
+          >
+            <ArrowLeft className="w-[18px] h-[18px]" />
+          </Link>
+          <div className="w-11 h-11 rounded-[14px] bg-gradient-to-br from-[#5B67F1] to-[#7579F7] text-white inline-flex items-center justify-center shadow-[0_10px_22px_-6px_rgba(91,103,241,0.46)]">
+            <LayoutGrid className="w-5 h-5" strokeWidth={2.2} />
+          </div>
+          <div className="w-10" aria-hidden="true" />
+        </div>
+
+        <div className="w-full max-w-[420px] mx-auto my-auto py-5 space-y-4">
+          <div className="text-center space-y-1">
+            <h1 className="text-[26px] font-extrabold tracking-[-0.03em] text-[#1A2138] dark:text-white">
+              Create account
+            </h1>
+            <p className="text-[13px] text-[#6B7280] dark:text-[#9CA3B8]">
+              Start organizing your life &amp; finances in seconds.
+            </p>
+          </div>
+
+          <div className="rounded-[28px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] p-6 shadow-[0_12px_34px_-10px_rgba(26,33,56,0.08)]">
+            <SignupForm mobileNative />
+          </div>
+        </div>
+
+        {!isKeyboardOpen && (
+          <p className="text-center text-[13px] text-[#6B7280] dark:text-[#9CA3B8] pb-4">
+            Already have an account?{' '}
+            <Link to="/login" onClick={() => Haptics.light()} className="font-bold text-[#5B67F1] dark:text-[#8189FA]">
+              Log In
+            </Link>
+          </p>
+        )}
+      </div>
+
+      {/* Existing Desktop & Tablet Split-Screen Signup (md+ — untouched) */}
+      <div className="hidden md:grid min-h-[100dvh] w-full bg-canvas text-ink grid-cols-1 lg:grid-cols-2">
       {/* Left: Minimal Brand Showcase + Subtle Architectural Dot Grid (Desktop 50/50) */}
       <div
         className="hidden lg:flex flex-col justify-between p-12 xl:p-16 bg-surface border-r border-line relative overflow-hidden"
@@ -93,6 +140,7 @@ const Signup = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };
 

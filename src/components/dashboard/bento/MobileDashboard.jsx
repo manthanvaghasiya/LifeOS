@@ -5,7 +5,7 @@ import {
   Plus, Flame, Check, ArrowUpRight, Wallet, BookOpen,
   Briefcase, CheckSquare, TrendingUp, TrendingDown,
   CalendarClock, Loader2, Bell, SlidersHorizontal, X,
-  ChevronDown, Target, Clock
+  ChevronDown, Target, Clock, Home
 } from 'lucide-react';
 import { formatCurrency } from '../../../utils/helpers';
 import {
@@ -16,6 +16,7 @@ import {
 import { Haptics } from '../../../utils/haptics';
 import InkWell from '../../ui/InkWell';
 import DashboardCustomizer from '../DashboardCustomizer';
+import CrmTechPulseCard from './CrmTechPulseCard';
 
 const MOBILE_LAYOUT_KEY = 'lifeos_mobile_dash_layout_v1';
 
@@ -26,6 +27,7 @@ const DEFAULT_MOBILE_LAYOUT = [
   { id: 'alert', label: 'Smart Alert', visible: true },
   { id: 'today', label: "Today's Checklist", visible: true },
   { id: 'pulse', label: 'Financial & Portfolio Pulse', visible: true },
+  { id: 'crm', label: 'Webiox Tech CRM', visible: true },
 ];
 
 const loadMobileLayout = () => {
@@ -361,6 +363,26 @@ const MobileDashboard = ({
                       className="h-full bg-accent rounded-full transition-all duration-300"
                       style={{ width: `${routinePct}%` }}
                     />
+                  </div>
+                </div>
+              </InkWell>
+
+              {/* My Flat quick access */}
+              <InkWell
+                haptic="light"
+                onClick={() => navigate('/projects')}
+                className="snap-start w-[144px] bento-card p-3.5 rounded-2xl flex flex-col justify-between gap-2.5 text-left"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-semibold text-ink-muted">My Flat</span>
+                  <span className="w-6 h-6 rounded-lg bg-accent-soft text-accent inline-flex items-center justify-center">
+                    <Home className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+                <div>
+                  <div className="text-[15px] font-bold text-ink leading-tight">Cost Book</div>
+                  <div className="text-[10.5px] font-medium text-accent mt-1 inline-flex items-center gap-0.5">
+                    Open notebook <ArrowUpRight className="w-3 h-3" />
                   </div>
                 </div>
               </InkWell>
@@ -848,6 +870,13 @@ const MobileDashboard = ({
                 </Motion.div>
               )}
             </AnimatePresence>
+          </div>
+        );
+
+      case 'crm':
+        return (
+          <div key="crm">
+            <CrmTechPulseCard />
           </div>
         );
 

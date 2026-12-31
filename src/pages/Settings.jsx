@@ -11,6 +11,7 @@ import RemindersSettings from '../components/settings/RemindersSettings';
 import CalendarSettingsTab from '../components/settings/CalendarSettingsTab';
 import DataBackupTab from '../components/settings/DataBackupTab';
 import AiKeysSettings from '../components/settings/AiKeysSettings';
+import MobileProfileHub from '../components/settings/MobileProfileHub';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import useCategories from '../hooks/useCategories';
@@ -141,7 +142,31 @@ const Settings = () => {
   };
 
   return (
-    <PageContainer className="space-y-5 animate-fade-in">
+    <>
+      <MobileProfileHub
+        user={user}
+        theme={theme}
+        toggleTheme={toggleTheme}
+        logout={logout}
+        initialSheet={rawTab}
+        formData={formData}
+        setFormData={setFormData}
+        imagePreview={imagePreview}
+        handleImageChange={handleImageChange}
+        handleUpdate={handleUpdate}
+        handleDeleteAccount={handleDeleteAccount}
+        saving={saving}
+        xpProgress={xpProgress}
+        currentXP={currentXP}
+        requiredXP={requiredXP}
+        bankAccounts={bankAccounts}
+        expenseCategories={expenseCategories}
+        incomeCategories={incomeCategories}
+        investmentTypes={investmentTypes}
+        removeCategory={removeCategory}
+      />
+
+      <PageContainer className="hidden md:block space-y-5 animate-fade-in">
       <PageHeader
         eyebrow="System · Preferences"
         title="Settings"
@@ -400,7 +425,8 @@ const Settings = () => {
           )}
         </div>
       </div>
-    </PageContainer>
+      </PageContainer>
+    </>
   );
 };
 

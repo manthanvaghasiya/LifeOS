@@ -56,6 +56,14 @@ export default {
           mint: 'var(--bento-mint)',
           rose: 'var(--bento-rose)',
         },
+        // Flutter Mobile-Only tokens (< 768px)
+        m: {
+          indigo: '#5B67F1',
+          'indigo-end': '#7579F7',
+          navy: 'var(--m-navy, #1A2138)',
+          'navy-2': 'var(--m-navy-2, #252E4A)',
+          muted: 'var(--m-muted, #8E95A9)',
+        },
         // Legacy aliases kept for full compatibility
         background: 'var(--bg-canvas)',
         primary: 'var(--accent)',
@@ -80,6 +88,9 @@ export default {
         'bento-hover': '0 18px 40px -10px rgba(37, 99, 235, 0.12), 0 4px 12px -4px rgba(20, 21, 34, 0.05)',
         elevated: '0 8px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04)',
         popover: '0 14px 36px -10px rgba(15, 23, 42, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.08)',
+        'm-card': '0 10px 28px -8px rgba(26, 33, 56, 0.07)',
+        'm-fab': '0 10px 24px -4px rgba(91, 103, 241, 0.48)',
+        'm-bar': '0 -8px 28px -6px rgba(26, 33, 56, 0.08)',
       },
       animation: {
         'fade-in': 'fadeIn 0.18s ease-out forwards',

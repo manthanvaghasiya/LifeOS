@@ -56,7 +56,7 @@ export const ModalBottomSheet = ({
               Haptics.light();
               onClose();
             }}
-            className="fixed inset-0 bg-[#0E121B]/55 backdrop-blur-[3px] -z-10"
+            className="fixed inset-0 bg-[#0F1423]/50 backdrop-blur-[6px] -z-10"
           />
 
           {/* Draggable Sheet Surface */}
@@ -66,7 +66,7 @@ export const ModalBottomSheet = ({
             exit={{ y: '100%' }}
             transition={{
               type: 'spring',
-              stiffness: 380,
+              stiffness: 400,
               damping: 36,
               mass: 0.85,
             }}
@@ -74,16 +74,16 @@ export const ModalBottomSheet = ({
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0.04, bottom: 0.45 }}
             onDragEnd={(_, info) => {
-              if (info.offset.y > 95 || info.velocity.y > 500) {
+              if (info.offset.y > 90 || info.velocity.y > 460) {
                 Haptics.light();
                 onClose();
               }
             }}
-            className={`w-full bg-surface border-t border-line rounded-t-[28px] shadow-[0_-10px_40px_rgba(15,23,42,0.18)] flex flex-col ${maxHeight} relative z-10 overflow-hidden will-change-transform`}
+            className={`w-full bg-surface border-t border-line rounded-t-[28px] shadow-[0_-12px_40px_rgba(26,33,56,0.16)] dark:shadow-[0_-14px_42px_rgba(0,0,0,0.55)] flex flex-col ${maxHeight} relative z-10 overflow-hidden will-change-transform`}
           >
-            {/* Top Grab Handle Pill */}
-            <div className="w-full flex justify-center pt-2.5 pb-1.5 cursor-grab active:cursor-grabbing select-none shrink-0">
-              <div className="w-10 h-1 rounded-full bg-line dark:bg-[#3A465F] transition-colors" />
+            {/* Top Centered 36px x 4px Grab Handle Pill */}
+            <div className="w-full flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing select-none shrink-0">
+              <div className="w-9 h-1 rounded-full bg-[#D8DCE8] dark:bg-[#384364] transition-colors" />
             </div>
 
             {/* Sticky Header */}

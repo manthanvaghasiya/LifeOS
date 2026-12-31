@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
-  Plus, Pin, Trash2, StickyNote, Hash, X, Check, Loader2, Save, ArrowLeft, Search
+  Plus, Pin, Trash2, StickyNote, Hash, X, Check, Loader2, Save, ArrowLeft, Search,
+  Bold, Italic, List, ListChecks
 } from 'lucide-react';
 import API from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -11,6 +12,24 @@ import InkWell from '../components/ui/InkWell';
 import {
   PageContainer, PageHeader, Card, SearchInput, Button, Badge, EmptyState
 } from '../components/ui/ds';
+
+const NOTE_PASTEL_TILES = [
+  'bg-[#FFFBEB] text-amber-600 dark:bg-amber-500/18 dark:text-amber-300',
+  'bg-[#EEF2FF] text-[#5B67F1] dark:bg-[#5B67F1]/20 dark:text-[#98A0FB]',
+  'bg-[#ECFDF5] text-emerald-600 dark:bg-emerald-500/18 dark:text-emerald-300',
+  'bg-[#FFF1F2] text-rose-500 dark:bg-rose-500/18 dark:text-rose-300',
+  'bg-[#EFF6FF] text-sky-600 dark:bg-sky-500/18 dark:text-sky-300',
+  'bg-[#F5F3FF] text-violet-600 dark:bg-violet-500/18 dark:text-violet-300',
+];
+
+const NOTE_COLOR_DOTS = [
+  { id: 'indigo', swatch: 'bg-[#5B67F1]', tag: 'indigo' },
+  { id: 'emerald', swatch: 'bg-emerald-500', tag: 'green' },
+  { id: 'amber', swatch: 'bg-amber-400', tag: 'yellow' },
+  { id: 'sky', swatch: 'bg-sky-400', tag: 'blue' },
+  { id: 'rose', swatch: 'bg-rose-400', tag: 'pink' },
+  { id: 'navy', swatch: 'bg-[#1A2138] dark:bg-slate-400', tag: 'focus' },
+];
 
 const EMPTY_DRAFT = { title: '', content: '', isPinned: false, tags: [] };
 
@@ -46,6 +65,20 @@ const Notes = () => {
   const [tagInput, setTagInput] = useState('');
   const [saving, setSaving] = useState(false);
   const saveLock = useRef(false);
+  const mobileContentRef = useRef(null);
+
+  const insertFormat = (prefix, suffix = '') => {
+    Haptics.selection();
+    updateDraft((prev) => {
+      const el = mobileContentRef.current;
+      if (!el) return { ...prev, content: `${prev.content}${prev.content ? '\n' : ''}${prefix}${suffix}` };
+      const start = el.selectionStart ?? prev.content.length;
+      const end = el.selectionEnd ?? prev.content.length;
+      const selected = prev.content.slice(start, end);
+      const next = `${prev.content.slice(0, start)}${prefix}${selected}${suffix}${prev.content.slice(end)}`;
+      return { ...prev, content: next };
+    });
+  };
 
   const fetchNotes = async () => {
     try {
@@ -472,17 +505,17 @@ const Notes = () => {
         </section>
       </div>
 
-      {/* MOBILE & TABLET APPLE NOTES / BEAR-STYLE VIEW (< lg) */}
-      <div className="lg:hidden space-y-3.5">
+      {/* MOBILE FLUTTER NOTES LIST (< 768px) & TABLET (< lg) */}
+      <div className="lg:hidden space-y-4 pb-[104px] md:pb-24">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Personal · Knowledge</p>
-            <h1 className="text-[24px] font-bold tracking-[-0.025em] text-ink leading-tight">Notes</h1>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B67F1] md:text-accent">Personal · Notes</p>
+            <h1 className="text-[24px] font-extrabold md:font-bold tracking-[-0.025em] text-[#1A2138] dark:text-white md:text-ink leading-tight">Notes</h1>
           </div>
           <button
             type="button"
             onClick={() => { Haptics.light(); startNewNote(true); }}
-            className="min-h-[42px] px-4 rounded-full bg-accent text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform shrink-0"
+            className="hidden md:inline-flex min-h-[42px] px-4 rounded-full bg-accent text-white text-[13px] font-semibold items-center gap-1.5 shadow-xs active:scale-95 transition-transform shrink-0"
           >
             <Plus className="w-4 h-4" strokeWidth={2.5} />
             <span>New Note</span>
@@ -490,15 +523,15 @@ const Notes = () => {
         </div>
 
         {/* Sticky Compact Search Pill + Snap-Scroll Tag Chips */}
-        <div className="sticky top-[52px] z-20 -mx-4 px-4 py-2 bg-canvas/90 backdrop-blur-md space-y-2.5">
-          <div className="h-11 px-4 rounded-full bg-surface border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 flex items-center gap-2 shadow-xs transition-all">
-            <Search className="w-4 h-4 text-ink-muted shrink-0" />
+        <div className="sticky top-[52px] z-20 -mx-4 px-4 py-2 bg-[#F5F6FA]/95 dark:bg-[#0F1423]/95 md:bg-canvas/90 backdrop-blur-md space-y-2.5">
+          <div className="h-[46px] md:h-11 px-4 rounded-[16px] md:rounded-full bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line focus-within:border-[#5B67F1] flex items-center gap-2 shadow-[0_6px_18px_-8px_rgba(26,33,56,0.08)] md:shadow-xs transition-all">
+            <Search className="w-4 h-4 text-[#8E95A9] shrink-0" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search notes or tags..."
-              className="flex-1 min-w-0 bg-transparent text-[14.5px] text-ink placeholder:text-ink-muted outline-none"
+              className="flex-1 min-w-0 bg-transparent text-[14.5px] text-ink placeholder:text-[#8E95A9] outline-none"
             />
             {searchTerm && (
               <button
@@ -518,10 +551,10 @@ const Notes = () => {
                 key={tag}
                 type="button"
                 onClick={() => { Haptics.selection(); setActiveTag(tag); }}
-                className={`snap-start min-h-[38px] px-3.5 rounded-full text-[12.5px] font-semibold border whitespace-nowrap transition-colors active:scale-95 ${
+                className={`snap-start min-h-[36px] md:min-h-[38px] px-3.5 rounded-full text-[12.5px] font-semibold border whitespace-nowrap transition-colors tap-scale ${
                   activeTag === tag
-                    ? 'bg-ink text-surface border-ink'
-                    : 'bg-surface text-ink-secondary border-line'
+                    ? 'bg-[#5B67F1] md:bg-ink text-white md:text-surface border-[#5B67F1] md:border-ink shadow-[0_6px_16px_-4px_rgba(91,103,241,0.4)] md:shadow-none'
+                    : 'bg-white dark:bg-[#1A2138] md:bg-surface text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-secondary border-[#EEF0F6] dark:border-[#28324E] md:border-line'
                 }`}
               >
                 {tag === 'All' || tag === 'Pinned' ? tag : `#${tag}`}
@@ -530,40 +563,48 @@ const Notes = () => {
           </div>
         </div>
 
-        {/* Crisp Elevated Note Cards Feed */}
+        {/* Crisp Elevated Recent Notes Cards */}
+        <div className="md:hidden text-[15px] font-bold text-[#1A2138] dark:text-white px-0.5 pt-1">
+          Recent Notes
+        </div>
         {filteredNotes.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {filteredNotes.map((note) => (
+            {filteredNotes.map((note, idx) => (
               <InkWell
                 key={note._id}
                 haptic="light"
                 onClick={() => selectNote(note, true)}
-                className="w-full rounded-2xl bg-surface border border-line shadow-xs p-4 text-left flex flex-col gap-2"
+                className="w-full rounded-[20px] md:rounded-2xl bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line shadow-[0_10px_28px_-8px_rgba(26,33,56,0.07)] md:shadow-xs p-4 text-left flex items-center md:flex-col md:items-stretch gap-3.5 md:gap-2"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-[15px] font-bold text-ink truncate leading-snug">
-                    {note.title || 'Untitled'}
-                  </h3>
-                  {note.isPinned && (
-                    <Pin className="w-3.5 h-3.5 text-warning fill-current shrink-0 mt-0.5" />
-                  )}
-                </div>
-                {note.content && (
-                  <p className="text-[13px] text-ink-secondary line-clamp-2 leading-relaxed">
-                    {note.content}
-                  </p>
-                )}
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <div className="flex flex-wrap gap-1 min-w-0 truncate">
-                    {(note.tags || []).slice(0, 2).map((t) => (
-                      <span key={t} className="px-2 py-0.5 rounded-full bg-subtle text-[10.5px] font-medium text-ink-secondary">
-                        #{t}
-                      </span>
-                    ))}
+                <span className={`md:hidden w-[42px] h-[42px] rounded-2xl inline-flex items-center justify-center shrink-0 ${NOTE_PASTEL_TILES[idx % NOTE_PASTEL_TILES.length]}`}>
+                  <StickyNote className="w-[19px] h-[19px]" strokeWidth={2.1} />
+                </span>
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-[14.5px] md:text-[15px] font-bold text-[#1A2138] dark:text-white md:text-ink truncate leading-snug">
+                      {note.title || 'Untitled'}
+                    </h3>
+                    {note.isPinned && (
+                      <Pin className="w-3.5 h-3.5 text-warning fill-current shrink-0 mt-0.5" />
+                    )}
                   </div>
-                  <span className="num text-[11px] font-medium text-ink-muted shrink-0">
-                    {formatRelativeDate(note.updatedAt || note.createdAt)}
-                  </span>
+                  {note.content && (
+                    <p className="text-[12.5px] md:text-[13px] text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-secondary line-clamp-1 md:line-clamp-2 leading-relaxed">
+                      {note.content}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap gap-1 min-w-0 truncate">
+                      {(note.tags || []).slice(0, 2).map((t) => (
+                        <span key={t} className="px-2 py-0.5 rounded-full bg-[#EEF0F6] dark:bg-[#28324E] md:bg-subtle text-[10px] font-semibold text-[#5B6278] dark:text-[#A3ACC4] md:text-ink-secondary">
+                          #{t}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="num text-[11px] font-medium text-[#8E95A9] shrink-0">
+                      {formatRelativeDate(note.updatedAt || note.createdAt)}
+                    </span>
+                  </div>
                 </div>
               </InkWell>
             ))}
@@ -578,6 +619,17 @@ const Notes = () => {
             />
           </Card>
         )}
+
+        {/* Mobile Floating Circular Indigo + FAB */}
+        <button
+          type="button"
+          onClick={() => { Haptics.medium(); startNewNote(true); }}
+          aria-label="New quick note"
+          className="md:hidden fixed right-5 z-30 w-[52px] h-[52px] rounded-full bg-[#5B67F1] text-white inline-flex items-center justify-center shadow-[0_12px_26px_-6px_rgba(91,103,241,0.52)] tap-scale print:hidden"
+          style={{ bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' }}
+        >
+          <Plus className="w-6 h-6" strokeWidth={2.5} />
+        </button>
       </div>
 
       {/* FULL-SCREEN DISTRACTION-FREE MOBILE EDITOR (< lg) */}
@@ -678,11 +730,53 @@ const Notes = () => {
               </div>
 
               <textarea
+                ref={mobileContentRef}
                 placeholder="Start typing..."
                 value={draft.content}
                 onChange={(e) => updateDraft((prev) => ({ ...prev, content: e.target.value }))}
-                className="flex-1 w-full min-h-[280px] bg-transparent text-[15.5px] leading-[1.7] text-ink placeholder:text-ink-muted outline-none resize-none"
+                className="flex-1 w-full min-h-[240px] bg-transparent text-[15.5px] leading-[1.7] text-ink placeholder:text-ink-muted outline-none resize-none"
               />
+            </div>
+
+            {/* Floating Formatting + Pastel Color-Dot Toolbar (Keyboard-Safe) */}
+            <div className="shrink-0 px-4 py-2.5 bg-[#F5F6FA] dark:bg-[#0F1423] border-t border-line flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+              <div className="inline-flex items-center gap-1 bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] rounded-full p-1 shrink-0">
+                <button type="button" onClick={() => insertFormat('**', '**')} aria-label="Bold" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
+                  <Bold className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={() => insertFormat('_', '_')} aria-label="Italic" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
+                  <Italic className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={() => insertFormat('- ')} aria-label="Bullet list" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
+                  <List className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={() => insertFormat('[ ] ')} aria-label="Checklist" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
+                  <ListChecks className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 shrink-0">
+                {NOTE_COLOR_DOTS.map((c) => {
+                  const active = draft.tags.includes(c.tag);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-label={`Tag ${c.tag}`}
+                      onClick={() => {
+                        Haptics.selection();
+                        updateDraft((prev) => ({
+                          ...prev,
+                          tags: prev.tags.includes(c.tag)
+                            ? prev.tags.filter((t) => t !== c.tag)
+                            : [...prev.tags, c.tag],
+                        }));
+                      }}
+                      className={`w-6 h-6 rounded-full ${c.swatch} tap-scale ${active ? 'ring-2 ring-offset-2 ring-[#5B67F1]' : 'opacity-80'}`}
+                    />
+                  );
+                })}
+              </div>
             </div>
 
             {/* Keyboard-Safe Bottom Toolbar */}

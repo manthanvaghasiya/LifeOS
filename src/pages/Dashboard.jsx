@@ -6,6 +6,7 @@ import DashboardSkeleton from '../components/skeletons/DashboardSkeleton';
 import HabitLogModal from '../components/habits/HabitLogModal';
 import useDashboardData from '../components/dashboard/bento/useDashboardData';
 import MobileDashboard from '../components/dashboard/bento/MobileDashboard';
+import FlutterMobileDashboard from '../components/dashboard/bento/mobile/FlutterMobileDashboard';
 import BentoHeroRow from '../components/dashboard/bento/BentoHeroRow';
 import SmartAlertsCard from '../components/dashboard/bento/SmartAlertsCard';
 import PriorityFocusCard from '../components/dashboard/bento/PriorityFocusCard';
@@ -71,14 +72,23 @@ const Dashboard = () => {
 
   return (
     <>
-      {/* Dedicated native-feeling thumb-first home screen (< lg / Capacitor Android) — UNTOUCHED */}
-      <MobileDashboard
+      {/* Flagship Flutter Mobile Dashboard (< 768px / md:hidden) */}
+      <FlutterMobileDashboard
         user={user}
         data={data}
-        routinePct={routinePct}
         onOpenQuickAdd={openQuickAdd}
-        onOpenHabitLog={(habit) => setActiveHabitLog(habit)}
       />
+
+      {/* Existing Tablet Dashboard (768px–1023px — untouched) */}
+      <div className="hidden md:block lg:hidden">
+        <MobileDashboard
+          user={user}
+          data={data}
+          routinePct={routinePct}
+          onOpenQuickAdd={openQuickAdd}
+          onOpenHabitLog={(habit) => setActiveHabitLog(habit)}
+        />
+      </div>
 
       {/* Executive 4-Row Soft Blue Bento Command Center (lg+ / Laptop & Desktop) */}
       <div className="hidden lg:block max-w-[1440px] mx-auto px-6 lg:px-8 pt-6 pb-10 space-y-5 animate-fade-in">

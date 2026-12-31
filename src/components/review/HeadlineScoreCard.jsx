@@ -1,11 +1,9 @@
 import React from 'react';
-import { Flame, ClipboardList, Users, Send, Wallet, PieChart } from 'lucide-react';
+import { Flame, ClipboardList, Users, Send, Wallet, PieChart, ArrowUp, ArrowDown, Minus } from 'lucide-react';
 import { Card, Badge } from '../ui/ds';
 import { formatCurrency } from '../../utils/helpers';
 
-const ScoreRing = ({ value = 0, strokeColor }) => {
-  const size = 128;
-  const stroke = 11;
+const ScoreRing = ({ value = 0, strokeColor, size = 128, stroke = 11, trackColor = 'var(--bg-subtle)', showLabel = true, textClass = 'text-[30px]' }) => {
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, Number(value) || 0));
@@ -14,7 +12,7 @@ const ScoreRing = ({ value = 0, strokeColor }) => {
   return (
     <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--bg-subtle)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={trackColor} strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -29,12 +27,14 @@ const ScoreRing = ({ value = 0, strokeColor }) => {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="num text-[30px] font-bold tracking-[-0.03em] text-ink leading-none">
+        <span className={`num ${textClass} font-bold tracking-[-0.03em] text-ink leading-none`}>
           {clamped}%
         </span>
-        <span className="text-[10.5px] font-medium uppercase tracking-wider text-ink-muted mt-1">
-          Score
-        </span>
+        {showLabel && (
+          <span className="text-[10.5px] font-medium uppercase tracking-wider text-ink-muted mt-1">
+            Score
+          </span>
+        )}
       </div>
     </div>
   );
@@ -43,7 +43,7 @@ const ScoreRing = ({ value = 0, strokeColor }) => {
 /**
  * HeadlineScoreCard — Editorial Apple/Linear weekly digest hero card.
  */
-const HeadlineScoreCard = ({ metrics, weekRangeLabel }) => {
+const HeadlineScoreCard = ({ metrics, previousScore = null, weekRangeLabel }) => {
   const strokeColor =
     metrics.overallScore >= 80
       ? 'var(--positive)'
@@ -61,10 +61,69 @@ const HeadlineScoreCard = ({ metrics, weekRangeLabel }) => {
       ? 'Steady momentum this week. Tighten one habit to cross 80%.'
       : 'Light week logged. Start tomorrow with one high-signal block.';
 
+  const mobileDelta =
+    typeof previousScore === 'number' ? metrics.overallScore - previousScore : null;
+  const mobileInsight =
+    metrics.overallScore >= 75
+      ? "You're on the right track!"
+      : metrics.overallScore >= 45
+      ? 'Keep building momentum!'
+      : 'One habit at a time.';
+
   return (
-    <Card className="overflow-hidden">
-      {/* MOBILE SPOTIFY-WRAPPED-STYLE CENTERED SCORE CARD (< lg) */}
-      <div className="lg:hidden p-5 flex flex-col items-center text-center gap-4">
+    <Card className="overflow-hidden rounded-[24px] md:rounded-2xl lg:rounded-[24px] border-[#EEF0F6] dark:border-[#28324E] md:border-line/80 bg-white dark:bg-[#1A2138] m-card-shadow md:shadow-bento">
+      {/* FLAGSHIP FLUTTER MOBILE PRODUCTIVITY SCORE CARD (< 768px) */}
+      <div className="md:hidden p-5 space-y-4">
+        <h2 className="text-[15.5px] font-bold text-[#1A2138] dark:text-white tracking-[-0.015em]">
+          Productivity Score
+        </h2>
+        <div className="flex items-center gap-5">
+          <ScoreRing
+            value={metrics.overallScore}
+            strokeColor="#5B67F1"
+            trackColor="#EEF0F8"
+            size={96}
+            stroke={10}
+            showLabel={false}
+            textClass="text-[24px] text-[#1A2138] dark:text-white"
+          />
+          <div className="min-w-0 space-y-1.5">
+            {mobileDelta !== null ? (
+              <div
+                className={`inline-flex items-center gap-1 text-[14px] font-bold num ${
+                  mobileDelta > 0
+                    ? 'text-[#10B981]'
+                    : mobileDelta < 0
+                    ? 'text-[#EF4444]'
+                    : 'text-[#8E95A9]'
+                }`}
+              >
+                {mobileDelta > 0 ? (
+                  <ArrowUp className="w-3.5 h-3.5" strokeWidth={2.6} />
+                ) : mobileDelta < 0 ? (
+                  <ArrowDown className="w-3.5 h-3.5" strokeWidth={2.6} />
+                ) : (
+                  <Minus className="w-3.5 h-3.5" strokeWidth={2.6} />
+                )}
+                <span>{Math.abs(mobileDelta)}%</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1 text-[13px] font-bold text-[#5B67F1]">
+                Weekly Score
+              </div>
+            )}
+            <p className="text-[12px] font-medium text-[#8E95A9]">
+              {mobileDelta !== null ? 'vs last week' : weekRangeLabel}
+            </p>
+            <p className="text-[13px] font-medium text-[#4B5563] dark:text-[#CBD5E1] leading-snug">
+              {mobileInsight}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* TABLET CENTERED SCORE CARD (768px–1023px) — UNTOUCHED */}
+      <div className="hidden md:flex lg:hidden p-5 flex-col items-center text-center gap-4">
         <Badge tone={badgeTone}>Weekly Digest</Badge>
         <ScoreRing value={metrics.overallScore} strokeColor={strokeColor} />
         <div className="space-y-1 max-w-xs">

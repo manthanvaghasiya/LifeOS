@@ -326,13 +326,13 @@ const HabitGrid = ({
               return (
                 <div
                   key={habit._id}
-                  className={`rounded-2xl bg-surface border p-3.5 shadow-xs flex items-center gap-3 transition-colors ${
-                    isTodayDone ? 'border-positive/30 bg-positive-soft/15' : 'border-line'
+                  className={`rounded-[22px] md:rounded-2xl bg-white dark:bg-[#1A2138] md:bg-surface border p-4 md:p-3.5 shadow-[0_10px_28px_-8px_rgba(26,33,56,0.07)] md:shadow-xs flex items-center gap-3 transition-colors ${
+                    isTodayDone ? 'border-emerald-200 dark:border-emerald-500/30 md:border-positive/30 md:bg-positive-soft/15' : 'border-[#EEF0F6] dark:border-[#28324E] md:border-line'
                   }`}
                 >
                   {/* Leading Icon Badge */}
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.bg}`}>
-                    <Icon className="w-[18px] h-[18px]" />
+                  <div className={`w-11 h-11 md:w-10 md:h-10 rounded-2xl md:rounded-xl flex items-center justify-center shrink-0 ${meta.bg}`}>
+                    <Icon className="w-[19px] h-[19px] md:w-[18px] md:h-[18px]" />
                   </div>
 
                   {/* Title + 7-Day Consistency Dot Strip (tap opens action sheet) */}
@@ -342,7 +342,7 @@ const HabitGrid = ({
                     className="flex-1 min-w-0 text-left space-y-1.5"
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className={`text-[14.5px] font-bold truncate ${isTodayDone ? 'text-ink' : 'text-ink'}`}>
+                      <span className="text-[14.5px] font-bold truncate text-[#1A2138] dark:text-white md:text-ink">
                         {habit.title}
                       </span>
                       {(habit.streak || 0) > 0 && (
@@ -353,27 +353,27 @@ const HabitGrid = ({
                       )}
                     </div>
 
-                    {/* HabitKit 7-Day Mini Squares */}
+                    {/* HabitKit 7-Day Interactive Mini Pills */}
                     <div className="flex items-center gap-1.5">
                       {weekDays.map((date) => {
                         const s = getHabitDailySummary(habit, date);
                         const isFut = date > today;
                         const isTdy = date === today;
-                        let bg = 'bg-subtle';
-                        if (isFut) bg = 'bg-subtle/40';
-                        else if (s.status === 'completed') bg = 'bg-emerald-500';
-                        else if (s.status === 'partial') bg = 'bg-accent/55';
-                        else if (s.status === 'over') bg = 'bg-negative/70';
+                        let bg = 'bg-[#EEF0F6] dark:bg-[#28324E] md:bg-subtle';
+                        if (isFut) bg = 'bg-[#EEF0F6]/50 dark:bg-[#28324E]/50';
+                        else if (s.status === 'completed') bg = 'bg-[#5B67F1] md:bg-emerald-500';
+                        else if (s.status === 'partial') bg = 'bg-[#5B67F1]/45';
+                        else if (s.status === 'over') bg = 'bg-rose-400';
                         return (
                           <span
                             key={date}
-                            className={`w-3.5 h-3.5 rounded-[4px] transition-colors ${bg} ${
-                              isTdy ? 'ring-1 ring-accent ring-offset-1 ring-offset-surface' : ''
+                            className={`w-3.5 h-3.5 rounded-full md:rounded-[4px] transition-colors ${bg} ${
+                              isTdy ? 'ring-1.5 ring-[#5B67F1] ring-offset-1 ring-offset-white dark:ring-offset-[#1A2138]' : ''
                             }`}
                           />
                         );
                       })}
-                      <span className="num text-[10.5px] font-semibold text-ink-muted ml-1">
+                      <span className="num text-[10.5px] font-semibold text-[#8E95A9] ml-1">
                         {stats.percentage}%
                       </span>
                     </div>
