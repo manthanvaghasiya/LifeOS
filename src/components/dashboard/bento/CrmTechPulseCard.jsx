@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { PhoneCall, ExternalLink, RefreshCw, Flame, AlertCircle, CheckCircle2, Briefcase } from 'lucide-react';
+import { PhoneCall, ExternalLink, RefreshCw, Flame, AlertCircle, CheckCircle2, Briefcase, CalendarPlus, Star } from 'lucide-react';
+import toast from 'react-hot-toast';
 import API from '../../../services/api';
 import { Card, Badge, Button } from '../../ui/ds';
 
@@ -7,6 +8,7 @@ const CrmTechPulseCard = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncingMeetings, setSyncingMeetings] = useState(false);
 
   const loadSummary = useCallback(async (force = false) => {
     if (force) setRefreshing(true);
@@ -20,6 +22,25 @@ const CrmTechPulseCard = () => {
       setRefreshing(false);
     }
   }, []);
+
+  const handleSyncMeetings = async () => {
+    setSyncingMeetings(true);
+    try {
+      const res = await API.post('/crm-bridge/sync-meetings');
+      const { syncedCount = 0, calendarCount = 0 } = res.data || {};
+      toast.success(
+        syncedCount === 0
+          ? 'No important meetings pending in Tech CRM.'
+          : `Synced ${syncedCount} meeting(s) to Tasks (${calendarCount} on Google Calendar).`
+      );
+      window.dispatchEvent(new CustomEvent('lifeos-data-updated'));
+      loadSummary(true);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not sync CRM meetings.');
+    } finally {
+      setSyncingMeetings(false);
+    }
+  };
 
   useEffect(() => {
     loadSummary(false);
@@ -78,6 +99,16 @@ const CrmTechPulseCard = () => {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={CalendarPlus}
+            loading={syncingMeetings}
+            onClick={handleSyncMeetings}
+            title="Pull all important Tech CRM meetings into LifeOS Tasks & Google Calendar"
+          >
+            Sync Meetings
+          </Button>
           <button
             type="button"
             onClick={() => loadSummary(true)}
@@ -142,6 +173,13 @@ const CrmTechPulseCard = () => {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-[13px] font-semibold text-ink truncate">{f.name}</span>
+                  {f.followupImportant && (
+                    <Badge tone="warning">
+                      <span className="inline-flex items-center gap-0.5">
+                        <Star className="w-2.5 h-2.5 fill-current" /> Meeting
+                      </span>
+                    </Badge>
+                  )}
                   <Badge tone={f.isOverdue ? 'danger' : f.isDueToday ? 'warning' : 'neutral'}>
                     {f.isOverdue ? 'Overdue' : f.isDueToday ? 'Today' : f.followupDate}
                   </Badge>

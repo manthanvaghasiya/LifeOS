@@ -66,6 +66,25 @@ const TaskSchema = new mongoose.Schema({
     trim: true,
     maxlength: 1000
   },
+  // Optional link to an important Webiox Tech CRM meeting (zero-duplicate upsert)
+  crmLeadId: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 80
+  },
+  crmUrl: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 300
+  },
+  meetingTime: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 20
+  },
   syncSource: {
     type: String,
     enum: ['lifeos', 'google_task', 'google_event'],
@@ -79,5 +98,6 @@ const TaskSchema = new mongoose.Schema({
 
 TaskSchema.index({ user: 1, isCompleted: 1, dueDate: 1 });
 TaskSchema.index({ user: 1, linkedGoal: 1 });
+TaskSchema.index({ user: 1, crmLeadId: 1 }, { sparse: true });
 
 module.exports = mongoose.model('Task', TaskSchema);
