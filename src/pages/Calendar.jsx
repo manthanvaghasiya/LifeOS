@@ -90,6 +90,8 @@ const Calendar = () => {
   const [googleEvents, setGoogleEvents] = useState([]);
   const [overlays, setOverlays] = useState([]);
   const [syncError, setSyncError] = useState('');
+  const [needsTasksReconnect, setNeedsTasksReconnect] = useState(false);
+  const [tasksMessage, setTasksMessage] = useState('');
 
   const [activeLayers, setActiveLayers] = useState({
     google: true,
@@ -147,6 +149,8 @@ const Calendar = () => {
         setGoogleEvents(Array.isArray(res.googleEvents) ? res.googleEvents : []);
         setOverlays(Array.isArray(res.lifeosOverlays) ? res.lifeosOverlays : []);
         setSyncError(res.syncError || '');
+        setNeedsTasksReconnect(Boolean(res.needsTasksReconnect));
+        setTasksMessage(res.tasksMessage || '');
       } catch (err) {
         toast.error(err.response?.data?.message || 'Failed to load calendar feed.');
       } finally {
@@ -369,19 +373,25 @@ const Calendar = () => {
             </Link>
           )}
           {item.source === 'task' && isOAuth && (
-            <button
-              type="button"
-              disabled={syncingTaskId === item.sourceId}
-              onClick={(e) => { e.stopPropagation(); handleSyncTaskToGoogle(item); }}
-              className="h-6 px-2.5 rounded-full bg-accent-soft text-accent text-[10.5px] font-semibold inline-flex items-center gap-1 hover:bg-accent hover:text-white transition-colors disabled:opacity-60"
-            >
-              {syncingTaskId === item.sourceId ? (
-                <Loader2 className="w-2.5 h-2.5 animate-spin" />
-              ) : (
-                <UploadCloud className="w-2.5 h-2.5" />
-              )}
-              {item.googleEventId ? 'Re-sync' : 'Push to Google'}
-            </button>
+            item.synced || item.googleEventId || item.googleTaskId ? (
+              <span className="h-6 px-2.5 rounded-full bg-positive-soft text-positive text-[10.5px] font-semibold inline-flex items-center gap-1">
+                <CheckCircle2 className="w-2.5 h-2.5" /> Synced
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={syncingTaskId === item.sourceId}
+                onClick={(e) => { e.stopPropagation(); handleSyncTaskToGoogle(item); }}
+                className="h-6 px-2.5 rounded-full bg-accent-soft text-accent text-[10.5px] font-semibold inline-flex items-center gap-1 hover:bg-accent hover:text-white transition-colors disabled:opacity-60"
+              >
+                {syncingTaskId === item.sourceId ? (
+                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                ) : (
+                  <UploadCloud className="w-2.5 h-2.5" />
+                )}
+                Push to Google
+              </button>
+            )
           )}
         </div>
       </div>
@@ -423,7 +433,21 @@ const Calendar = () => {
             <Button
               variant="secondary"
               leftIcon={RefreshCw}
-              onClick={() => fetchFeed(true)}
+              onClick={async () => {
+                if (!isOAuth) return fetchFeed(true);
+                setRefreshing(true);
+                try {
+                  const res = await calendarApi.syncNow();
+                  const parts = [];
+                  if (res.pushed > 0) parts.push(`${res.pushed} pushed`);
+                  if (res.created > 0) parts.push(`${res.created} imported`);
+                  if (res.updated > 0) parts.push(`${res.updated} updated`);
+                  toast.success(parts.length ? `2-way sync complete (${parts.join(', ')}).` : 'Already fully synced.');
+                } catch {
+                  toast.error('Full sync failed, refreshing view.');
+                }
+                await fetchFeed(true);
+              }}
               loading={refreshing}
             >
               <span className="hidden sm:inline">Sync</span>
@@ -447,6 +471,31 @@ const Calendar = () => {
           status={connection}
           returnTo="calendar"
         />
+      )}
+
+      {isOAuth && needsTasksReconnect && (
+        <Card padding="sm" className="border-accent/35 bg-accent-soft/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[13px] font-bold text-ink">Enable 2-Way Google Tasks Sync (1 click)</div>
+            <p className="text-[12px] text-ink-secondary leading-snug">
+              {tasksMessage || 'Reconnect Google once so tasks created directly on Google Calendar (including recurring tasks) sync automatically into LifeOS with zero duplicates.'}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            onClick={async () => {
+              try {
+                const { url } = await calendarApi.getAuthUrl('calendar');
+                if (url) window.location.href = url;
+              } catch {
+                toast.error('Could not start Google reconnect.');
+              }
+            }}
+            className="shrink-0"
+          >
+            Reconnect Google
+          </Button>
+        </Card>
       )}
 
       {syncError && (

@@ -23,6 +23,7 @@ export const calendarApi = {
       params: { calendarId, sendUpdates },
     }).then((r) => r.data),
   checkFreeBusy: (payload) => API.post('/calendar/freebusy', payload).then((r) => r.data),
+  syncNow: () => API.post('/calendar/sync-now').then((r) => r.data),
   syncTask: (taskId) => API.post(`/calendar/sync-task/${encodeURIComponent(taskId)}`).then((r) => r.data),
 };
 

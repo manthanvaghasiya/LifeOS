@@ -35,7 +35,7 @@ const TaskSchema = new mongoose.Schema({
     ref: 'Goal',
     default: null
   },
-  // Optional 2-way link to Google Calendar event
+  // Optional 2-way link to Google Calendar event OR Google Task
   googleEventId: {
     type: String,
     default: null,
@@ -47,6 +47,29 @@ const TaskSchema = new mongoose.Schema({
     default: null,
     trim: true,
     maxlength: 200
+  },
+  googleTaskId: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 200
+  },
+  googleTaskListId: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 200
+  },
+  notes: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 1000
+  },
+  syncSource: {
+    type: String,
+    enum: ['lifeos', 'google_task', 'google_event'],
+    default: 'lifeos'
   },
   createdAt: {
     type: Date,

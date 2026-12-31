@@ -8,10 +8,14 @@ const GOOGLE_CALENDAR_BASE = 'https://www.googleapis.com/calendar/v3';
 
 const OAUTH_SCOPES = [
   'https://www.googleapis.com/auth/calendar',
+  'https://www.googleapis.com/auth/tasks',
   'openid',
   'email',
   'profile',
 ].join(' ');
+
+const hasTasksScope = (connection) =>
+  typeof connection?.scope === 'string' && connection.scope.includes('/auth/tasks');
 
 // -----------------------------------------------------------------------------
 // 1. Encryption helpers (AES-256-GCM) — tokens NEVER stored plaintext in DB
@@ -408,6 +412,8 @@ module.exports = {
   encryptString,
   decryptString,
   isOAuthConfigured,
+  hasTasksScope,
+  getValidAccessToken,
   getRedirectUri,
   getClientBaseUrl,
   signState,

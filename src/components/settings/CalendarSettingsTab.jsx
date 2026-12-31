@@ -10,6 +10,7 @@ import CalendarConnectCard from '../calendar/CalendarConnectCard';
 
 const OVERLAY_OPTIONS = [
   { key: 'showGoogleEvents', title: 'Google Calendar Events', desc: 'Display synced Google Calendar events on the calendar.' },
+  { key: 'autoSyncTasks', title: 'Auto-Sync Tasks (2-Way)', desc: 'Automatically push LifeOS tasks to Google Calendar & pull Google Tasks back.' },
   { key: 'showTasks', title: 'Tasks', desc: 'Show pending & completed LifeOS tasks by due date.' },
   { key: 'showSips', title: 'SIP Due Dates', desc: 'Project active monthly SIP schedules onto the grid.' },
   { key: 'showBills', title: 'Recurring Bills', desc: 'Show monthly bills & subscriptions.' },
@@ -127,10 +128,30 @@ const CalendarSettingsTab = () => {
               {status.lastSyncError && (
                 <p className="text-[11.5px] text-negative mt-1">{status.lastSyncError}</p>
               )}
+              {!status.hasTasksScope && (
+                <p className="text-[11.5px] text-warning font-medium mt-1">
+                  Google Tasks permission not granted yet — click Reconnect once to sync recurring tasks added on Google Calendar.
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {!status.hasTasksScope && (
+              <Button
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const { url } = await calendarApi.getAuthUrl('settings');
+                    if (url) window.location.href = url;
+                  } catch {
+                    toast.error('Could not start Google reconnect.');
+                  }
+                }}
+              >
+                Reconnect Google
+              </Button>
+            )}
             <Button variant="secondary" size="sm" leftIcon={RefreshCw} onClick={load} disabled={saving}>
               Refresh
             </Button>

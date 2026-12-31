@@ -39,12 +39,14 @@ const CalendarConnectionSchema = new mongoose.Schema(
     syncPreferences: {
       showGoogleEvents: { type: Boolean, default: true },
       showTasks: { type: Boolean, default: true },
+      autoSyncTasks: { type: Boolean, default: true },
       showSips: { type: Boolean, default: true },
       showBills: { type: Boolean, default: true },
       showIpos: { type: Boolean, default: true },
       showGoals: { type: Boolean, default: true },
     },
     lastSyncedAt: { type: Date, default: null },
+    lastTasksPulledAt: { type: Date, default: null },
     lastSyncError: { type: String, default: '' },
   },
   { timestamps: true }

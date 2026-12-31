@@ -8,6 +8,11 @@ const Ipo = require('../models/Ipo');
 const Goal = require('../models/Goal');
 const { protect } = require('../middleware/authMiddleware');
 const gcal = require('../services/googleCalendarService');
+const {
+  syncTaskToGoogle,
+  pullGoogleTasksIntoLifeOS,
+  runFullTaskSync,
+} = require('../services/taskCalendarSync');
 
 const toDateKey = (date) => {
   const d = new Date(date);
@@ -96,8 +101,11 @@ const buildLifeOsOverlays = async (userId, minDate, maxDate, prefs) => {
       isUrgent: Boolean(t.isUrgent),
       isCompleted: Boolean(t.isCompleted),
       googleEventId: t.googleEventId || null,
+      googleTaskId: t.googleTaskId || null,
+      synced: Boolean(t.googleEventId || t.googleTaskId),
+      syncSource: t.syncSource || 'lifeos',
       color: t.isCompleted ? '#94A3B8' : (t.isUrgent || t.priority === 'High' ? '#E11D48' : '#2563EB'),
-      description: `${t.priority || 'Medium'} priority${t.linkedGoal?.title ? ` · Goal: ${t.linkedGoal.title}` : ''}`,
+      description: t.notes || `${t.priority || 'Medium'} priority${t.linkedGoal?.title ? ` · Goal: ${t.linkedGoal.title}` : ''}`,
       start: key,
       end: addDaysKey(key, 1),
       allDay: true,
@@ -180,11 +188,13 @@ const serializeConnection = (conn, req) => {
       syncPreferences: {
         showGoogleEvents: true,
         showTasks: true,
+        autoSyncTasks: true,
         showSips: true,
         showBills: true,
         showIpos: true,
         showGoals: true,
       },
+      hasTasksScope: false,
       lastSyncedAt: null,
       lastSyncError: '',
     };
@@ -193,6 +203,7 @@ const serializeConnection = (conn, req) => {
     connected: conn.mode === 'oauth',
     mode: conn.mode,
     oauthConfigured,
+    hasTasksScope: gcal.hasTasksScope(conn),
     redirectUri,
     googleEmail: conn.googleEmail || '',
     googleName: conn.googleName || '',
@@ -203,6 +214,7 @@ const serializeConnection = (conn, req) => {
     syncPreferences: {
       showGoogleEvents: conn.syncPreferences?.showGoogleEvents !== false,
       showTasks: conn.syncPreferences?.showTasks !== false,
+      autoSyncTasks: conn.syncPreferences?.autoSyncTasks !== false,
       showSips: conn.syncPreferences?.showSips !== false,
       showBills: conn.syncPreferences?.showBills !== false,
       showIpos: conn.syncPreferences?.showIpos !== false,
@@ -297,14 +309,26 @@ router.get('/callback', async (req, res) => {
     conn.lastSyncedAt = new Date();
     conn.lastSyncError = '';
 
-    // Pre-fetch primary timezone
+    // Pre-fetch calendars & auto-enable primary + Birthdays + Holidays by default
     try {
       const calendars = await gcal.listCalendars(conn);
       const primary = calendars.find((c) => c.primary) || calendars[0];
       if (primary) {
         conn.defaultCalendarId = primary.id;
-        conn.selectedCalendarIds = [primary.id];
         if (primary.timeZone) conn.timeZone = primary.timeZone;
+      }
+      const autoSelected = calendars
+        .filter(
+          (c) =>
+            c.primary ||
+            c.selected ||
+            /birthday|holiday|contacts/i.test(`${c.id} ${c.summary}`)
+        )
+        .map((c) => c.id);
+      if (autoSelected.length > 0) {
+        conn.selectedCalendarIds = Array.from(new Set(autoSelected));
+      } else if (primary) {
+        conn.selectedCalendarIds = [primary.id];
       }
     } catch {
       // Keep default 'primary' & 'Asia/Kolkata'
@@ -356,6 +380,7 @@ router.put('/preferences', protect, async (req, res) => {
       conn.syncPreferences = {
         showGoogleEvents: syncPreferences.showGoogleEvents !== false,
         showTasks: syncPreferences.showTasks !== false,
+        autoSyncTasks: syncPreferences.autoSyncTasks !== false,
         showSips: syncPreferences.showSips !== false,
         showBills: syncPreferences.showBills !== false,
         showIpos: syncPreferences.showIpos !== false,
@@ -404,54 +429,125 @@ router.get('/events', protect, async (req, res) => {
     const prefs = conn?.syncPreferences || {
       showGoogleEvents: true,
       showTasks: true,
+      autoSyncTasks: true,
       showSips: true,
       showBills: true,
       showIpos: true,
       showGoals: true,
     };
 
-    const overlays = await buildLifeOsOverlays(req.user.id, minDate, maxDate, prefs);
     let googleEvents = [];
     let calendars = [];
     let syncError = '';
+    let tasksSyncInfo = { needsTasksReconnect: false };
 
-    if (conn && prefs.showGoogleEvents !== false && conn.mode === 'oauth') {
-      try {
-        calendars = await gcal.listCalendars(conn);
-        const calMap = new Map(calendars.map((c) => [c.id, c]));
-        const targetIds = conn.selectedCalendarIds?.length ? conn.selectedCalendarIds : ['primary'];
-        const results = await Promise.allSettled(
-          targetIds.map((calId) =>
-            gcal.listEvents(conn, {
-              calendarId: calId,
-              timeMin: minDate,
-              timeMax: maxDate,
-              q,
-              calendarMeta: calMap.get(calId) || {},
-            })
-          )
-        );
-        results.forEach((r) => {
-          if (r.status === 'fulfilled') googleEvents.push(...r.value);
-          else syncError = r.reason?.message || 'Some calendars failed to load.';
-        });
-        googleEvents.sort((a, b) => new Date(a.start) - new Date(b.start));
-        conn.lastSyncedAt = new Date();
-        conn.lastSyncError = syncError;
-        await conn.save();
-      } catch (err) {
-        syncError = err.message || 'Could not reach Google Calendar.';
-        conn.lastSyncError = syncError;
-        await conn.save();
+    if (conn && conn.mode === 'oauth') {
+      // 1. Pull latest Google Tasks into LifeOS MongoDB first (so newly created Google Calendar Tasks appear!)
+      tasksSyncInfo = await pullGoogleTasksIntoLifeOS(req.user.id, {
+        throttleMs: 30_000,
+        existingConn: conn,
+      });
+
+      // 2. Fetch live Google Calendar Events across selected calendars
+      if (prefs.showGoogleEvents !== false) {
+        try {
+          calendars = await gcal.listCalendars(conn);
+          const calMap = new Map(calendars.map((c) => [c.id, c]));
+          const targetIds = conn.selectedCalendarIds?.length ? conn.selectedCalendarIds : ['primary'];
+          const results = await Promise.allSettled(
+            targetIds.map((calId) =>
+              gcal.listEvents(conn, {
+                calendarId: calId,
+                timeMin: minDate,
+                timeMax: maxDate,
+                q,
+                calendarMeta: calMap.get(calId) || {},
+              })
+            )
+          );
+          results.forEach((r) => {
+            if (r.status === 'fulfilled') googleEvents.push(...r.value);
+            else syncError = r.reason?.message || 'Some calendars failed to load.';
+          });
+          googleEvents.sort((a, b) => new Date(a.start) - new Date(b.start));
+          conn.lastSyncedAt = new Date();
+          conn.lastSyncError = syncError;
+          await conn.save();
+        } catch (err) {
+          syncError = err.message || 'Could not reach Google Calendar.';
+          conn.lastSyncError = syncError;
+          await conn.save();
+        }
       }
     }
+
+    // 3. Build LifeOS overlays AFTER pulling Google Tasks so newly pulled tasks appear immediately
+    const rawOverlays = await buildLifeOsOverlays(req.user.id, minDate, maxDate, prefs);
+
+    // 4. STRICT DEDUPLICATION: merge any Google Calendar event that matches a LifeOS Task.googleEventId
+    //    into ONE single unified Task card (never show the same task twice!)
+    const linkedTasks = await Task.find({
+      user: req.user.id,
+      googleEventId: { $ne: null },
+    })
+      .populate('linkedGoal', 'title')
+      .lean();
+    const taskByEventId = new Map(linkedTasks.map((t) => [t.googleEventId, t]));
+    const mergedTaskIds = new Set();
+
+    const dedupedGoogleEvents = [];
+    for (const ev of googleEvents) {
+      const linkedTask = taskByEventId.get(ev.id);
+      if (linkedTask) {
+        mergedTaskIds.add(String(linkedTask._id));
+        if (prefs.showTasks !== false) {
+          // Emit ONCE as a unified synced task carrying Google's live htmlLink/meetLink
+          dedupedGoogleEvents.push({
+            id: `task-${linkedTask._id}`,
+            source: 'task',
+            sourceId: String(linkedTask._id),
+            title: linkedTask.title,
+            priority: linkedTask.priority,
+            isUrgent: Boolean(linkedTask.isUrgent),
+            isCompleted: Boolean(linkedTask.isCompleted),
+            googleEventId: ev.id,
+            googleCalendarId: ev.calendarId,
+            htmlLink: ev.htmlLink || '',
+            meetLink: ev.meetLink || '',
+            synced: true,
+            syncSource: linkedTask.syncSource || 'lifeos',
+            color: linkedTask.isCompleted
+              ? '#94A3B8'
+              : linkedTask.isUrgent || linkedTask.priority === 'High'
+              ? '#E11D48'
+              : '#2563EB',
+            description:
+              linkedTask.notes ||
+              `${linkedTask.priority || 'Medium'} priority${linkedTask.linkedGoal?.title ? ` · Goal: ${linkedTask.linkedGoal.title}` : ''}`,
+            start: ev.allDay ? String(ev.start).slice(0, 10) : ev.start,
+            end: ev.end,
+            allDay: ev.allDay,
+            readOnly: true,
+            linkTo: '/routine?tab=tasks',
+          });
+        }
+      } else {
+        dedupedGoogleEvents.push(ev);
+      }
+    }
+
+    const dedupedOverlays = rawOverlays.filter(
+      (item) => !(item.source === 'task' && mergedTaskIds.has(String(item.sourceId)))
+    );
 
     res.json({
       connection: serializeConnection(conn, req),
       calendars,
-      googleEvents,
-      lifeosOverlays: overlays,
+      googleEvents: dedupedGoogleEvents,
+      lifeosOverlays: dedupedOverlays,
       syncError,
+      needsTasksReconnect: Boolean(tasksSyncInfo.needsTasksReconnect),
+      tasksMessage: tasksSyncInfo.tasksMessage || '',
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -552,52 +648,28 @@ router.post('/freebusy', protect, async (req, res) => {
   }
 });
 
-// 1-Click Push / Sync any LifeOS Task straight onto Google Calendar
+// Full 2-way reconciliation: pushes unsynced LifeOS Tasks -> Google and pulls Google Tasks -> LifeOS
+router.post('/sync-now', protect, async (req, res) => {
+  try {
+    const result = await runFullTaskSync(req.user.id);
+    if (!result.ok) {
+      return res.status(400).json({ message: result.message || 'Calendar is not connected.' });
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ message: err.message || 'Sync failed.' });
+  }
+});
+
+// 1-Click Push / Sync any LifeOS Task straight onto Google (Task or Event via shared engine)
 router.post('/sync-task/:taskId', protect, async (req, res) => {
   try {
-    const conn = await CalendarConnection.findOne({ user: req.user.id }).select(
-      '+encryptedAccessToken +encryptedRefreshToken'
-    );
-    if (!conn || conn.mode !== 'oauth') {
-      return res.status(400).json({
-        message: 'Connect Google Calendar via OAuth to push tasks to Google Calendar.',
-      });
-    }
     const task = await Task.findOne({ _id: req.params.taskId, user: req.user.id }).populate('linkedGoal', 'title');
     if (!task) return res.status(404).json({ message: 'Task not found.' });
 
-    const calendarId = task.googleCalendarId || conn.defaultCalendarId || 'primary';
-    const startKey = toDateKey(task.dueDate || new Date());
-    const description = [
-      `Priority: ${task.priority || 'Medium'}${task.isUrgent ? ' (Urgent)' : ''}`,
-      task.linkedGoal?.title ? `Goal: ${task.linkedGoal.title}` : null,
-      'Synced from LifeOS',
-    ].filter(Boolean).join('\n');
-
-    let ev;
-    if (task.googleEventId) {
-      ev = await gcal.updateEvent(conn, {
-        calendarId,
-        eventId: task.googleEventId,
-        title: task.isCompleted ? `✓ ${task.title}` : task.title,
-        description,
-        start: startKey,
-        allDay: true,
-      });
-    } else {
-      ev = await gcal.createEvent(conn, {
-        calendarId,
-        title: task.isCompleted ? `✓ ${task.title}` : task.title,
-        description,
-        start: startKey,
-        allDay: true,
-      });
-      task.googleEventId = ev.id;
-      task.googleCalendarId = calendarId;
-      await task.save();
-    }
-
-    res.json({ task, event: ev });
+    const result = await syncTaskToGoogle(req.user.id, task, { force: true, safe: false });
+    const updatedTask = await Task.findById(task._id).populate('linkedGoal', 'title');
+    res.json({ task: updatedTask, ...result });
   } catch (err) {
     res.status(err.status || 400).json({ message: err.message || 'Failed to sync task.' });
   }
