@@ -30,16 +30,20 @@ const MobileHeader = ({
     ? user.name.trim().split(' ')[0]
     : 'there';
   const initial = firstName.charAt(0).toUpperCase();
+  const level = Number(user?.level) || 1;
 
   return (
     <header
-      className="flex items-center justify-between gap-3 px-5 pb-3"
+      className="flex items-center justify-between gap-3 px-5 pb-2.5"
       style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 14px)' }}
     >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="num text-[11px] font-semibold tracking-[0.09em] uppercase text-[#7C859B]">
             {getDateEyebrow()}
+          </span>
+          <span className="num px-1.5 py-[1px] rounded-full bg-[#0B0F19]/[0.06] dark:bg-white/[0.1] text-[10px] font-bold text-[#0B0F19]/70 dark:text-white/80">
+            LV {level}
           </span>
           <OfflineSyncPill variant="dot" />
         </div>
