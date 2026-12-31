@@ -1,13 +1,13 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Droplets, X } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Haptics } from '../../utils/haptics';
 import {
   isNativePlatform,
-  isHealthConnectAvailable,
+  checkHealthConnectStatus,
+  fetchHealthConnectToday,
   loadHealthAutoSettings,
   registerHealthActionTypes,
   scheduleSnoozeWaterReminder,
@@ -65,19 +65,24 @@ const HealthAutoBridge = () => {
     }
   }, [toast]);
 
-  // Phase B hook: Silent auto-sync if native Android Health Connect plugin is present
+  const lastHcSyncRef = useRef(0);
+
+  // Phase 2: Silent auto-sync when native Android Health Connect plugin is available & granted
   const tryHealthConnectSync = useCallback(async () => {
-    if (!isHealthConnectAvailable()) return;
+    if (Date.now() - lastHcSyncRef.current < 2 * 60 * 1000) return;
     try {
-      const plugin = Capacitor.Plugins?.HealthConnect;
-      if (!plugin?.getTodaySummary) return;
-      const summary = await plugin.getTodaySummary();
+      const status = await checkHealthConnectStatus();
+      if (!status?.available || !status?.granted) return;
+      const summary = await fetchHealthConnectToday();
       if (!summary) return;
+      lastHcSyncRef.current = Date.now();
       const res = await API.post('/health/sync', {
+        date: summary.dateKey,
         totalSteps: summary.steps,
         distanceKm: summary.distanceKm,
         sleepHours: summary.sleepHours,
         workoutDuration: summary.workoutMinutes,
+        weight: summary.weightKg,
         source: 'health_connect',
       });
       emitHealthUpdated(res.data);

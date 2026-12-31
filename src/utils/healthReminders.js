@@ -40,6 +40,44 @@ export const isHealthConnectAvailable = () => {
   }
 };
 
+export const getHealthConnectPlugin = () => {
+  if (!isHealthConnectAvailable()) return null;
+  return Capacitor.Plugins?.HealthConnect || null;
+};
+
+export const checkHealthConnectStatus = async () => {
+  const plugin = getHealthConnectPlugin();
+  if (!plugin?.checkAvailability) {
+    return { available: false, status: 'needs_apk', granted: false, allGranted: false };
+  }
+  try {
+    return await plugin.checkAvailability();
+  } catch {
+    return { available: false, status: 'unavailable', granted: false, allGranted: false };
+  }
+};
+
+export const requestHealthConnectPermissions = async () => {
+  const plugin = getHealthConnectPlugin();
+  if (!plugin?.requestPermissions) {
+    throw new Error('Install the updated LifeOS Android APK to connect Google Fit & Google Health.');
+  }
+  return plugin.requestPermissions();
+};
+
+export const fetchHealthConnectToday = async () => {
+  const plugin = getHealthConnectPlugin();
+  if (!plugin?.getTodaySummary) return null;
+  return plugin.getTodaySummary();
+};
+
+export const openHealthConnectSettings = async () => {
+  const plugin = getHealthConnectPlugin();
+  if (!plugin?.openSettings) return false;
+  await plugin.openSettings();
+  return true;
+};
+
 export const loadHealthAutoSettings = () => {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);

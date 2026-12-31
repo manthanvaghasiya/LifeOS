@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Droplets, Moon, Sun, Bell, Smartphone, RefreshCw, CheckCircle2,
+  Droplets, Moon, Sun, Bell, Smartphone, RefreshCw, CheckCircle2, Settings2,
 } from 'lucide-react';
 import { Card, SectionHeader, Button, Badge } from '../ui/ds';
 import MaterialSwitch from '../ui/MaterialSwitch';
@@ -12,8 +12,11 @@ import {
   syncHealthSchedules,
   sendTestWaterAlert,
   isHealthConnectAvailable,
+  checkHealthConnectStatus,
+  requestHealthConnectPermissions,
+  fetchHealthConnectToday,
+  openHealthConnectSettings,
 } from '../../utils/healthReminders';
-import { Capacitor } from '@capacitor/core';
 
 const HealthAutomationCard = ({ todayData = {}, onRefresh, compact = false }) => {
   const toast = useToast();
@@ -22,9 +25,29 @@ const HealthAutomationCard = ({ todayData = {}, onRefresh, compact = false }) =>
   const [testing, setTesting] = useState(false);
   const [sleepBusy, setSleepBusy] = useState(false);
   const [syncingHc, setSyncingHc] = useState(false);
+  const [hcState, setHcState] = useState(() => ({
+    available: isHealthConnectAvailable(),
+    status: isHealthConnectAvailable() ? 'checking' : 'needs_apk',
+    granted: false,
+    allGranted: false,
+  }));
 
-  const hcAvailable = isHealthConnectAvailable();
   const isSleeping = Boolean(todayData?.sleepAutoStartAt);
+
+  const refreshHcStatus = useCallback(async () => {
+    const status = await checkHealthConnectStatus();
+    setHcState(status);
+    return status;
+  }, []);
+
+  useEffect(() => {
+    refreshHcStatus();
+    const onFocus = () => {
+      if (isHealthConnectAvailable()) refreshHcStatus();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshHcStatus]);
 
   const updateAndSave = async (patch) => {
     const next = { ...settings, ...patch };
@@ -78,30 +101,80 @@ const HealthAutomationCard = ({ todayData = {}, onRefresh, compact = false }) =>
     }
   };
 
-  const handleHealthConnectSync = async () => {
-    if (!hcAvailable) {
-      toast.info('Rebuild Android APK once to activate live Google Fit & Google Health sync.');
+  const runHealthConnectSync = async () => {
+    const summary = await fetchHealthConnectToday();
+    if (!summary) throw new Error('No Health Connect summary returned.');
+    await API.post('/health/sync', {
+      date: summary.dateKey,
+      totalSteps: summary.steps,
+      distanceKm: summary.distanceKm,
+      sleepHours: summary.sleepHours,
+      workoutDuration: summary.workoutMinutes,
+      weight: summary.weightKg,
+      source: 'health_connect',
+    });
+    const parts = [];
+    if (typeof summary.steps === 'number') parts.push(`${summary.steps.toLocaleString('en-IN')} steps`);
+    if (typeof summary.distanceKm === 'number') parts.push(`${summary.distanceKm} km`);
+    if (typeof summary.sleepHours === 'number') parts.push(`${summary.sleepHours}h sleep`);
+    if (typeof summary.workoutMinutes === 'number') parts.push(`${summary.workoutMinutes}m workout`);
+    toast.success(
+      parts.length > 0
+        ? `Synced: ${parts.join(' · ')}`
+        : 'Health Connect synced (no data recorded yet today).'
+    );
+    onRefresh?.();
+  };
+
+  const handleHealthConnectAction = async () => {
+    if (!isHealthConnectAvailable()) {
+      toast.info('Install the updated LifeOS Android APK to activate live Google Fit & Google Health sync.');
       return;
     }
+
     setSyncingHc(true);
     try {
-      const plugin = Capacitor.Plugins?.HealthConnect;
-      const summary = await plugin.getTodaySummary();
-      await API.post('/health/sync', {
-        totalSteps: summary.steps,
-        distanceKm: summary.distanceKm,
-        sleepHours: summary.sleepHours,
-        workoutDuration: summary.workoutMinutes,
-        source: 'health_connect',
-      });
-      toast.success('Synced steps, distance & sleep from Health Connect!');
-      onRefresh?.();
-    } catch {
-      toast.error('Health Connect sync failed. Check permissions.');
+      const current = hcState.status === 'checking' ? await refreshHcStatus() : hcState;
+      if (current.status === 'update_required') {
+        await requestHealthConnectPermissions();
+        toast.info('Please install or update Health Connect from Play Store.');
+        return;
+      }
+      if (!current.available) {
+        toast.error('Health Connect is not available on this Android device.');
+        return;
+      }
+      if (!current.granted) {
+        const permRes = await requestHealthConnectPermissions();
+        await refreshHcStatus();
+        if (!permRes?.granted) {
+          toast.info('Permission not granted yet. Allow Steps/Sleep/Distance in Health Connect.');
+          return;
+        }
+      }
+      await runHealthConnectSync();
+    } catch (err) {
+      toast.error(err?.message || 'Health Connect sync failed. Check permissions.');
     } finally {
       setSyncingHc(false);
     }
   };
+
+  const hcBadge = hcState.available && hcState.granted
+    ? { tone: 'success', label: 'Connected' }
+    : hcState.available
+      ? { tone: 'accent', label: 'Allow Access' }
+      : hcState.status === 'update_required'
+        ? { tone: 'warning', label: 'Update App' }
+        : { tone: 'neutral', label: 'Android APK' };
+
+  const hcButtonLabel = hcState.available && hcState.granted
+    ? 'Sync Now'
+    : hcState.available
+      ? 'Connect'
+      : hcState.status === 'update_required'
+        ? 'Update HC'
+        : 'Sync Now';
 
   const sleepStartLabel = todayData?.sleepAutoStartAt
     ? new Date(todayData.sleepAutoStartAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
@@ -228,12 +301,12 @@ const HealthAutomationCard = ({ todayData = {}, onRefresh, compact = false }) =>
               </span>
               Google Fit &amp; Health
             </div>
-            <Badge tone={hcAvailable ? 'success' : 'accent'}>
-              {hcAvailable ? 'Ready' : 'Phase B APK'}
+            <Badge tone={hcBadge.tone}>
+              {hcBadge.label}
             </Badge>
           </div>
           <p className="text-[11.5px] text-ink-muted leading-snug">
-            Unified via <strong>Android Health Connect</strong> — auto-imports deduplicated steps, distance (km), sleep &amp; workouts from both Google Fit and Google Health.
+            Unified via <strong>Android Health Connect</strong> — auto-imports deduplicated steps, distance (km), sleep, workouts &amp; weight from both Google Fit and Google Health.
           </p>
           <div className="flex items-center justify-between gap-2">
             {todayData?.lastHealthSyncAt ? (
@@ -242,17 +315,32 @@ const HealthAutomationCard = ({ todayData = {}, onRefresh, compact = false }) =>
                 {new Date(todayData.lastHealthSyncAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
               </span>
             ) : (
-              <span className="text-[11px] text-ink-muted">API ready</span>
+              <span className="text-[11px] text-ink-muted">
+                {hcState.available ? (hcState.granted ? 'Auto-sync on' : 'Tap Connect') : 'Install APK'}
+              </span>
             )}
-            <Button
-              size="sm"
-              variant="secondary"
-              leftIcon={RefreshCw}
-              loading={syncingHc}
-              onClick={handleHealthConnectSync}
-            >
-              Sync Now
-            </Button>
+            <div className="flex items-center gap-1.5">
+              {hcState.available && (
+                <button
+                  type="button"
+                  onClick={() => openHealthConnectSettings().catch(() => {})}
+                  aria-label="Open Health Connect settings"
+                  title="Health Connect settings"
+                  className="w-8 h-8 rounded-lg bg-surface border border-line text-ink-muted hover:text-ink inline-flex items-center justify-center tap-scale"
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <Button
+                size="sm"
+                variant={hcState.available && !hcState.granted ? 'primary' : 'secondary'}
+                leftIcon={RefreshCw}
+                loading={syncingHc}
+                onClick={handleHealthConnectAction}
+              >
+                {hcButtonLabel}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
