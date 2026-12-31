@@ -3,6 +3,8 @@
   "appName": "LifeOS",
   "webDir": "dist",
   "server": {
+    "url": "https://lifeos-by-manthan.vercel.app",
+    "cleartext": false,
     "androidScheme": "https"
   },
   "plugins": {

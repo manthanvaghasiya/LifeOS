@@ -24,10 +24,14 @@ const resolveApiBaseUrl = () => {
     // Ignore storage errors
   }
   if (envUrl) return envUrl;
-  // Native Capacitor apps run on https://localhost, so relative '/api' won't reach your backend
+  // Bundled Capacitor fallback runs on https://localhost; live-URL mode already shares the Vercel origin
   try {
-    if (Capacitor.isNativePlatform()) {
-      return 'https://life-os-manthan.vercel.app/api';
+    if (
+      Capacitor.isNativePlatform() &&
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.protocol === 'capacitor:')
+    ) {
+      return 'https://lifeos-by-manthan.vercel.app/api';
     }
   } catch {
     // Ignore

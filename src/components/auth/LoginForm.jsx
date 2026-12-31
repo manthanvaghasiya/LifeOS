@@ -16,22 +16,26 @@ const LoginForm = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
 
   const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  const isFormValid = isValidEmail(formData.email) && formData.password.length >= 6;
+  const isFormValid = isValidEmail(formData.email.trim()) && formData.password.length >= 6;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (!formData.email || !formData.password) {
+    const cleanEmail = formData.email.trim();
+    if (!cleanEmail || !formData.password) {
       setError('Please enter your email and password.');
       return;
     }
-    if (!isValidEmail(formData.email)) {
+    if (!isValidEmail(cleanEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
     setIsLoading(true);
     try {
-      const { data } = await API.post('/auth/login', formData);
+      const { data } = await API.post('/auth/login', {
+        email: cleanEmail,
+        password: formData.password,
+      });
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data));
       if (rememberMe) localStorage.setItem('rememberMe', 'true');
@@ -39,7 +43,10 @@ const LoginForm = () => {
       toast.success(`Welcome back, ${data.name}!`);
       navigate('/');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Invalid credentials. Please try again.';
+      const msg = err.response?.data?.message
+        || (!err.response
+          ? 'Cannot reach server right now. Check internet or try again in a moment.'
+          : 'Invalid credentials. Please try again.');
       setError(msg);
       toast.error(msg);
     } finally {
