@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  ArrowUpRight, Check, ChevronRight, Plus, Flame,
+  ArrowUpRight, Check, ChevronRight, Flame,
   Wallet, BookOpen, FolderKanban, Briefcase, CalendarDays,
   StickyNote, Activity, BarChart3,
 } from 'lucide-react';
@@ -74,7 +74,7 @@ const ObsidianRing = ({ pct = 0 }) => {
   );
 };
 
-const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd }) => {
+const FlutterMobileDashboard = ({ user, data }) => {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
   const [focusTab, setFocusTab] = useState('tasks');
@@ -109,6 +109,9 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd }) => {
   const monthlyIncome = Number(financialStats.monthlyIncome) || 0;
   const monthlyExpenses = Number(financialStats.monthlyExpenses) || 0;
   const monthlyNet = monthlyIncome - monthlyExpenses;
+  const savingsRate = monthlyIncome > 0
+    ? Math.round((monthlyNet / monthlyIncome) * 100)
+    : null;
   const netWorth = Number(financialStats.totalNetWorth) || 0;
   const portfolioValue = Number(portfolioStats.totalValue) || 0;
 
@@ -122,7 +125,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd }) => {
   const topAlert = smartAlerts[0] || null;
 
   return (
-    <div className="md:hidden min-h-[100dvh] bg-[#F4F5F8] dark:bg-[#0B0F19] pb-[108px] overflow-x-hidden animate-fade-in">
+    <div className="md:hidden min-h-[100dvh] bg-[#F4F5F8] dark:bg-[#0B0F19] pb-10 overflow-x-clip animate-fade-in">
       {/* 1. Ultra-clean Safe-Area Header */}
       <MobileHeader
         user={user}
@@ -202,25 +205,6 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd }) => {
                 {formatCurrency(portfolioValue)}
               </div>
             </Link>
-          </div>
-
-          {/* Crisp Frosted Quick-Log Actions */}
-          <div className="relative z-10 flex items-center gap-2 mt-4">
-            {[
-              { tab: 'expense', label: 'Expense' },
-              { tab: 'task', label: 'Task' },
-              { tab: 'note', label: 'Note' },
-            ].map((act) => (
-              <button
-                key={act.tab}
-                type="button"
-                onClick={() => { Haptics.light(); onOpenQuickAdd?.(act.tab); }}
-                className="flex-1 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.08] text-[12px] font-semibold text-white inline-flex items-center justify-center gap-1 transition-transform duration-150 ease-out active:scale-[0.96]"
-              >
-                <Plus className="w-3.5 h-3.5 text-white/75" strokeWidth={2.4} />
-                <span>{act.label}</span>
-              </button>
-            ))}
           </div>
         </section>
 
@@ -451,9 +435,19 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd }) => {
             <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#7C859B]">
               Monthly Cashflow
             </span>
-            <span className="num text-[11.5px] font-semibold text-[#7C859B] inline-flex items-center gap-0.5">
-              {spendPct}% spent
-              <ChevronRight className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 shrink-0">
+              {savingsRate !== null && (
+                <span
+                  className={`num px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                    savingsRate >= 0
+                      ? 'bg-[#059669]/10 text-[#059669] dark:text-emerald-400'
+                      : 'bg-[#EF4444]/10 text-[#EF4444] dark:text-rose-400'
+                  }`}
+                >
+                  {savingsRate >= 0 ? `${savingsRate}% saved` : `${Math.abs(savingsRate)}% over`}
+                </span>
+              )}
+              <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF]" />
             </span>
           </div>
 
@@ -473,24 +467,30 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd }) => {
             />
           </div>
 
-          <div className="grid grid-cols-2 divide-x divide-[#0B0F19]/[0.05] dark:divide-white/[0.06] mt-4 pt-3 border-t border-[#0B0F19]/[0.05] dark:border-white/[0.06]">
-            <div className="pr-3">
-              <div className="text-[11px] font-medium text-[#7C859B]">Inflow</div>
-              <div className={`num text-[14px] font-bold text-[#059669] dark:text-emerald-400 mt-0.5 ${blurCls}`}>
+          <div className="grid grid-cols-3 divide-x divide-[#0B0F19]/[0.05] dark:divide-white/[0.06] mt-4 pt-3 border-t border-[#0B0F19]/[0.05] dark:border-white/[0.06]">
+            <div className="pr-2.5 min-w-0">
+              <div className="text-[10.5px] font-medium text-[#7C859B]">Inflow</div>
+              <div className={`num text-[13.5px] font-bold text-[#059669] dark:text-emerald-400 mt-0.5 truncate ${blurCls}`}>
                 +{formatCurrency(monthlyIncome)}
               </div>
             </div>
-            <div className="pl-3">
-              <div className="text-[11px] font-medium text-[#7C859B]">Invested</div>
-              <div className={`num text-[14px] font-bold text-[#0B0F19] dark:text-white mt-0.5 ${blurCls}`}>
+            <div className="px-2.5 min-w-0">
+              <div className="text-[10.5px] font-medium text-[#7C859B]">Invested</div>
+              <div className={`num text-[13.5px] font-bold text-[#0B0F19] dark:text-white mt-0.5 truncate ${blurCls}`}>
                 {formatCurrency(Number(financialStats.monthlyInvested) || 0)}
+              </div>
+            </div>
+            <div className="pl-2.5 min-w-0">
+              <div className="text-[10.5px] font-medium text-[#7C859B]">Left</div>
+              <div className={`num text-[13.5px] font-bold mt-0.5 truncate ${monthlyNet >= 0 ? 'text-[#0B0F19] dark:text-white' : 'text-[#EF4444] dark:text-rose-400'} ${blurCls}`}>
+                {monthlyNet >= 0 ? '' : '−'}{formatCurrency(Math.abs(monthlyNet))}
               </div>
             </div>
           </div>
         </Link>
 
         {/* 6. Clean Monochrome Tonal Module Rail (Zero Rainbow Pastels) */}
-        <div className="px-5 overflow-x-auto no-scrollbar">
+        <div className="px-5 overflow-x-auto no-scrollbar touch-pan-x">
           <div className="flex items-center gap-2 w-max py-0.5">
             {MODULE_LINKS.map((mod) => {
               const Icon = mod.icon;

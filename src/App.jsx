@@ -109,7 +109,7 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
 
 const ShellContainer = ({ isAuthenticated, children }) => (
   <div
-    className={`flex flex-col min-h-[100dvh] bg-canvas text-ink overflow-x-hidden md:overflow-x-visible transition-[background-color] duration-200 ${
+    className={`flex flex-col min-h-[100dvh] bg-canvas text-ink overflow-x-clip md:overflow-x-visible transition-[background-color] duration-200 ${
       isAuthenticated
         ? 'lg:pl-[76px] pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0'
         : ''

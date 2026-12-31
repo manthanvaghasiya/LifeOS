@@ -37,7 +37,7 @@ export const NativePageTransition = ({ children, className = '' }) => (
     initial="initial"
     animate="animate"
     exit="exit"
-    className={`w-full min-h-full will-change-transform ${className}`}
+    className={`w-full min-h-full ${className}`}
   >
     {children}
   </MotionDiv>

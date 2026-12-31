@@ -110,8 +110,7 @@
     transition: background-color 180ms ease, color 180ms ease;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent !important;
-    touch-action: manipulation;
-    overscroll-behavior-y: contain;
+    overflow-x: clip;
   }
 
   body {
@@ -120,14 +119,17 @@
     @apply font-sans antialiased text-[14px] leading-relaxed;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
     overscroll-behavior-y: contain;
   }
 
   * {
     border-color: var(--border-subtle);
-    touch-action: manipulation;
     -webkit-tap-highlight-color: transparent !important;
+  }
+
+  button, a, [role="button"], [role="tab"], input, select, textarea {
+    touch-action: manipulation;
   }
 
   :focus-visible {
@@ -464,12 +466,21 @@
     --m-shadow-bar: 0 -10px 30px -6px rgba(0, 0, 0, 0.52);
   }
 
+  html {
+    scroll-behavior: auto;
+    overflow-x: clip;
+  }
+
   html,
   body {
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
-    overflow-x: hidden;
-    overscroll-behavior-y: contain;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
     -webkit-tap-highlight-color: transparent !important;
+  }
+
+  body {
+    overscroll-behavior-y: contain;
   }
 
   .bento-card,
