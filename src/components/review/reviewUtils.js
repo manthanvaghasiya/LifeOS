@@ -69,7 +69,9 @@ export const computeWeeklyMetrics = ({ routines, habits, leads, transactions, we
   });
 
   const income = weekTx.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-  const expList = weekTx.filter((t) => t.type === 'expense' && !isInvestmentTransaction(t));
+  const expList = weekTx.filter(
+    (t) => t.type === 'expense' && !t.excludeFromBalance && !t.isCapex && !t.projectId && !isInvestmentTransaction(t)
+  );
   const expense = expList.reduce((s, t) => s + (Number(t.amount) || 0), 0);
   const net = income - expense;
   const savingsRate = income > 0 ? Math.round(((income - expense) / income) * 100) : null;
@@ -107,7 +109,9 @@ export const computeWeeklyMetrics = ({ routines, habits, leads, transactions, we
 export const computeMonthlyReport = ({ transactions, leads, reportMonth }) => {
   const monthTx = transactions.filter((t) => toLocalKey(t.date).startsWith(reportMonth));
   const income = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-  const expList = monthTx.filter((t) => t.type === 'expense' && !isInvestmentTransaction(t));
+  const expList = monthTx.filter(
+    (t) => t.type === 'expense' && !t.excludeFromBalance && !t.isCapex && !t.projectId && !isInvestmentTransaction(t)
+  );
   const expense = expList.reduce((s, t) => s + (Number(t.amount) || 0), 0);
   const invested = monthTx.reduce((s, t) => {
     if (t.type === 'expense' && isInvestmentTransaction(t)) return s + (Number(t.amount) || 0);

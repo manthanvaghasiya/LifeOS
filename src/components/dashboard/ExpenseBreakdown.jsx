@@ -33,6 +33,7 @@ const ExpenseBreakdown = ({ transactions = [] }) => {
     const expenses = transactions.filter(
       (t) =>
         t.type === 'expense' &&
+        !t.excludeFromBalance &&
         !t.isCapex &&
         !t.projectId &&
         t.category !== 'Investment' &&

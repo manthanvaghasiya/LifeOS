@@ -156,6 +156,7 @@ export default function useDashboardData() {
   const financialStats = useMemo(() => {
     const calcBalance = (mode) =>
       transactions.reduce((acc, t) => {
+        if (t.excludeFromBalance) return acc;
         const src = t.paymentMode || 'Bank';
         const dst = t.transferTo || null;
         if (mode === 'Bank' || mode === 'Cash') {
@@ -184,7 +185,15 @@ export default function useDashboardData() {
     const investmentBalance = calcBalance('Investment');
     const monthlyIncome = thisMonthTransactions.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount, 0);
     const monthlyExpenses = thisMonthTransactions
-      .filter((t) => t.type === 'expense' && t.category !== 'Investment' && !INVESTMENT_TYPES.includes(t.category))
+      .filter(
+        (t) =>
+          t.type === 'expense' &&
+          !t.excludeFromBalance &&
+          !t.isCapex &&
+          !t.projectId &&
+          t.category !== 'Investment' &&
+          !INVESTMENT_TYPES.includes(t.category)
+      )
       .reduce((a, b) => a + b.amount, 0);
     const monthlyInvested = thisMonthTransactions.reduce((a, t) => {
       const isInv = t.category === 'Investment' || INVESTMENT_TYPES.includes(t.category) || t.investmentType;
@@ -233,7 +242,15 @@ export default function useDashboardData() {
     const totalLimit = budgets.reduce((s, b) => s + (Number(b.monthlyLimit) || 0), 0);
     if (totalLimit > 0) {
       const spent = thisMonthTransactions
-        .filter((t) => t.type === 'expense' && t.category !== 'Investment' && !INVESTMENT_TYPES.includes(t.category))
+        .filter(
+          (t) =>
+            t.type === 'expense' &&
+            !t.excludeFromBalance &&
+            !t.isCapex &&
+            !t.projectId &&
+            t.category !== 'Investment' &&
+            !INVESTMENT_TYPES.includes(t.category)
+        )
         .reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const pct = Math.min(100, Math.round((spent / totalLimit) * 100));
       return { label: 'Monthly Budget', pct, sublabel: `${formatCurrency(spent)} / ${formatCurrency(totalLimit)}`, path: '/transactions?tab=budgets' };

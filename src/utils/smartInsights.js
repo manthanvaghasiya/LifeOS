@@ -28,7 +28,12 @@ const getTimeContext = () => {
 const avg = (arr) => (arr.length ? arr.reduce((s, n) => s + n, 0) / arr.length : 0);
 
 const isNonInvestmentExpense = (t) =>
-  t?.type === 'expense' && t.category !== 'Investment' && !INVESTMENT_TYPES.includes(t.category);
+  t?.type === 'expense' &&
+  !t.excludeFromBalance &&
+  !t.isCapex &&
+  !t.projectId &&
+  t.category !== 'Investment' &&
+  !INVESTMENT_TYPES.includes(t.category);
 
 // Build automated 7-day cross-module Weekly Review snapshot
 export const buildWeeklyReviewSnapshot = ({

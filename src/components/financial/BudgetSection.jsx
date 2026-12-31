@@ -69,7 +69,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
   const categoryOptions = useMemo(() => {
     const set = new Set(expenseCategories);
     currentMonthTransactions.forEach((t) => {
-      if (t.type === 'expense' && !isInvestmentTransaction(t) && t.category) {
+      if (t.type === 'expense' && !t.excludeFromBalance && !t.isCapex && !t.projectId && !isInvestmentTransaction(t) && t.category) {
         set.add(t.category);
       }
     });
@@ -78,7 +78,7 @@ const BudgetSection = ({ currentMonthTransactions = [], expenseCategories = [], 
 
   const budgetRows = useMemo(() => {
     const monthExpenses = currentMonthTransactions.filter(
-      (t) => t.type === 'expense' && !t.isCapex && !t.projectId && !isInvestmentTransaction(t)
+      (t) => t.type === 'expense' && !t.excludeFromBalance && !t.isCapex && !t.projectId && !isInvestmentTransaction(t)
     );
 
     return budgets

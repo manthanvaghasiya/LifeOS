@@ -151,6 +151,7 @@ const Financial = () => {
 
   const isNonInvExpense = (t) =>
     t.type === 'expense' &&
+    !t.excludeFromBalance &&
     !t.isCapex &&
     !t.projectId &&
     t.category !== 'Investment' &&

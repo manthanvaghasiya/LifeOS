@@ -23,7 +23,7 @@ const FinancialAnalytics = ({ transactions = [] }) => {
   const [includeCapex, setIncludeCapex] = useState(false);
 
   const hasCapex = useMemo(
-    () => transactions.some((t) => Boolean(t?.isCapex || t?.projectId)),
+    () => transactions.some((t) => Boolean(t?.isCapex || t?.projectId || t?.excludeFromBalance)),
     [transactions]
   );
 
@@ -33,7 +33,7 @@ const FinancialAnalytics = ({ transactions = [] }) => {
     const sortedTx = [...transactions].sort((a, b) => new Date(a.date) - new Date(b.date));
 
     sortedTx.forEach((t) => {
-      if (!includeCapex && (t?.isCapex || t?.projectId)) return;
+      if (!includeCapex && (t?.isCapex || t?.projectId || t?.excludeFromBalance)) return;
       const dateObj = new Date(t.date);
       const day = dateObj.getDate();
       const monthShort = dateObj.toLocaleString('default', { month: 'short' });
