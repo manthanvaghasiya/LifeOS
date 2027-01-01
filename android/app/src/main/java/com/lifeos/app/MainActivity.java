@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BiometricUnlockPlugin.class);
         registerPlugin(ShareBridgePlugin.class);
         registerPlugin(WidgetBridgePlugin.class);
+        registerPlugin(VoiceRecognizerPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         ShareBridgePlugin.Companion.handleIntent(this, getIntent());

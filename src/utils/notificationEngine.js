@@ -279,7 +279,8 @@ export const requestNotificationPermission = async () => {
   return false;
 };
 
-// Register branded Android notification channels so LifeOS alerts are distinct & organized in Android settings
+// Register branded Android notification channels so LifeOS alerts pop up as true Heads-Up banners
+// with sound, vibration & lock-screen visibility even when the app is completely closed.
 export const ensureAndroidChannels = async () => {
   if (!isNativePlatform()) return;
   try {
@@ -289,8 +290,8 @@ export const ensureAndroidChannels = async () => {
         id: c.channelId,
         name: c.channelName,
         description: `Smart ${c.label} reminders from LifeOS`,
-        importance: c.id === 'alert' || c.id === 'water' ? 4 : 3,
-        visibility: 1,
+        importance: 4, // HIGH — Heads-Up banner + sound + vibration on lock screen
+        visibility: 1, // PUBLIC — visible on lock screen
         vibration: true,
         lights: true,
         lightColor: c.color,
@@ -301,8 +302,24 @@ export const ensureAndroidChannels = async () => {
   }
 };
 
-export const syncNativeNotificationSchedules = async (config) => {
-  saveNotifConfig(config);
+export const ensureNativeSchedulesSynced = async () => {
+  if (!isNativePlatform()) return { mode: 'web', scheduled: 0 };
+  const cfg = loadNotifConfig();
+  if (!cfg.masterEnabled) return { mode: 'native', scheduled: 0 };
+  try {
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm?.display !== 'granted') {
+      const req = await LocalNotifications.requestPermissions();
+      if (req?.display !== 'granted') return { mode: 'native', scheduled: 0, denied: true };
+    }
+    return await syncNativeNotificationSchedules(cfg, { persist: false });
+  } catch {
+    return { mode: 'native', scheduled: 0, error: true };
+  }
+};
+
+export const syncNativeNotificationSchedules = async (config, { persist = true } = {}) => {
+  if (persist) saveNotifConfig(config);
   if (!isNativePlatform()) {
     if (config.masterEnabled && config.osNotifications && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
       await Notification.requestPermission().catch(() => {});
@@ -346,6 +363,7 @@ export const syncNativeNotificationSchedules = async (config) => {
           body: 'Tap +250ml below to auto-fill today’s hydration.',
           channelId: meta.channelId,
           actionTypeId: 'HEALTH_WATER',
+          autoCancel: true,
           schedule: { on: { hour: h, minute: 0 }, allowWhileIdle: true, repeats: true },
           extra: { kind: 'water', amountMl: 250, route: '/health' },
         });
@@ -365,6 +383,7 @@ export const syncNativeNotificationSchedules = async (config) => {
       title: brandedTitle,
       body: r.body,
       channelId: meta.channelId,
+      autoCancel: true,
       ...(actionTypeId ? { actionTypeId } : {}),
       schedule: { on: onSchedule, allowWhileIdle: true, repeats: true },
       extra: { key: r.key, route: r.route || meta.route, category: r.category },
@@ -379,6 +398,38 @@ export const syncNativeNotificationSchedules = async (config) => {
 
 export const fireOsNotification = ({ title, body, category = 'focus', route = '/' }) => {
   const meta = CATEGORY_META[category] || CATEGORY_META.focus;
+
+  // On native Android/iOS, NEVER rely on window.Notification — always post through
+  // Capacitor LocalNotifications so real system tray/lock-screen heads-up banners appear.
+  if (isNativePlatform()) {
+    (async () => {
+      try {
+        const perm = await LocalNotifications.checkPermissions();
+        if (perm?.display !== 'granted') return;
+        await ensureAndroidChannels();
+        const instantId = 80000 + Math.floor(Math.random() * 19000);
+        const actionTypeId = category === 'water' ? 'HEALTH_WATER' : undefined;
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: instantId,
+              title: `${meta.emoji} LifeOS · ${title}`,
+              body,
+              channelId: meta.channelId,
+              autoCancel: true,
+              ...(actionTypeId ? { actionTypeId } : {}),
+              schedule: { at: new Date(Date.now() + 250), allowWhileIdle: true },
+              extra: { route, category, instant: true },
+            },
+          ],
+        });
+      } catch {
+        // non-blocking
+      }
+    })();
+    return null;
+  }
+
   if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
     return null;
   }

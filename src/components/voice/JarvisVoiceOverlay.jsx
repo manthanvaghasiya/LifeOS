@@ -6,6 +6,7 @@ import {
   Mic, MicOff, X, Volume2, VolumeX, Sparkles, Send, Check,
   RotateCcw, Repeat, ArrowUpRight, Loader2, ShieldCheck, Zap,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import API from '../../services/api';
 import { queryClient } from '../../lib/queryClient';
 import { useToast } from '../../context/ToastContext';
@@ -67,6 +68,25 @@ const STATE_META = {
   },
 };
 
+const getNativeVoicePlugin = () => {
+  try {
+    if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable?.('VoiceRecognizer')) {
+      return Capacitor.Plugins?.VoiceRecognizer || null;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+};
+
+const isNativeAndroid = () => {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+};
+
 const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const toast = useToast();
@@ -123,6 +143,10 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
   }, []);
 
   const stopSpeech = useCallback(() => {
+    const nativeVoice = getNativeVoicePlugin();
+    if (nativeVoice?.stopSpeaking) {
+      nativeVoice.stopSpeaking().catch(() => {});
+    }
     try {
       window.speechSynthesis?.cancel();
     } catch {
@@ -178,7 +202,25 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
 
   const speakText = useCallback((text, afterDone) => {
     const clean = String(text || '').replace(/₹/g, ' rupees ').replace(/[•*#]/g, ' ').trim();
-    if (!clean || !speakRef.current || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (!clean || !speakRef.current) {
+      afterDone?.();
+      return;
+    }
+    const nativeVoice = getNativeVoicePlugin();
+    if (nativeVoice?.speak) {
+      setPhase('speaking');
+      nativeVoice
+        .speak({ text: clean, language: langRef.current === 'hi-IN' ? 'hi-IN' : 'en-IN' })
+        .catch(() => {})
+        .finally(() => {
+          if (isOpenRef.current) {
+            setPhase('idle');
+            afterDone?.();
+          }
+        });
+      return;
+    }
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       afterDone?.();
       return;
     }
@@ -250,7 +292,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     ].slice(0, 6));
 
     speakText(spokenSummary, () => {
-      if (autoLoopRef.current && isOpenRef.current && SpeechRecognition) {
+      if (autoLoopRef.current && isOpenRef.current && (getNativeVoicePlugin() || SpeechRecognition)) {
         setTimeout(() => startListeningRef.current?.(), 350);
       }
     });
@@ -288,7 +330,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         ].slice(0, 6));
 
         speakText(`${ans.headline}. ${ans.answer}`, () => {
-          if (autoLoopRef.current && isOpenRef.current && SpeechRecognition) {
+          if (autoLoopRef.current && isOpenRef.current && (getNativeVoicePlugin() || SpeechRecognition)) {
             setTimeout(() => startListeningRef.current?.(), 400);
           }
         });
@@ -323,7 +365,49 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     }
   }, [executeItems, speakText, SpeechRecognition]);
 
-  const startListening = useCallback(() => {
+  const startListening = useCallback(async () => {
+    const nativeVoice = getNativeVoicePlugin();
+
+    // CRITICAL: On native Android APK, ALWAYS use native VoiceRecognizerPlugin (Google RecognizerIntent)
+    // instead of WebView webkitSpeechRecognition (which throws SecurityException & crashes Android!)
+    if (isNativeAndroid()) {
+      if (!nativeVoice?.listen) {
+        setErrorMsg('Voice engine unavailable on this APK. Type your command below!');
+        setPhase('idle');
+        return;
+      }
+      stopSpeech();
+      stopListening();
+      setErrorMsg('');
+      setPendingItems([]);
+      setTranscript('');
+      setPhase('listening');
+      Haptics.medium();
+      try {
+        const res = await nativeVoice.listen({
+          language: langRef.current,
+          prompt: 'Speak to Jarvis...',
+        });
+        if (!isOpenRef.current) return;
+        const spoken = String(res?.text || '').trim();
+        if (spoken) {
+          setTranscript(spoken);
+          handleUtterance(spoken);
+        } else if (res?.unavailable || res?.error) {
+          setErrorMsg(res.message || res.error || 'Voice input unavailable. Type below!');
+          setPhase('idle');
+        } else {
+          setPhase('idle');
+        }
+      } catch {
+        if (isOpenRef.current) {
+          setErrorMsg('Could not open voice input. Type your command below!');
+          setPhase('idle');
+        }
+      }
+      return;
+    }
+
     if (!SpeechRecognition) {
       setErrorMsg('Live microphone is not supported in this browser. Type your command below!');
       return;
@@ -405,8 +489,9 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     document.body.style.overflow = 'hidden';
     playLifeOsChime('focus', 'gentle');
 
+    // On native Android, let the user tap the orb once (avoids jarring popup on open & double-check stability)
     const t = setTimeout(() => {
-      if (SpeechRecognition) startListening();
+      if (!isNativeAndroid() && SpeechRecognition) startListening();
     }, 260);
 
     return () => {

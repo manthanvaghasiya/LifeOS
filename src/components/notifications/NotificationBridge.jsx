@@ -21,6 +21,8 @@ import {
   fireOsNotification,
   isNativePlatform,
   ensureAndroidChannels,
+  ensureNativeSchedulesSynced,
+  NOTIF_CONFIG_EVENT,
 } from '../../utils/notificationEngine';
 import { playLifeOsChime } from '../../utils/notificationSound';
 import {
@@ -200,14 +202,31 @@ const NotificationBridge = () => {
     };
   }, [presentNotification, navigate, quickAddWater]);
 
-  // Native Android notification channels + action listener
+  // Native Android notification channels + automatic AlarmManager sync (so alerts fire
+  // even when LifeOS is completely closed, swiped away, or screen is locked!)
   useEffect(() => {
     if (!isNativePlatform()) return undefined;
-    let handle = null;
-    (async () => {
+    let actionHandle = null;
+    let receivedHandle = null;
+    let resyncTimer = null;
+
+    const bootstrapNative = async () => {
       await ensureAndroidChannels();
       await registerHealthActionTypes();
-      handle = await LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+      await ensureNativeSchedulesSynced();
+    };
+
+    bootstrapNative();
+
+    // Keep native schedules synced whenever user saves reminders or changes config
+    const onConfigChanged = () => {
+      clearTimeout(resyncTimer);
+      resyncTimer = setTimeout(() => ensureNativeSchedulesSynced(), 400);
+    };
+    window.addEventListener(NOTIF_CONFIG_EVENT, onConfigChanged);
+
+    (async () => {
+      actionHandle = await LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
         const actionId = event?.actionId;
         const route = event?.notification?.extra?.route;
         if (actionId === 'WATER_ADD_250') quickAddWater(250);
@@ -217,15 +236,33 @@ const NotificationBridge = () => {
         else if (actionId === 'SLEEP_WAKE') triggerSleepAction('wake_up');
         else if (route) navigate(route);
       });
+
+      // Mirror incoming scheduled native notifications into in-app history
+      receivedHandle = await LocalNotifications.addListener('localNotificationReceived', (notification) => {
+        if (!notification || notification?.extra?.instant) return;
+        const cat = notification?.extra?.category || (notification?.extra?.kind === 'water' ? 'water' : 'focus');
+        appendNotifHistory({
+          category: cat,
+          title: String(notification.title || 'LifeOS Reminder').replace(/^.*?LifeOS ·\s*/, ''),
+          body: String(notification.body || ''),
+          route: notification?.extra?.route || CATEGORY_META[cat]?.route || '/',
+        });
+      });
     })();
+
     return () => {
-      handle?.remove?.();
+      clearTimeout(resyncTimer);
+      window.removeEventListener(NOTIF_CONFIG_EVENT, onConfigChanged);
+      actionHandle?.remove?.();
+      receivedHandle?.remove?.();
     };
   }, [quickAddWater, triggerSleepAction, navigate]);
 
-  // Main Smart Condition-Aware Rule Evaluator (every 60s)
+  // Main Smart Condition-Aware Rule Evaluator (every 60s — web/desktop only for scheduled rules;
+  // on native Android, AlarmManager delivers all scheduled alerts reliably in the background)
   useEffect(() => {
     const evaluateRules = async () => {
+      if (isNativePlatform()) return;
       const cfg = loadNotifConfig();
       if (!cfg.masterEnabled) return;
       if (isInQuietHours(cfg)) return;
