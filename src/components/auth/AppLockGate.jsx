@@ -12,15 +12,21 @@ import {
   clearPinSessionUnlocked,
   syncPinLocalMeta,
 } from '../../utils/pinLock';
+import { isBiometricEnabled } from '../../utils/biometricLock';
 
 const AppLockGate = ({ children }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const hiddenAtRef = useRef(0);
 
+  const userId = user?._id || user?.id || null;
   const pinEnabled = Boolean(
     user?.hasPin || (isAuthenticated && localStorage.getItem(PIN_ENABLED_KEY) === '1')
   );
+  const bioEnabled = Boolean(
+    isAuthenticated && (isBiometricEnabled(userId) || isBiometricEnabled())
+  );
+  const lockEnabled = pinEnabled || bioEnabled;
   const pinLength = user?.appPinLength || Number(localStorage.getItem(PIN_LENGTH_KEY)) || 4;
   const timeoutSec =
     user?.appLockTimeoutSec !== undefined
@@ -30,7 +36,7 @@ const AppLockGate = ({ children }) => {
   // Check sessionStorage synchronously on mount — closing tab/app clears sessionStorage so it ALWAYS auto-locks!
   const [locked, setLocked] = useState(() => {
     if (!isAuthenticated) return false;
-    const enabled = localStorage.getItem(PIN_ENABLED_KEY) === '1';
+    const enabled = localStorage.getItem(PIN_ENABLED_KEY) === '1' || isBiometricEnabled();
     const unlockedThisSession = sessionStorage.getItem(PIN_UNLOCKED_SESSION_KEY) === '1';
     return enabled && !unlockedThisSession;
   });
@@ -40,10 +46,10 @@ const AppLockGate = ({ children }) => {
   }, [user]);
 
   const lockApp = useCallback(() => {
-    if (!isAuthenticated || !pinEnabled) return;
+    if (!isAuthenticated || !lockEnabled) return;
     clearPinSessionUnlocked();
     setLocked(true);
-  }, [isAuthenticated, pinEnabled]);
+  }, [isAuthenticated, lockEnabled]);
 
   // Listen for manual "Lock App Now" button from Settings
   useEffect(() => {
@@ -54,7 +60,7 @@ const AppLockGate = ({ children }) => {
 
   // Auto-lock when app goes to background & returns after timeoutSec
   useEffect(() => {
-    if (!isAuthenticated || !pinEnabled) return undefined;
+    if (!isAuthenticated || !lockEnabled) return undefined;
     const onVisibility = () => {
       if (document.hidden) {
         hiddenAtRef.current = Date.now();
@@ -68,7 +74,7 @@ const AppLockGate = ({ children }) => {
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [isAuthenticated, pinEnabled, timeoutSec, lockApp]);
+  }, [isAuthenticated, lockEnabled, timeoutSec, lockApp]);
 
   const handleUnlock = () => {
     markPinSessionUnlocked();
@@ -82,11 +88,12 @@ const AppLockGate = ({ children }) => {
     navigate('/login', { replace: true });
   };
 
-  if (isAuthenticated && pinEnabled && locked) {
+  if (isAuthenticated && lockEnabled && locked) {
     return (
       <PinLockScreen
         user={user}
         pinLength={pinLength}
+        pinEnabled={pinEnabled}
         onUnlock={handleUnlock}
         onUsePassword={handleUsePassword}
       />

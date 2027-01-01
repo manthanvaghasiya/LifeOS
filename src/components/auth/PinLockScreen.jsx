@@ -1,17 +1,52 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Delete, ShieldCheck, LogOut, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Delete, ShieldCheck, LogOut, Loader2, Fingerprint } from 'lucide-react';
 import API from '../../services/api';
 import { Haptics } from '../../utils/haptics';
+import { isBiometricEnabled, promptBiometricUnlock } from '../../utils/biometricLock';
 
-const PinLockScreen = ({ user, pinLength = 4, onUnlock, onUsePassword }) => {
+const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUsePassword }) => {
   const targetLen = pinLength === 6 ? 6 : 4;
+  const userId = user?._id || user?.id || null;
+  const bioEnabled = isBiometricEnabled(userId) || isBiometricEnabled();
+
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [verifying, setVerifying] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
   const [shaking, setShaking] = useState(false);
+  const autoPromptedRef = useRef(false);
 
   const firstName = user?.name && user.name !== 'User' ? user.name.trim().split(' ')[0] : 'Manthan';
   const initial = firstName.charAt(0).toUpperCase();
+
+  const triggerFingerprint = useCallback(async () => {
+    if (!bioEnabled || bioBusy || verifying) return;
+    setBioBusy(true);
+    setError('');
+    try {
+      const res = await promptBiometricUnlock(user);
+      if (res?.authenticated) {
+        Haptics.success();
+        onUnlock?.();
+        return;
+      }
+      if (res?.message && !res?.cancelled) {
+        setError(res.message);
+      }
+    } finally {
+      setBioBusy(false);
+    }
+  }, [bioEnabled, bioBusy, verifying, user, onUnlock]);
+
+  // Auto-trigger Fingerprint / Windows Hello immediately when lock screen opens (0 extra taps!)
+  useEffect(() => {
+    if (!bioEnabled || autoPromptedRef.current) return undefined;
+    autoPromptedRef.current = true;
+    const t = setTimeout(() => {
+      triggerFingerprint();
+    }, 220);
+    return () => clearTimeout(t);
+  }, [bioEnabled, triggerFingerprint]);
 
   const submitPin = useCallback(async (candidate) => {
     if (verifying) return;
@@ -43,7 +78,7 @@ const PinLockScreen = ({ user, pinLength = 4, onUnlock, onUsePassword }) => {
   }, [verifying, onUnlock, onUsePassword]);
 
   const handleDigit = useCallback((d) => {
-    if (verifying || pin.length >= targetLen) return;
+    if (!pinEnabled || verifying || bioBusy || pin.length >= targetLen) return;
     Haptics.selection();
     setError('');
     const next = `${pin}${d}`;
@@ -51,27 +86,29 @@ const PinLockScreen = ({ user, pinLength = 4, onUnlock, onUsePassword }) => {
     if (next.length === targetLen) {
       submitPin(next);
     }
-  }, [verifying, pin, targetLen, submitPin]);
+  }, [pinEnabled, verifying, bioBusy, pin, targetLen, submitPin]);
 
   const handleBackspace = useCallback(() => {
-    if (verifying || pin.length === 0) return;
+    if (!pinEnabled || verifying || pin.length === 0) return;
     Haptics.light();
     setError('');
     setPin((prev) => prev.slice(0, -1));
-  }, [verifying, pin.length]);
+  }, [pinEnabled, verifying, pin.length]);
 
-  // Laptop keyboard support (0-9 + Backspace)
+  // Laptop keyboard support (0-9 + Backspace + Enter for fingerprint)
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key >= '0' && e.key <= '9') {
         handleDigit(e.key);
       } else if (e.key === 'Backspace') {
         handleBackspace();
+      } else if (e.key === 'Enter' && bioEnabled && pin.length === 0) {
+        triggerFingerprint();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleDigit, handleBackspace]);
+  }, [handleDigit, handleBackspace, bioEnabled, pin.length, triggerFingerprint]);
 
   return (
     <div
@@ -87,7 +124,7 @@ const PinLockScreen = ({ user, pinLength = 4, onUnlock, onUsePassword }) => {
         LifeOS Locked
       </div>
 
-      {/* Center Identity + PIN Dots */}
+      {/* Center Identity + Fingerprint / PIN */}
       <div className="flex flex-col items-center text-center space-y-5 w-full max-w-xs">
         <div className="w-[74px] h-[74px] rounded-full border-2 border-white/25 bg-gradient-to-br from-[#5B67F1] to-[#7B83F8] flex items-center justify-center overflow-hidden shadow-xl">
           {user?.avatar ? (
@@ -102,74 +139,117 @@ const PinLockScreen = ({ user, pinLength = 4, onUnlock, onUsePassword }) => {
             Welcome back, {firstName}
           </h1>
           <p className="text-[13px] text-slate-400 mt-1">
-            Enter your {targetLen}-digit PIN to unlock
+            {bioEnabled && pinEnabled
+              ? `Use Fingerprint or enter your ${targetLen}-digit PIN`
+              : bioEnabled
+              ? 'Touch your fingerprint sensor to unlock'
+              : `Enter your ${targetLen}-digit PIN to unlock`}
           </p>
         </div>
 
-        {/* Masked PIN Dots */}
-        <div
-          className={`flex items-center justify-center gap-4 py-2 ${shaking ? 'animate-pulse' : ''}`}
-          aria-label={`Entered ${pin.length} of ${targetLen} digits`}
-        >
-          {Array.from({ length: targetLen }).map((_, idx) => {
-            const filled = idx < pin.length;
-            return (
-              <span
-                key={idx}
-                className={`w-4 h-4 rounded-full transition-all duration-150 ${
-                  error
-                    ? 'bg-rose-500 scale-95'
-                    : filled
-                    ? 'bg-[#7B83F8] scale-110 shadow-[0_0_12px_rgba(123,131,248,0.65)]'
-                    : 'bg-white/15 border border-white/25'
-                }`}
-              />
-            );
-          })}
-        </div>
+        {/* Instant Fingerprint Primary Button */}
+        {bioEnabled && (
+          <button
+            type="button"
+            disabled={bioBusy || verifying}
+            onClick={triggerFingerprint}
+            className={`inline-flex items-center justify-center gap-2.5 px-5 rounded-full bg-gradient-to-r from-[#5B67F1] to-[#7579F7] hover:opacity-95 active:scale-95 text-white font-semibold shadow-[0_10px_28px_-6px_rgba(91,103,241,0.58)] transition-all disabled:opacity-60 ${
+              pinEnabled ? 'h-11 text-[13.5px]' : 'h-14 text-[15px] w-full max-w-[240px]'
+            }`}
+          >
+            {bioBusy ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              <Fingerprint className={pinEnabled ? 'w-[18px] h-[18px]' : 'w-6 h-6'} />
+            )}
+            <span>{bioBusy ? 'Verifying...' : 'Unlock with Fingerprint'}</span>
+          </button>
+        )}
 
-        <div className="h-5 flex items-center justify-center">
-          {verifying ? (
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-300">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Checking PIN...
-            </span>
-          ) : error ? (
-            <span className="text-[12.5px] font-semibold text-rose-400">{error}</span>
-          ) : null}
-        </div>
-
-        {/* 3x4 Tactile Numpad */}
-        <div className="grid grid-cols-3 gap-x-6 gap-y-4 w-full max-w-[264px] pt-1">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
-            <button
-              key={digit}
-              type="button"
-              onClick={() => handleDigit(digit)}
-              disabled={verifying}
-              className="num h-[62px] rounded-full bg-white/[0.07] hover:bg-white/[0.14] active:bg-[#5B67F1] active:scale-95 text-[24px] font-semibold text-white transition-all duration-100 border border-white/[0.08]"
+        {/* Masked PIN Dots (only when PIN is enabled) */}
+        {pinEnabled && (
+          <>
+            <div
+              className={`flex items-center justify-center gap-4 py-1.5 ${shaking ? 'animate-pulse' : ''}`}
+              aria-label={`Entered ${pin.length} of ${targetLen} digits`}
             >
-              {digit}
-            </button>
-          ))}
-          <div />
-          <button
-            type="button"
-            onClick={() => handleDigit('0')}
-            disabled={verifying}
-            className="num h-[62px] rounded-full bg-white/[0.07] hover:bg-white/[0.14] active:bg-[#5B67F1] active:scale-95 text-[24px] font-semibold text-white transition-all duration-100 border border-white/[0.08]"
-          >
-            0
-          </button>
-          <button
-            type="button"
-            onClick={handleBackspace}
-            disabled={verifying || pin.length === 0}
-            aria-label="Backspace"
-            className="h-[62px] rounded-full hover:bg-white/[0.1] active:scale-95 inline-flex items-center justify-center text-slate-300 disabled:opacity-30 transition-all duration-100"
-          >
-            <Delete className="w-6 h-6" />
-          </button>
-        </div>
+              {Array.from({ length: targetLen }).map((_, idx) => {
+                const filled = idx < pin.length;
+                return (
+                  <span
+                    key={idx}
+                    className={`w-4 h-4 rounded-full transition-all duration-150 ${
+                      error
+                        ? 'bg-rose-500 scale-95'
+                        : filled
+                        ? 'bg-[#7B83F8] scale-110 shadow-[0_0_12px_rgba(123,131,248,0.65)]'
+                        : 'bg-white/15 border border-white/25'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="h-5 flex items-center justify-center">
+              {verifying ? (
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-300">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Checking PIN...
+                </span>
+              ) : error ? (
+                <span className="text-[12.5px] font-semibold text-rose-400">{error}</span>
+              ) : null}
+            </div>
+
+            {/* 3x4 Tactile Numpad */}
+            <div className="grid grid-cols-3 gap-x-6 gap-y-4 w-full max-w-[264px] pt-1">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                <button
+                  key={digit}
+                  type="button"
+                  onClick={() => handleDigit(digit)}
+                  disabled={verifying || bioBusy}
+                  className="num h-[62px] rounded-full bg-white/[0.07] hover:bg-white/[0.14] active:bg-[#5B67F1] active:scale-95 text-[24px] font-semibold text-white transition-all duration-100 border border-white/[0.08]"
+                >
+                  {digit}
+                </button>
+              ))}
+              {bioEnabled ? (
+                <button
+                  type="button"
+                  onClick={triggerFingerprint}
+                  disabled={verifying || bioBusy}
+                  aria-label="Unlock with Fingerprint"
+                  className="h-[62px] rounded-full bg-[#5B67F1]/20 hover:bg-[#5B67F1]/35 active:scale-95 inline-flex items-center justify-center text-[#98A0FB] border border-[#5B67F1]/35 transition-all duration-100"
+                >
+                  <Fingerprint className="w-7 h-7" />
+                </button>
+              ) : (
+                <div />
+              )}
+              <button
+                type="button"
+                onClick={() => handleDigit('0')}
+                disabled={verifying || bioBusy}
+                className="num h-[62px] rounded-full bg-white/[0.07] hover:bg-white/[0.14] active:bg-[#5B67F1] active:scale-95 text-[24px] font-semibold text-white transition-all duration-100 border border-white/[0.08]"
+              >
+                0
+              </button>
+              <button
+                type="button"
+                onClick={handleBackspace}
+                disabled={verifying || pin.length === 0}
+                aria-label="Backspace"
+                className="h-[62px] rounded-full hover:bg-white/[0.1] active:scale-95 inline-flex items-center justify-center text-slate-300 disabled:opacity-30 transition-all duration-100"
+              >
+                <Delete className="w-6 h-6" />
+              </button>
+            </div>
+          </>
+        )}
+
+        {!pinEnabled && error && (
+          <div className="text-[12.5px] font-semibold text-rose-400">{error}</div>
+        )}
       </div>
 
       {/* Footer Password Fallback */}
@@ -179,7 +259,7 @@ const PinLockScreen = ({ user, pinLength = 4, onUnlock, onUsePassword }) => {
         className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-300 hover:text-white transition-colors px-4 py-2 rounded-full hover:bg-white/[0.08]"
       >
         <LogOut className="w-4 h-4" />
-        Use Email &amp; Password instead
+        <span>Use Email &amp; Password instead</span>
       </button>
     </div>
   );

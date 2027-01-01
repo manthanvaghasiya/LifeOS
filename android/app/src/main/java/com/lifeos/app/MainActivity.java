@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(HealthConnectPlugin.class);
         registerPlugin(UpiDraftsPlugin.class);
+        registerPlugin(BiometricUnlockPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ShieldCheck, Lock, KeyRound, UserCheck, UserX, Phone, Mail, Clock, CheckCircle2,
+  ShieldCheck, Lock, KeyRound, UserCheck, UserX, Phone, Mail, Clock, CheckCircle2, Fingerprint,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -11,6 +11,13 @@ import {
   markPinSessionUnlocked,
   syncPinLocalMeta,
 } from '../../utils/pinLock';
+import {
+  checkBiometricSupport,
+  isBiometricEnabled,
+  enableBiometric,
+  disableBiometric,
+  promptBiometricUnlock,
+} from '../../utils/biometricLock';
 
 const TIMEOUT_OPTIONS = [
   { value: 0, label: 'Immediately when app closes / minimizes' },
@@ -32,6 +39,19 @@ const SecuritySettingsTab = () => {
   const [requests, setRequests] = useState([]);
   const [loadingReq, setLoadingReq] = useState(false);
   const [busyReqId, setBusyReqId] = useState(null);
+
+  const userId = user?._id || user?.id || null;
+  const [bioSupport, setBioSupport] = useState({ available: false, label: 'Fingerprint / Biometric' });
+  const [bioEnabled, setBioEnabled] = useState(() => isBiometricEnabled(userId));
+  const [bioBusy, setBioBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    checkBiometricSupport().then((info) => {
+      if (active) setBioSupport(info);
+    });
+    return () => { active = false; };
+  }, []);
 
   const hasPin = Boolean(user?.hasPin);
   const isOwner = Boolean(user?.isOwner || String(user?.email || '').toLowerCase() === 'manthanvaghasiya07@gmail.com');
@@ -130,8 +150,94 @@ const SecuritySettingsTab = () => {
     }
   };
 
+  const handleToggleBiometric = async () => {
+    if (bioBusy) return;
+    if (bioEnabled) {
+      disableBiometric(user);
+      setBioEnabled(false);
+      toast.success('Fingerprint unlock disabled on this device.');
+      return;
+    }
+    setBioBusy(true);
+    try {
+      const res = await enableBiometric(user);
+      if (res?.enabled) {
+        markPinSessionUnlocked();
+        setBioEnabled(true);
+        toast.success(`${res.label} enabled! Next time you open LifeOS, just touch to unlock.`);
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Could not enable fingerprint unlock.');
+    } finally {
+      setBioBusy(false);
+    }
+  };
+
+  const handleTestBiometric = async () => {
+    setBioBusy(true);
+    try {
+      const res = await promptBiometricUnlock(user);
+      if (res?.authenticated) toast.success('Fingerprint verified ✓');
+      else if (res?.message && !res?.cancelled) toast.error(res.message);
+    } finally {
+      setBioBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
+      {/* 0. Instant Fingerprint / Windows Hello Unlock (Per-Device) */}
+      <Card padding="md" className="space-y-3.5 border-accent/25 bg-accent-soft/20">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 rounded-xl bg-[#1A2138] dark:bg-[#5B67F1] text-white inline-flex items-center justify-center shrink-0">
+              <Fingerprint className="w-5 h-5" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[15.5px] font-bold text-ink">Fingerprint Unlock (This Device)</h3>
+                <Badge tone={bioEnabled ? 'success' : 'neutral'}>
+                  {bioEnabled ? 'Active' : 'Off'}
+                </Badge>
+              </div>
+              <p className="text-[12.5px] text-ink-muted mt-0.5">
+                {bioSupport.available
+                  ? `Use ${bioSupport.label} to unlock LifeOS in under 1 second — enable separately on your laptop & phone.`
+                  : 'Fingerprint / Windows Hello is not detected on this browser or device yet.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {bioEnabled && (
+              <>
+                <Button size="sm" variant="secondary" loading={bioBusy} onClick={handleTestBiometric}>
+                  Test
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={Lock}
+                  onClick={() => window.dispatchEvent(new Event(LOCK_NOW_EVENT))}
+                >
+                  Lock Now
+                </Button>
+              </>
+            )}
+            <Button
+              size="sm"
+              variant={bioEnabled ? 'secondary' : 'primary'}
+              loading={bioBusy}
+              disabled={!bioEnabled && !bioSupport.available}
+              leftIcon={Fingerprint}
+              onClick={handleToggleBiometric}
+            >
+              {bioEnabled ? 'Disable' : 'Enable Fingerprint'}
+            </Button>
+          </div>
+        </div>
+      </Card>
+
       {/* 1. 30-Day Session + Auto-Lock PIN */}
       <Card padding="md" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
