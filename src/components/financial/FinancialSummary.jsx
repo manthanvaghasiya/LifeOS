@@ -5,17 +5,6 @@ import InkWell from '../ui/InkWell';
 import { Haptics } from '../../utils/haptics';
 import { formatCurrency } from '../../utils/helpers';
 
-const formatBreakdown = (breakdown) => {
-  if (!breakdown) return '₹0';
-  if (typeof breakdown === 'string') return breakdown;
-  if (typeof breakdown === 'object') {
-    const entries = Object.entries(breakdown).filter(([, v]) => Number(v) > 0);
-    if (entries.length === 0) return '₹0';
-    return entries.map(([k, v]) => `${k}: ${formatCurrency(v)}`).join(' · ');
-  }
-  return String(breakdown);
-};
-
 const FinancialSummary = ({
   totalNetWorth,
   bankBalance,
@@ -195,6 +184,7 @@ const FinancialSummary = ({
                 .filter(([, v]) => Number(v) > 0)
                 .sort((a, b) => Number(b[1]) - Number(a[1]))
             : [];
+        const monthlyInvestedTotal = invTopEntries.reduce((s, [, v]) => s + (Number(v) || 0), 0);
 
         return (
           <div className="hidden lg:block space-y-3">
@@ -299,13 +289,16 @@ const FinancialSummary = ({
                   <span className="text-[10.5px] font-medium text-ink-muted shrink-0">{monthLabel}</span>
                 </div>
                 <div className="relative z-10 space-y-1.5">
-                  <div className="num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-ink leading-none">
-                    {formatCurrency(investmentBalance)}
+                  <div
+                    title={`All-time invested: ${formatCurrency(investmentBalance)}`}
+                    className="num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-ink leading-none"
+                  >
+                    {formatCurrency(monthlyInvestedTotal)}
                   </div>
                   <p className="num text-[11px] text-ink-muted truncate">
                     {invTopEntries.length > 0
                       ? invTopEntries.slice(0, 2).map(([k, v]) => `${k} ${formatCurrency(v)}`).join(' · ')
-                      : `${formatBreakdown(customBreakdown)} · ${monthLabel}`}
+                      : `All-time ${formatCurrency(investmentBalance)}`}
                   </p>
                 </div>
               </Card>

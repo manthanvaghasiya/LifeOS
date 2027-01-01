@@ -14,6 +14,9 @@ import {
 } from '../../utils/pinLock';
 import { isBiometricEnabled } from '../../utils/biometricLock';
 
+const isLocalhost = () =>
+  typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+
 const AppLockGate = ({ children }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
@@ -33,9 +36,9 @@ const AppLockGate = ({ children }) => {
       ? Number(user.appLockTimeoutSec) || 0
       : Number(localStorage.getItem(PIN_TIMEOUT_KEY)) || 0;
 
-  // Check sessionStorage synchronously on mount — closing tab/app clears sessionStorage so it ALWAYS auto-locks!
+  // Check sessionStorage synchronously on mount — skip automatic lock on localhost dev!
   const [locked, setLocked] = useState(() => {
-    if (!isAuthenticated) return false;
+    if (!isAuthenticated || isLocalhost()) return false;
     const enabled = localStorage.getItem(PIN_ENABLED_KEY) === '1' || isBiometricEnabled();
     const unlockedThisSession = sessionStorage.getItem(PIN_UNLOCKED_SESSION_KEY) === '1';
     return enabled && !unlockedThisSession;
@@ -58,9 +61,9 @@ const AppLockGate = ({ children }) => {
     return () => window.removeEventListener(LOCK_NOW_EVENT, onLockNow);
   }, [lockApp]);
 
-  // Auto-lock when app goes to background & returns after timeoutSec
+  // Auto-lock when app goes to background & returns after timeoutSec (disabled on localhost dev)
   useEffect(() => {
-    if (!isAuthenticated || !lockEnabled) return undefined;
+    if (!isAuthenticated || !lockEnabled || isLocalhost()) return undefined;
     const onVisibility = () => {
       if (document.hidden) {
         hiddenAtRef.current = Date.now();

@@ -42,7 +42,7 @@ const TransactionSchema = new mongoose.Schema({
   },
   paymentMode: {
     type: String,
-    enum: ['Cash', 'Bank', 'Investment'],
+    enum: ['Cash', 'Bank', 'Investment', 'Khata'],
     default: 'Bank'
   },
   bankAccountName: {
@@ -53,7 +53,7 @@ const TransactionSchema = new mongoose.Schema({
   },
   transferTo: {
     type: String,
-    enum: ['Cash', 'Bank', 'Investment', null],
+    enum: ['Cash', 'Bank', 'Investment', 'Khata', null],
     default: null
   },
   transferToAccountName: {
