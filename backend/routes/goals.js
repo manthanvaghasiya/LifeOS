@@ -99,10 +99,11 @@ router.put('/:id', protect, async (req, res) => {
       updates.completedAt = updates.isCompleted ? new Date() : null;
     }
 
-    const updatedGoal = await Goal.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
-      runValidators: true,
-    });
+    const updatedGoal = await Goal.findOneAndUpdate(
+      { _id: req.params.id, user: req.user.id },
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
     res.json(updatedGoal);
   } catch (err) {
     res.status(500).json({ message: err.message });

@@ -24,6 +24,13 @@ const protect = async (req, res, next) => {
         return res.status(401).json({ message: 'Not authorized, user not found' });
       }
 
+      // Token revocation check (backward-compatible for legacy tokens before tv=0)
+      const tokenVersion = Number(user.tokenVersion) || 0;
+      const claimVersion = decoded.tv === undefined ? 0 : Number(decoded.tv);
+      if (claimVersion !== tokenVersion) {
+        return res.status(401).json({ message: 'Session revoked. Please sign in again.' });
+      }
+
       // Zero-Trust: immediately block revoked/pending non-owner accounts even with an existing JWT
       const ownerEmail = (process.env.OWNER_EMAIL || 'manthanvaghasiya07@gmail.com').toLowerCase().trim();
       const isOwner = String(user.email || '').toLowerCase().trim() === ownerEmail;
@@ -32,9 +39,10 @@ const protect = async (req, res, next) => {
       }
 
       req.user = user;
+      req.isOwner = isOwner;
       return next();
     } catch (error) {
-      console.error('Auth verification error:', error.message);
+      console.error('Auth verification error:', error.name);
       return res.status(401).json({ message: 'Not authorized, token failed' });
     }
   }
@@ -42,4 +50,11 @@ const protect = async (req, res, next) => {
   return res.status(401).json({ message: 'Not authorized, no token' });
 };
 
-module.exports = { protect };
+const requireOwner = (req, res, next) => {
+  if (!req.user || !req.isOwner) {
+    return res.status(403).json({ message: 'Owner access only.' });
+  }
+  return next();
+};
+
+module.exports = { protect, requireOwner };

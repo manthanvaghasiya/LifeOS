@@ -5,6 +5,7 @@
  */
 
 const { fetchWithTimeout } = require('../utils/httpClient');
+const { redactForLog } = require('../utils/security');
 
 const sendAccessRequestEmail = async ({
   ownerEmail,
@@ -70,8 +71,8 @@ const sendAccessRequestEmail = async ({
     }
     return { sent: true };
   } catch (err) {
-    console.warn('[ACCESS-GATE] Email send error:', err.message);
-    return { sent: false, reason: err.message };
+    console.warn('[ACCESS-GATE] Email send error:', redactForLog(err?.message || 'unknown'));
+    return { sent: false, reason: 'Email delivery failed' };
   }
 };
 

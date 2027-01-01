@@ -129,7 +129,11 @@ router.put('/:id', protect, async (req, res) => {
       updates.transferToAccountName = null;
     }
 
-    transaction = await Transaction.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
+    transaction = await Transaction.findOneAndUpdate(
+      { _id: req.params.id, user: req.user.id },
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
     return res.json(transaction);
   } catch (err) {
     return res.status(500).json({ message: 'Server Error' });

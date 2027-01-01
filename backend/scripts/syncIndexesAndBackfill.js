@@ -35,6 +35,7 @@ const AiBrief = require('../models/AiBrief');
 const AiKeyPool = require('../models/AiKeyPool');
 const CalendarConnection = require('../models/CalendarConnection');
 const IdempotencyKey = require('../models/IdempotencyKey');
+const AuditLog = require('../models/AuditLog');
 
 const ALL_MODELS = [
   User,
@@ -61,6 +62,7 @@ const ALL_MODELS = [
   AiKeyPool,
   CalendarConnection,
   IdempotencyKey,
+  AuditLog,
 ];
 
 const AUDIT_ONLY = process.argv.includes('--audit');

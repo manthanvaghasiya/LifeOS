@@ -16,7 +16,10 @@ const UserSchema = new mongoose.Schema({
   requestedAt: { type: Date, default: null },
   approvedAt: { type: Date, default: null },
 
-  // --- 30-DAY SESSION + AUTO-LOCK PIN ---
+  // --- 30-DAY SESSION + TOKEN REVOCATION + AUTO-LOCK PIN ---
+  tokenVersion: { type: Number, default: 0, min: 0 },
+  failedLoginAttempts: { type: Number, default: 0, min: 0 },
+  loginLockedUntil: { type: Date, default: null },
   appPinHash: { type: String, default: '' },
   appPinEnabled: { type: Boolean, default: false },
   appPinLength: { type: Number, default: 4, enum: [4, 6] },

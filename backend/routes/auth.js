@@ -4,9 +4,28 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, requireOwner } = require('../middleware/authMiddleware');
+const { validateBody } = require('../middleware/validate');
+const { z } = require('zod');
 const { sendAccessRequestEmail } = require('../services/emailService');
 const { escapeHtml, getTrustedBaseUrl } = require('../utils/security');
+const { recordAuditEvent } = require('../utils/auditLogger');
+
+const BCRYPT_ROUNDS = 12;
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+
+const RegisterSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(100),
+  email: z.string().trim().email('Please provide a valid email address').max(160),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  mobileNumber: z.string().trim().max(20).optional().default(''),
+}).strict();
+
+const LoginSchema = z.object({
+  email: z.string().trim().email('Please provide a valid email address').max(160),
+  password: z.string().min(1, 'Password is required').max(128),
+}).strict();
 
 const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'manthanvaghasiya07@gmail.com').toLowerCase().trim();
 const MAX_PIN_ATTEMPTS = 5;
@@ -20,11 +39,14 @@ const isValidPin = (pin) =>
 const isOwnerUser = (user) =>
   Boolean(user?.email && String(user.email).toLowerCase().trim() === OWNER_EMAIL);
 
-const generateToken = (id) => {
+const generateToken = (id, tokenVersion = 0) => {
   if (!process.env.JWT_SECRET) {
     throw new Error('Server configuration error: JWT_SECRET environment variable is missing.');
   }
-  return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
+  return jwt.sign({ id, tv: Number(tokenVersion) || 0 }, process.env.JWT_SECRET, {
+    expiresIn: '30d',
+    algorithm: 'HS256',
+  });
 };
 
 const generateApprovalToken = (userId, action) =>
@@ -51,7 +73,7 @@ const buildUserResponse = (user, token) => ({
 
 // @desc    Register a new user (Personal Approval Gate: only OWNER auto-approved)
 // @route   POST /api/auth/register
-router.post('/register', async (req, res) => {
+router.post('/register', validateBody(RegisterSchema), async (req, res) => {
   try {
     const { name, email, password, mobileNumber = '' } = req.body;
 
@@ -82,7 +104,7 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ message: 'User already exists' });
     }
 
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
     const hashedPassword = await bcrypt.hash(password, salt);
     const isOwner = normalizedEmail === OWNER_EMAIL;
 
@@ -96,8 +118,15 @@ router.post('/register', async (req, res) => {
       approvedAt: isOwner ? new Date() : null,
     });
 
+    await recordAuditEvent({
+      req,
+      userId: user._id,
+      action: isOwner ? 'auth.register.owner' : 'auth.register.pending',
+      outcome: 'success',
+    });
+
     if (isOwner) {
-      return res.status(201).json(buildUserResponse(user, generateToken(user._id)));
+      return res.status(201).json(buildUserResponse(user, generateToken(user._id, user.tokenVersion)));
     }
 
     // Build signed 1-click email Approve/Decline URLs strictly from trusted base URL (blocks Host-Header poisoning)
@@ -165,13 +194,10 @@ router.get('/approve-request', async (req, res) => {
 
 // @desc    Authenticate user & get 30-day JWT token
 // @route   POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', validateBody(LoginSchema), async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
-      return res.status(400).json({ message: 'Email and password are required' });
-    }
     if (!process.env.JWT_SECRET) {
       return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing.' });
     }
@@ -179,7 +205,30 @@ router.post('/login', async (req, res) => {
     const normalizedEmail = email.toLowerCase().trim();
     const user = await User.findOne({ email: normalizedEmail });
 
+    // Per-account brute-force lockout (prevents distributed credential stuffing past IP limits)
+    if (user?.loginLockedUntil && new Date(user.loginLockedUntil).getTime() > Date.now()) {
+      await recordAuditEvent({ req, userId: user._id, action: 'auth.login.locked', outcome: 'blocked' });
+      const waitMin = Math.max(1, Math.ceil((new Date(user.loginLockedUntil).getTime() - Date.now()) / 60000));
+      return res.status(423).json({
+        message: `Account temporarily locked due to failed attempts. Try again in ${waitMin} min.`,
+      });
+    }
+
     if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
+      if (user) {
+        const nextFails = (user.failedLoginAttempts || 0) + 1;
+        user.failedLoginAttempts = nextFails;
+        if (nextFails >= MAX_LOGIN_ATTEMPTS) {
+          user.loginLockedUntil = new Date(Date.now() + LOGIN_LOCK_MS);
+        }
+        await user.save();
+      }
+      await recordAuditEvent({
+        req,
+        userId: user?._id || null,
+        action: 'auth.login.failed',
+        outcome: 'failure',
+      });
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 
@@ -198,26 +247,38 @@ router.post('/login', async (req, res) => {
       }
     }
 
-    // Reset failed PIN attempts on successful password sign-in
-    if (user.appPinFailedAttempts > 0) {
+    // Reset failure counters on valid password login
+    if (user.appPinFailedAttempts > 0 || user.failedLoginAttempts > 0 || user.loginLockedUntil) {
       user.appPinFailedAttempts = 0;
+      user.failedLoginAttempts = 0;
+      user.loginLockedUntil = null;
       await user.save();
     }
 
-    return res.json(buildUserResponse(user, generateToken(user._id)));
+    await recordAuditEvent({ req, userId: user._id, action: 'auth.login.success', outcome: 'success' });
+    return res.json(buildUserResponse(user, generateToken(user._id, user.tokenVersion)));
   } catch (error) {
-    console.error('Login error:', error);
-    res.status(500).json({ message: error.message || 'Server error during login' });
+    console.error('Login error:', error.name);
+    res.status(500).json({ message: 'Server error during login' });
+  }
+});
+
+// @desc    Revoke ALL active sessions & JWTs for current user (increments tokenVersion)
+// @route   POST /api/auth/logout-all
+router.post('/logout-all', protect, async (req, res) => {
+  try {
+    await User.findByIdAndUpdate(req.user.id, { $inc: { tokenVersion: 1 } });
+    await recordAuditEvent({ req, userId: req.user.id, action: 'auth.logout_all', outcome: 'success' });
+    res.json({ ok: true, message: 'All active sessions have been revoked.' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 
 // @desc    List pending/recent access requests (Owner only)
 // @route   GET /api/auth/access-requests
-router.get('/access-requests', protect, async (req, res) => {
+router.get('/access-requests', protect, requireOwner, async (req, res) => {
   try {
-    const me = await User.findById(req.user.id).select('email').lean();
-    if (!isOwnerUser(me)) return res.status(403).json({ message: 'Owner access only.' });
-
     const requests = await User.find({
       email: { $ne: OWNER_EMAIL },
       approvalStatus: { $in: ['pending', 'rejected'] },
@@ -234,11 +295,8 @@ router.get('/access-requests', protect, async (req, res) => {
 
 // @desc    Approve or decline an access request (Owner only)
 // @route   POST /api/auth/access-requests/:id
-router.post('/access-requests/:id', protect, async (req, res) => {
+router.post('/access-requests/:id', protect, requireOwner, async (req, res) => {
   try {
-    const me = await User.findById(req.user.id).select('email').lean();
-    if (!isOwnerUser(me)) return res.status(403).json({ message: 'Owner access only.' });
-
     const action = req.body?.action;
     if (!['approve', 'reject'].includes(action)) {
       return res.status(400).json({ message: 'Invalid action.' });
@@ -248,8 +306,16 @@ router.post('/access-requests/:id', protect, async (req, res) => {
 
     target.approvalStatus = action === 'approve' ? 'approved' : 'rejected';
     if (action === 'approve') target.approvedAt = new Date();
+    else target.tokenVersion = (target.tokenVersion || 0) + 1; // Immediately revoke any stale JWT
     await target.save();
 
+    await recordAuditEvent({
+      req,
+      userId: req.user.id,
+      action: `auth.access.${action}`,
+      outcome: 'success',
+      metadata: { targetUserId: String(target._id) },
+    });
     res.json({ ok: true, id: target._id, approvalStatus: target.approvalStatus });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -269,13 +335,15 @@ router.post('/pin/setup', protect, async (req, res) => {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
     user.appPinHash = await bcrypt.hash(cleanPin, salt);
     user.appPinEnabled = true;
     user.appPinLength = cleanPin.length;
     user.appPinFailedAttempts = 0;
+    user.appPinLockedUntil = null;
     user.appLockTimeoutSec = Math.max(0, Math.min(3600, Number(lockTimeoutSec) || 0));
     await user.save();
+    await recordAuditEvent({ req, userId: user._id, action: 'auth.pin.setup', outcome: 'success' });
 
     res.json({
       hasPin: true,

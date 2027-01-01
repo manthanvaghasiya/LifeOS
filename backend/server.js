@@ -8,6 +8,7 @@ const dns = require('dns');
 const crypto = require('crypto');
 const dotenv = require('dotenv');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
+const { sanitizeInput } = require('./middleware/sanitize');
 const { isTrustedOrigin } = require('./utils/security');
 const { logger } = require('./utils/logger');
 const { validateEnv } = require('./config/env');
@@ -70,6 +71,13 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '6mb' }));
+app.use(sanitizeInput);
+// Lock down API JSON responses with a strict zero-script CSP
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+});
 
 // --- CORS: only allow our own frontend(s) ---
 // Set CLIENT_URL in .env, comma-separated for multiple origins.
@@ -110,6 +118,15 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 app.use('/api/auth', authLimiter);
+
+// Dedicated rate limiter for inbound CRM webhook
+const webhookLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/api/crm-bridge/sync-meeting', webhookLimiter);
 
 // Keep Alive / Liveness Probe (never blocks on DB)
 app.get('/ping', (req, res) => {

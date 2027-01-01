@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 
 const { fetchWithTimeout } = require('../utils/httpClient');
+const { isTrustedOrigin, getTrustedBaseUrl } = require('../utils/security');
 
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -66,19 +67,15 @@ const getRedirectUri = (req) => {
   if (process.env.GOOGLE_REDIRECT_URI) {
     return process.env.GOOGLE_REDIRECT_URI.trim();
   }
-  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
-  const host = (req.headers['x-forwarded-host'] || req.get('host') || 'localhost:5000').split(',')[0].trim();
-  return `${proto}://${host}/api/calendar/callback`;
+  return `${getTrustedBaseUrl(req)}/api/calendar/callback`;
 };
 
 const getClientBaseUrl = (req) => {
   const configured = (process.env.CLIENT_URL || '').split(',')[0].trim();
-  if (configured) return configured.replace(/\/+$/, '');
+  if (configured && /^https?:\/\//i.test(configured)) return configured.replace(/\/+$/, '');
   const origin = req.headers.origin;
-  if (origin && /^https?:\/\//i.test(origin)) return origin.replace(/\/+$/, '');
-  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
-  const host = (req.headers['x-forwarded-host'] || req.get('host') || 'localhost:5173').split(',')[0].trim();
-  return `${proto}://${host}`;
+  if (origin && isTrustedOrigin(origin, [])) return origin.replace(/\/+$/, '');
+  return getTrustedBaseUrl(req);
 };
 
 const signState = (payloadObj) => {

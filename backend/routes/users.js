@@ -26,7 +26,10 @@ const IdempotencyKey = require('../models/IdempotencyKey');
 const RecurringExecution = require('../models/RecurringExecution');
 const { protect } = require('../middleware/authMiddleware');
 const { withTransaction } = require('../utils/dbTx');
+const { recordAuditEvent } = require('../utils/auditLogger');
 const bcrypt = require('bcryptjs');
+
+const BCRYPT_ROUNDS = 12;
 
 const ALL_DELETE_MODELS = [
   Transaction,
@@ -95,15 +98,25 @@ router.put('/profile', protect, async (req, res) => {
       }
     }
 
+    let passwordChanged = false;
     if (req.body.password) {
       if (typeof req.body.password !== 'string' || req.body.password.length < 8) {
         return res.status(400).json({ message: 'Password must be at least 8 characters.' });
       }
-      const salt = await bcrypt.genSalt(10);
+      const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
       user.password = await bcrypt.hash(req.body.password, salt);
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
+      passwordChanged = true;
     }
 
     const updatedUser = await user.save();
+    if (passwordChanged) {
+      await recordAuditEvent({ req, userId: updatedUser._id, action: 'user.password.changed', outcome: 'success' });
+    }
+    const jwt = require('jsonwebtoken');
+    const nextToken = passwordChanged && process.env.JWT_SECRET
+      ? jwt.sign({ id: updatedUser._id, tv: updatedUser.tokenVersion }, process.env.JWT_SECRET, { expiresIn: '30d', algorithm: 'HS256' })
+      : req.headers.authorization.split(' ')[1];
     res.json({
       _id: updatedUser._id,
       name: updatedUser.name,
@@ -112,7 +125,7 @@ router.put('/profile', protect, async (req, res) => {
       level: updatedUser.level,
       currentXP: updatedUser.currentXP,
       requiredXP: updatedUser.requiredXP,
-      token: req.headers.authorization.split(' ')[1] // Keep same token
+      token: nextToken
     });
   } catch (err) { res.status(500).json({ message: 'Update failed' }); }
 });
@@ -129,6 +142,7 @@ router.delete('/profile', protect, async (req, res) => {
       await User.findByIdAndDelete(userId, { session });
     });
 
+    await recordAuditEvent({ req, userId, action: 'user.account.deleted', outcome: 'success' });
     res.json({ message: 'Account and all associated data permanently deleted' });
   } catch (err) {
     res.status(err.status || 500).json({ message: 'Delete failed: ' + err.message });
@@ -281,6 +295,7 @@ router.get('/backup', protect, async (req, res) => {
       AiBrief.find({ user: userId }).lean(),
     ]);
 
+    await recordAuditEvent({ req, userId, action: 'user.backup.exported', outcome: 'success' });
     res.json({
       app: 'LifeOS',
       version: 3,
@@ -464,6 +479,13 @@ router.post('/restore', protect, async (req, res) => {
       ? await withTransaction(runRestore)
       : await runRestore(null);
 
+    await recordAuditEvent({
+      req,
+      userId,
+      action: isReplace ? 'user.backup.restored_replace' : 'user.backup.restored_merge',
+      outcome: 'success',
+      metadata: { restoredCounts },
+    });
     res.json({
       message: `Backup restored successfully (${isReplace ? 'replaced atomically' : 'merged'}).`,
       restoredCounts,
