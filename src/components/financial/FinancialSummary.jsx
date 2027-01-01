@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, PiggyBank, ArrowDownLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react';
+import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, PiggyBank, ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Home } from 'lucide-react';
 import { Card } from '../ui/ds';
 import InkWell from '../ui/InkWell';
 import { Haptics } from '../../utils/haptics';
@@ -126,18 +126,25 @@ const FinancialSummary = ({
         <div className="-mx-4 px-4 overflow-x-auto no-scrollbar">
           <div className="inline-flex items-center gap-2 min-w-max pb-0.5">
             {bankList.length > 0 ? (
-              bankList.map((b) => (
+              bankList.map((b) => {
+                const isHomeCash = /^home(\s*cash)?$/i.test(String(b.name || '').trim());
+                return (
                 <InkWell
                   key={b.name}
                   haptic="light"
                   onClick={() => onSelectSource?.(`bank:${b.name}`)}
                   className="min-h-[44px] px-3.5 rounded-2xl bg-surface border border-line shadow-xs inline-flex items-center gap-2 text-[12.5px] font-semibold text-ink"
                 >
-                  <Landmark className="w-3.5 h-3.5 text-accent shrink-0" />
+                  {isHomeCash ? (
+                    <Home className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  ) : (
+                    <Landmark className="w-3.5 h-3.5 text-accent shrink-0" />
+                  )}
                   <span>{b.name}</span>
                   <span className="num text-ink-secondary">{formatCurrency(b.amount)}</span>
                 </InkWell>
-              ))
+                );
+              })
             ) : (
               <InkWell
                 haptic="light"
@@ -207,17 +214,24 @@ const FinancialSummary = ({
           </div>
           <div className="flex flex-wrap items-center gap-1 mt-2">
             {bankList.length > 0 ? (
-              bankList.slice(0, 3).map((b) => (
-                <button
-                  key={b.name}
-                  type="button"
-                  onClick={() => onSelectSource?.(`bank:${b.name}`)}
-                  className="num inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-subtle hover:bg-accent-soft hover:text-accent text-[10.5px] font-medium text-ink-secondary transition-colors"
-                >
-                  <Landmark className="w-2.5 h-2.5 shrink-0" />
-                  <span>{b.name}: {formatCurrency(b.amount)}</span>
-                </button>
-              ))
+              bankList.map((b) => {
+                const isHomeCash = /^home(\s*cash)?$/i.test(String(b.name || '').trim());
+                return (
+                  <button
+                    key={b.name}
+                    type="button"
+                    onClick={() => onSelectSource?.(`bank:${b.name}`)}
+                    className="num inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-subtle hover:bg-accent-soft hover:text-accent text-[10.5px] font-medium text-ink-secondary transition-colors"
+                  >
+                    {isHomeCash ? (
+                      <Home className="w-2.5 h-2.5 text-amber-500 shrink-0" />
+                    ) : (
+                      <Landmark className="w-2.5 h-2.5 shrink-0" />
+                    )}
+                    <span>{b.name}: {formatCurrency(b.amount)}</span>
+                  </button>
+                );
+              })
             ) : (
               <button
                 type="button"

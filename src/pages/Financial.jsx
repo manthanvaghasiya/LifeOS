@@ -124,12 +124,16 @@ const Financial = () => {
 
   const srcEq = (a, b) => a === b;
 
-  const calculateSpecificBankBalance = (bankName) =>
-    allTransactions.reduce((acc, t) => {
+  const calculateSpecificBankBalance = (bankName) => {
+    const targetKey = String(bankName || '').trim().toLowerCase();
+    const defaultKey = String(defaultBank || '').trim().toLowerCase();
+    return allTransactions.reduce((acc, t) => {
       if (t.excludeFromBalance) return acc;
-      const isSource = t.paymentMode === 'Bank' && (t.bankAccountName || defaultBank) === bankName;
-      const isDest = t.type === 'transfer' && t.transferTo === 'Bank' && (t.transferToAccountName || defaultBank) === bankName;
-      const isInvWithdraw = t.type === 'transfer' && t.paymentMode === 'Investment' && !t.transferTo && bankName === defaultBank;
+      const srcKey = String(t.bankAccountName || defaultBank || '').trim().toLowerCase();
+      const dstKey = String(t.transferToAccountName || defaultBank || '').trim().toLowerCase();
+      const isSource = t.paymentMode === 'Bank' && srcKey === targetKey;
+      const isDest = t.type === 'transfer' && t.transferTo === 'Bank' && dstKey === targetKey;
+      const isInvWithdraw = t.type === 'transfer' && t.paymentMode === 'Investment' && !t.transferTo && targetKey === defaultKey;
       if (isSource && t.type === 'income') return acc + t.amount;
       if (isSource && t.type === 'expense') return acc - t.amount;
       if (t.type === 'transfer') {
@@ -139,6 +143,7 @@ const Financial = () => {
       }
       return acc;
     }, 0);
+  };
 
   const bankBalances = {};
   (bankAccounts || []).forEach((b) => { bankBalances[b] = calculateSpecificBankBalance(b); });
