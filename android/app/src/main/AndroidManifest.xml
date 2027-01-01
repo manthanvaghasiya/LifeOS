@@ -55,16 +55,10 @@
 
         </activity>
 
-        <!-- Play-Safe UPI / Bank Notification Draft Catcher (local on-device only until user confirms) -->
-        <service
-            android:name=".PaymentNotificationListenerService"
-            android:label="LifeOS UPI Draft Catcher"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+        <!-- Note: PaymentNotificationListenerService (BIND_NOTIFICATION_LISTENER_SERVICE)
+             is intentionally omitted from sideload APK builds so Google Play Protect
+             Enhanced Fraud Protection allows direct installation from Files/Downloads.
+             Use Share-to-LifeOS (screenshots / PDFs / SMS) + AI Receipt Scanner instead. -->
 
         <!-- LifeOS Native Home Screen Widget (Tasks / Habits / Water / Jarvis) -->
         <receiver
