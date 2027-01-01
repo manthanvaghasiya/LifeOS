@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Wallet, TrendingUp, TrendingDown, Landmark, Banknote, PiggyBank, ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Home } from 'lucide-react';
 import { Card } from '../ui/ds';
 import InkWell from '../ui/InkWell';
 import { Haptics } from '../../utils/haptics';
 import { formatCurrency } from '../../utils/helpers';
+import usePrivacyBlur from '../../hooks/usePrivacyBlur';
 
 const FinancialSummary = ({
   totalNetWorth,
@@ -30,7 +31,7 @@ const FinancialSummary = ({
       ? bankList.reduce((sum, b) => sum + (Number(b.amount) || 0), 0)
       : Number(bankBalance) || 0) + (Number(cashBalance) || 0);
 
-  const [hideAmounts, setHideAmounts] = useState(false);
+  const { hideAmounts, toggleHideAmounts, blurCls } = usePrivacyBlur();
   const netCashflow = monthlyIncome - monthlyExpenses;
   const savingsRate = monthlyIncome > 0 ? Math.round((netCashflow / monthlyIncome) * 100) : null;
   const maskVal = (val) => (hideAmounts ? '••••••' : formatCurrency(val));
@@ -71,7 +72,7 @@ const FinancialSummary = ({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() => { Haptics.light(); setHideAmounts((v) => !v); }}
+                onClick={() => { Haptics.light(); toggleHideAmounts(); }}
                 aria-label={hideAmounts ? 'Show balances' : 'Hide balances'}
                 className="md:hidden w-9 h-9 rounded-full bg-white/12 hover:bg-white/20 inline-flex items-center justify-center tap-scale"
               >
@@ -219,12 +220,12 @@ const FinancialSummary = ({
 
                 <div className="relative z-10 space-y-1.5">
                   <div
-                    title={`Net worth: ${formatCurrency(totalNetWorth)}`}
-                    className="num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-ink leading-none"
+                    title={`Net worth: ${hideAmounts ? 'Hidden' : formatCurrency(totalNetWorth)}`}
+                    className={`num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-ink leading-none ${blurCls}`}
                   >
                     {formatCurrency(totalAvailable)}
                   </div>
-                  <p className="num text-[11px] text-ink-muted truncate">
+                  <p className={`num text-[11px] text-ink-muted truncate ${blurCls}`}>
                     {hasHomeWallet
                       ? `Bank ${formatCurrency(bankOnlyTotal)} · Home ${formatCurrency(homeWalletTotal)} · Cash ${formatCurrency(cashBalance)}`
                       : `Bank ${formatCurrency(bankList.length > 0 ? bankOnlyTotal : bankBalance)} · Cash ${formatCurrency(cashBalance)}`}
@@ -245,10 +246,10 @@ const FinancialSummary = ({
                   <span className="text-[10.5px] font-medium text-ink-muted shrink-0">{monthLabel}</span>
                 </div>
                 <div className="relative z-10 space-y-1.5">
-                  <div className="num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-positive leading-none">
+                  <div className={`num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-positive leading-none ${blurCls}`}>
                     {formatCurrency(monthlyIncome)}
                   </div>
-                  <p className="num text-[11px] text-ink-muted truncate">
+                  <p className={`num text-[11px] text-ink-muted truncate ${blurCls}`}>
                     Bank {formatCurrency(monthlyIncomeBank)} · Cash {formatCurrency(monthlyIncomeCash)}
                   </p>
                 </div>
@@ -267,10 +268,10 @@ const FinancialSummary = ({
                   <span className="text-[10.5px] font-medium text-ink-muted shrink-0">{monthLabel}</span>
                 </div>
                 <div className="relative z-10 space-y-1.5">
-                  <div className="num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-ink leading-none">
+                  <div className={`num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-ink leading-none ${blurCls}`}>
                     {formatCurrency(monthlyExpenses)}
                   </div>
-                  <p className="num text-[11px] text-ink-muted truncate">
+                  <p className={`num text-[11px] text-ink-muted truncate ${blurCls}`}>
                     Bank {formatCurrency(monthlyExpensesBank)} · Cash {formatCurrency(monthlyExpensesCash)}
                   </p>
                 </div>
@@ -290,12 +291,12 @@ const FinancialSummary = ({
                 </div>
                 <div className="relative z-10 space-y-1.5">
                   <div
-                    title={`All-time invested: ${formatCurrency(investmentBalance)}`}
-                    className="num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-ink leading-none"
+                    title={`All-time invested: ${hideAmounts ? 'Hidden' : formatCurrency(investmentBalance)}`}
+                    className={`num text-[26px] xl:text-[28px] font-bold tracking-[-0.03em] text-ink leading-none ${blurCls}`}
                   >
                     {formatCurrency(monthlyInvestedTotal)}
                   </div>
-                  <p className="num text-[11px] text-ink-muted truncate">
+                  <p className={`num text-[11px] text-ink-muted truncate ${blurCls}`}>
                     {invTopEntries.length > 0
                       ? invTopEntries.slice(0, 2).map(([k, v]) => `${k} ${formatCurrency(v)}`).join(' · ')
                       : `All-time ${formatCurrency(investmentBalance)}`}
@@ -328,7 +329,7 @@ const FinancialSummary = ({
                       <span className="text-[12px] font-semibold text-ink group-hover:text-accent transition-colors">
                         {isHome ? 'Home Cash' : b.name}
                       </span>
-                      <span className="num text-[12px] font-bold text-ink">
+                      <span className={`num text-[12px] font-bold text-ink ${blurCls}`}>
                         {formatCurrency(b.amount)}
                       </span>
                       <span className="num text-[10px] font-semibold text-ink-muted">
@@ -346,7 +347,7 @@ const FinancialSummary = ({
                   <span className="text-[12px] font-semibold text-ink group-hover:text-positive transition-colors">
                     Cash
                   </span>
-                  <span className="num text-[12px] font-bold text-ink">
+                  <span className={`num text-[12px] font-bold text-ink ${blurCls}`}>
                     {formatCurrency(cashBalance)}
                   </span>
                   <span className="num text-[10px] font-semibold text-ink-muted">

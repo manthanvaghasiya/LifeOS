@@ -4,12 +4,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, TrendingUp, Briefcase, CalendarCheck,
   ClipboardList, Target, Activity, StickyNote, FolderKanban,
-  Settings, Search, Sun, Moon, Bell, Plus,
+  Settings, Search, Sun, Moon, Bell, Plus, Eye, EyeOff,
   LayoutGrid, Grid3x3, BarChart3, Receipt, BookOpen, Repeat, Coins, CheckSquare,
   User, LogOut, Sparkles
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import usePrivacyBlur from '../../hooks/usePrivacyBlur';
 import OfflineSyncPill from '../ui/OfflineSyncPill';
 
 const MotionDiv = motion.div;
@@ -94,6 +95,7 @@ const DesktopShell = ({ onQuickAdd }) => {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme() || { theme: 'light', setTheme: () => { } };
   const { user, logout } = useAuth() || {};
+  const { hideAmounts, toggleHideAmounts } = usePrivacyBlur();
 
   const [scrolled, setScrolled] = useState(false);
   const routeKey = `${location.pathname}${location.search}`;
@@ -387,6 +389,21 @@ const DesktopShell = ({ onQuickAdd }) => {
           <OfflineSyncPill variant="inline" />
 
           {/* Reminders / Bell */}
+          {/* Global Hide/Show Amounts Privacy Toggle (Laptop & Desktop) */}
+          <button
+            type="button"
+            onClick={toggleHideAmounts}
+            aria-label={hideAmounts ? 'Show money numbers' : 'Hide money numbers'}
+            title={hideAmounts ? 'Show amounts' : 'Hide / blur amounts'}
+            aria-pressed={hideAmounts}
+            className={`w-9 h-9 rounded-full border inline-flex items-center justify-center transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${hideAmounts
+              ? 'bg-[#1A2138] border-[#1A2138] text-white dark:bg-[#5B67F1] dark:border-[#5B67F1]'
+              : 'bg-surface border-line/90 hover:border-accent/40 hover:text-accent text-ink-secondary'
+              }`}
+          >
+            {hideAmounts ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+
           <Link
             to="/settings?tab=reminders"
             aria-label="Reminders and notifications"

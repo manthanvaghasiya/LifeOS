@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Wallet, Briefcase, Flame, ArrowUpRight, Sparkles } from 'lucide-react';
 import { formatCurrency } from '../../../utils/helpers';
+import usePrivacyBlur from '../../../hooks/usePrivacyBlur';
 
 const BentoHeroRow = ({
   user,
@@ -13,6 +14,7 @@ const BentoHeroRow = ({
   isSyncing = false,
   onQuickAdd,
 }) => {
+  const { hideAmounts, blurCls } = usePrivacyBlur();
   const firstName = user?.name && user.name !== 'User' ? user.name.trim().split(' ')[0] : 'there';
   const istDate = new Date().toLocaleDateString('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -149,12 +151,12 @@ const BentoHeroRow = ({
                 )}
               </div>
               <div
-                title={t.value}
-                className="num text-[20px] xl:text-[22px] font-bold text-ink tracking-[-0.02em] mt-1 truncate leading-tight"
+                title={hideAmounts ? 'Hidden' : t.value}
+                className={`num text-[20px] xl:text-[22px] font-bold text-ink tracking-[-0.02em] mt-1 truncate leading-tight ${t.label === 'Habits Today' ? '' : blurCls}`}
               >
                 {t.value}
               </div>
-              <div title={t.sub} className="num text-[11px] font-medium text-ink-secondary mt-0.5 truncate">
+              <div title={hideAmounts && t.label !== 'Habits Today' ? 'Hidden' : t.sub} className={`num text-[11px] font-medium text-ink-secondary mt-0.5 truncate ${t.label === 'Habits Today' ? '' : blurCls}`}>
                 {t.sub}
               </div>
             </div>

@@ -360,10 +360,22 @@ export default function useDashboardData() {
     return null;
   }, [recurring, ipos, routines, currentMonthStr, todayStr]);
 
-  // Derived lists
+  // Derived lists — ONLY today & overdue tasks belong on Today's Dashboard (future tasks like next Tuesday stay in Tasks → Week/Month)
   const pendingTasks = useMemo(
-    () => [...tasks].filter((t) => !t.isCompleted).sort((a, b) => ({ High: 0, Medium: 1, Low: 2 }[a.priority] ?? 2) - ({ High: 0, Medium: 1, Low: 2 }[b.priority] ?? 2)),
-    [tasks]
+    () =>
+      [...tasks]
+        .filter((t) => {
+          if (t.isCompleted) return false;
+          if (!t.dueDate) return true;
+          const key = toLocalKey(t.dueDate);
+          return !key || key <= todayStr;
+        })
+        .sort((a, b) => {
+          const priDiff = ({ High: 0, Medium: 1, Low: 2 }[a.priority] ?? 2) - ({ High: 0, Medium: 1, Low: 2 }[b.priority] ?? 2);
+          if (priDiff !== 0) return priDiff;
+          return (toLocalKey(a.dueDate) || '9999') < (toLocalKey(b.dueDate) || '9999') ? -1 : 1;
+        }),
+    [tasks, todayStr]
   );
   const pendingShortTermGoals = useMemo(
     () => goals.filter((g) => !g.isCompleted && g.type === 'Short Term').sort((a, b) => new Date(a.deadline) - new Date(b.deadline)),
