@@ -195,7 +195,7 @@ const SecuritySettingsTab = () => {
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-[15.5px] font-bold text-ink">Fingerprint Unlock (This Device)</h3>
+                <h3 className="text-[15.5px] font-bold text-ink">Face &amp; Fingerprint Unlock (This Device)</h3>
                 <Badge tone={bioEnabled ? 'success' : 'neutral'}>
                   {bioEnabled ? 'Active' : 'Off'}
                 </Badge>
@@ -203,7 +203,7 @@ const SecuritySettingsTab = () => {
               <p className="text-[12.5px] text-ink-muted mt-0.5">
                 {bioSupport.available
                   ? `Use ${bioSupport.label} to unlock LifeOS in under 1 second — enable separately on your laptop & phone.`
-                  : 'Fingerprint / Windows Hello is not detected on this browser or device yet.'}
+                  : 'Face Unlock / Fingerprint / Windows Hello is not detected or not set up on this device yet.'}
               </p>
             </div>
           </div>
@@ -232,7 +232,7 @@ const SecuritySettingsTab = () => {
               leftIcon={Fingerprint}
               onClick={handleToggleBiometric}
             >
-              {bioEnabled ? 'Disable' : 'Enable Fingerprint'}
+              {bioEnabled ? 'Disable' : 'Enable Biometric'}
             </Button>
           </div>
         </div>

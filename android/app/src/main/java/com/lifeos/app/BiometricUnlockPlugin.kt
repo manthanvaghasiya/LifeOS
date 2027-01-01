@@ -1,5 +1,7 @@
 package com.lifeos.app
 
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -17,15 +19,34 @@ class BiometricUnlockPlugin : Plugin() {
         BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.BIOMETRIC_WEAK
 
+    private fun detectLabel(): Pair<String, Map<String, Boolean>> {
+        val pm = context.packageManager
+        val hasFingerprint = pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+        val hasFace = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            pm.hasSystemFeature(PackageManager.FEATURE_FACE)
+        } else {
+            false
+        }
+        val label = when {
+            hasFingerprint && hasFace -> "Fingerprint & Face Unlock"
+            hasFace -> "Face Unlock"
+            else -> "Fingerprint / Biometric"
+        }
+        return label to mapOf("hasFingerprint" to hasFingerprint, "hasFace" to hasFace)
+    }
+
     @PluginMethod
     fun checkSupport(call: PluginCall) {
         val manager = BiometricManager.from(context)
         val status = manager.canAuthenticate(allowedAuthenticators())
         val available = status == BiometricManager.BIOMETRIC_SUCCESS
+        val (label, caps) = detectLabel()
         val ret = JSObject().apply {
             put("available", available)
             put("mode", "android_biometric")
-            put("label", "Fingerprint / Biometric")
+            put("label", label)
+            put("hasFingerprint", caps["hasFingerprint"] == true)
+            put("hasFace", caps["hasFace"] == true)
             put("statusCode", status)
         }
         call.resolve(ret)
@@ -40,7 +61,7 @@ class BiometricUnlockPlugin : Plugin() {
         }
 
         val title = call.getString("title") ?: "Unlock LifeOS"
-        val subtitle = call.getString("subtitle") ?: "Touch the fingerprint sensor to continue"
+        val subtitle = call.getString("subtitle") ?: "Use your Face or Fingerprint to continue"
         val negativeText = call.getString("negativeButtonText") ?: "Use PIN"
 
         hostActivity.runOnUiThread {
@@ -76,6 +97,8 @@ class BiometricUnlockPlugin : Plugin() {
                     .setSubtitle(subtitle)
                     .setNegativeButtonText(negativeText)
                     .setAllowedAuthenticators(allowedAuthenticators())
+                    // Instant unlock with Face Unlock (no second "Confirm" tap required!)
+                    .setConfirmationRequired(false)
                     .build()
 
                 prompt.authenticate(promptInfo)

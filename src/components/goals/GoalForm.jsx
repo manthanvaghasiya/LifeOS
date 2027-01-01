@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Calendar, Target, Flag, Rocket, Loader2, Check } from 'lucide-react';
+import { Calendar, Target, Flag, Rocket, Sparkles, Loader2, Check } from 'lucide-react';
 import { ResponsiveModal, Button } from '../ui/ds';
 import { Haptics } from '../../utils/haptics';
+import { LIFE_AREAS } from './lifeDevConstants';
 
 const HORIZON_OPTIONS = [
   {
@@ -15,6 +16,12 @@ const HORIZON_OPTIONS = [
     label: 'Long Term',
     hint: 'Quarters to years',
     icon: Rocket,
+  },
+  {
+    id: 'Life Development',
+    label: 'Life Dev',
+    hint: 'Ongoing growth',
+    icon: Sparkles,
   },
 ];
 
@@ -40,6 +47,8 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
   const [formData, setFormData] = useState({
     title: '',
     type: 'Long Term',
+    lifeArea: 'General',
+    notes: '',
     deadline: '',
   });
   const [touched, setTouched] = useState(false);
@@ -56,10 +65,12 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
       setFormData({
         title: initialData.title || '',
         type: initialData.type || 'Long Term',
+        lifeArea: initialData.lifeArea || 'General',
+        notes: initialData.notes || '',
         deadline: initialData.deadline ? String(initialData.deadline).split('T')[0] : '',
       });
     } else {
-      setFormData({ title: '', type: 'Long Term', deadline: '' });
+      setFormData({ title: '', type: 'Long Term', lifeArea: 'General', notes: '', deadline: '' });
     }
     setTouched(false);
     setError('');
@@ -78,8 +89,9 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
     return Math.round((target.getTime() - base.getTime()) / (1000 * 60 * 60 * 24));
   }, [formData.deadline, todayStr]);
 
+  const isLifeDev = formData.type === 'Life Development';
   const titleInvalid = touched && !formData.title.trim();
-  const deadlineInvalid = touched && !formData.deadline;
+  const deadlineInvalid = touched && !isLifeDev && !formData.deadline;
 
   const handleApplyPreset = (preset) => {
     Haptics.selection?.();
@@ -97,7 +109,7 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
     setError('');
 
     const cleanTitle = formData.title.trim();
-    if (!cleanTitle || !formData.deadline) {
+    if (!cleanTitle || (!isLifeDev && !formData.deadline)) {
       setError(!cleanTitle ? 'Enter a clear goal title.' : 'Choose a target deadline.');
       Haptics.error?.();
       return;
@@ -111,6 +123,7 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
       await onSubmit({
         ...formData,
         title: cleanTitle,
+        deadline: formData.deadline || null,
       });
       Haptics.success?.();
     } catch (err) {
@@ -209,7 +222,7 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                 Horizon
               </span>
-              <div role="radiogroup" aria-label="Goal horizon" className="grid grid-cols-2 gap-2.5">
+              <div role="radiogroup" aria-label="Goal horizon" className="grid grid-cols-3 gap-2">
                 {HORIZON_OPTIONS.map((option) => {
                   const Icon = option.icon;
                   const selected = formData.type === option.id;
@@ -261,9 +274,9 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
                   htmlFor="goal-deadline-input"
                   className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary"
                 >
-                  Target Deadline
+                  {isLifeDev ? 'Target Date (Optional)' : 'Target Deadline'}
                 </label>
-                {daysRemaining !== null && (
+                {daysRemaining !== null ? (
                   <span
                     className={`num text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                       daysRemaining < 0
@@ -279,7 +292,11 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
                       ? 'Due today'
                       : `${daysRemaining}d left`}
                   </span>
-                )}
+                ) : isLifeDev ? (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent-soft text-accent">
+                    Ongoing
+                  </span>
+                ) : null}
               </div>
 
               <div
@@ -296,7 +313,7 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
                 <input
                   id="goal-deadline-input"
                   type="date"
-                  required
+                  required={!isLifeDev}
                   value={formData.deadline}
                   onChange={(e) => {
                     setFormData((prev) => ({ ...prev, deadline: e.target.value }));
@@ -328,12 +345,66 @@ const GoalForm = ({ onClose, onSubmit, initialData }) => {
               </div>
             </div>
 
+            {isLifeDev && (
+              <div className="space-y-3 pt-1">
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+                    Life Area
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {LIFE_AREAS.map((area) => {
+                      const AreaIcon = area.icon;
+                      const active = formData.lifeArea === area.id;
+                      return (
+                        <button
+                          key={area.id}
+                          type="button"
+                          onClick={() => {
+                            Haptics.selection?.();
+                            setFormData((prev) => ({ ...prev, lifeArea: area.id }));
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-all ${
+                            active
+                              ? 'bg-accent text-white border-accent shadow-xs'
+                              : 'bg-subtle text-ink-secondary border-line hover:border-accent/40'
+                          }`}
+                        >
+                          <AreaIcon className="w-3 h-3" />
+                          <span>{area.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="goal-notes-input"
+                    className="block text-[11px] font-semibold uppercase tracking-wider text-ink-secondary"
+                  >
+                    Daily Focus / Why This Matters
+                  </label>
+                  <input
+                    id="goal-notes-input"
+                    type="text"
+                    maxLength={240}
+                    placeholder="e.g. 10 min practice daily, stay consistent"
+                    value={formData.notes}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, notes: e.target.value }))}
+                    className="w-full h-10 px-3.5 rounded-xl bg-surface border border-line text-[13px] text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/15 placeholder:text-ink-muted"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="p-3.5 rounded-2xl bg-subtle/70 border border-line space-y-1">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                 Tip
               </div>
               <p className="text-[12px] text-ink-secondary leading-relaxed">
-                {formData.type === 'Short Term'
+                {isLifeDev
+                  ? 'Life Development goals represent ongoing areas you want to improve all year — no deadline required.'
+                  : formData.type === 'Short Term'
                   ? 'Short-term goals can be linked directly to daily Tasks to track real progress percentages.'
                   : 'Long-term goals stay pinned as strategic milestones. Completed goals auto-remove after 24 hours.'}
               </p>

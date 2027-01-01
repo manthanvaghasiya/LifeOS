@@ -47,12 +47,14 @@ router.get('/', protect, async (req, res) => {
 // 2. ADD GOAL
 router.post('/', protect, async (req, res) => {
   try {
-    const { title, type, deadline } = req.body;
+    const { title, type, deadline, lifeArea, notes } = req.body;
     const goal = await Goal.create({
       user: req.user.id,
       title,
       type,
-      deadline,
+      lifeArea: lifeArea || 'General',
+      notes: typeof notes === 'string' ? notes.trim().slice(0, 300) : '',
+      deadline: deadline || null,
       isCompleted: false,
       completedAt: null,
     });
@@ -85,10 +87,13 @@ router.put('/:id', protect, async (req, res) => {
     if (!goal) return res.status(404).json({ msg: 'Goal not found' });
     if (goal.user.toString() !== req.user.id) return res.status(401).json({ msg: 'Not authorized' });
 
-    const allowed = ['title', 'type', 'deadline', 'isCompleted'];
+    const allowed = ['title', 'type', 'deadline', 'lifeArea', 'notes', 'isCompleted'];
     const updates = {};
     for (const key of allowed) {
       if (req.body[key] !== undefined) updates[key] = req.body[key];
+    }
+    if (updates.type === 'Life Development' && updates.deadline === '') {
+      updates.deadline = null;
     }
     if (updates.isCompleted !== undefined && updates.isCompleted !== goal.isCompleted) {
       updates.completedAt = updates.isCompleted ? new Date() : null;

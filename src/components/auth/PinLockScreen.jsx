@@ -140,9 +140,9 @@ const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUse
           </h1>
           <p className="text-[13px] text-slate-400 mt-1">
             {bioEnabled && pinEnabled
-              ? `Use Fingerprint or enter your ${targetLen}-digit PIN`
+              ? `Use Face / Fingerprint or enter your ${targetLen}-digit PIN`
               : bioEnabled
-              ? 'Touch your fingerprint sensor to unlock'
+              ? 'Use Face or Fingerprint to unlock'
               : `Enter your ${targetLen}-digit PIN to unlock`}
           </p>
         </div>
@@ -162,7 +162,7 @@ const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUse
             ) : (
               <Fingerprint className={pinEnabled ? 'w-[18px] h-[18px]' : 'w-6 h-6'} />
             )}
-            <span>{bioBusy ? 'Verifying...' : 'Unlock with Fingerprint'}</span>
+            <span>{bioBusy ? 'Verifying...' : 'Unlock with Face / Fingerprint'}</span>
           </button>
         )}
 

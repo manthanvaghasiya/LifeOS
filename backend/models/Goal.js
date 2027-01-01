@@ -15,12 +15,35 @@ const GoalSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['Long Term', 'Short Term'],
+    enum: ['Long Term', 'Short Term', 'Life Development'],
     default: 'Long Term'
+  },
+  lifeArea: {
+    type: String,
+    enum: [
+      'Career & Business',
+      'Health & Fitness',
+      'Wealth & Finance',
+      'Skills & Learning',
+      'Communication',
+      'Mindset & Habits',
+      'Relationships',
+      'General',
+    ],
+    default: 'General'
+  },
+  notes: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 300
   },
   deadline: {
     type: Date,
-    required: [true, 'Please add a deadline']
+    required: function () {
+      return this.type !== 'Life Development';
+    },
+    default: null
   },
   // Tracks completion and auto-removal after 24 hours
   isCompleted: {

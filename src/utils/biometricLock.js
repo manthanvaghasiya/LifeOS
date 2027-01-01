@@ -113,8 +113,8 @@ export const enableBiometric = async (user) => {
 
   if (support.mode === 'android_biometric') {
     const res = await getNativePlugin().authenticate({
-      title: 'Enable Fingerprint Unlock',
-      subtitle: 'Verify your fingerprint to unlock LifeOS instantly',
+      title: 'Enable Face / Fingerprint Unlock',
+      subtitle: 'Verify your Face or Fingerprint to unlock LifeOS instantly',
       negativeButtonText: 'Cancel',
     });
     if (!res?.authenticated) {
@@ -174,7 +174,7 @@ export const promptBiometricUnlock = async (user) => {
   if (nativePlugin?.authenticate) {
     return nativePlugin.authenticate({
       title: 'Unlock LifeOS',
-      subtitle: 'Touch your fingerprint sensor',
+      subtitle: 'Use Face or Fingerprint to unlock',
       negativeButtonText: 'Use PIN',
     });
   }
