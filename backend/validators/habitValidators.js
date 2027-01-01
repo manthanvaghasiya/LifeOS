@@ -2,6 +2,7 @@ const { z } = require('zod');
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TRACKING_TYPES = ['boolean', 'target', 'limit', 'text'];
+const TIME_OF_DAY_OPTIONS = ['morning', 'anytime', 'night'];
 
 const numericOrNull = z.preprocess((v) => {
   if (v === '' || v === undefined || v === null) return null;
@@ -14,6 +15,7 @@ const createHabitSchema = z.object({
   trackingType: z.enum(TRACKING_TYPES).optional().default('boolean'),
   dailyTarget: numericOrNull.optional(),
   unit: z.string().trim().max(30).optional().default(''),
+  timeOfDay: z.enum(TIME_OF_DAY_OPTIONS).optional().default('anytime'),
   target: z.preprocess((v) => (v === '' || v === undefined ? 21 : Number(v)), z.number().min(1).max(31)).optional().default(21),
 });
 
@@ -22,6 +24,7 @@ const updateHabitSchema = z.object({
   trackingType: z.enum(TRACKING_TYPES).optional(),
   dailyTarget: numericOrNull.optional(),
   unit: z.string().trim().max(30).optional(),
+  timeOfDay: z.enum(TIME_OF_DAY_OPTIONS).optional(),
   target: z.preprocess((v) => (v === '' || v === undefined ? undefined : Number(v)), z.number().min(1).max(31)).optional(),
 });
 

@@ -4,6 +4,7 @@ import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/helpers';
 import { Haptics } from '../../utils/haptics';
+import usePrivacyBlur from '../../hooks/usePrivacyBlur';
 
 const getLocalToday = () => {
   const d = new Date();
@@ -25,6 +26,7 @@ const DailySpeedDock = ({
   mobile = false,
 }) => {
   const toast = useToast();
+  const { blurCls } = usePrivacyBlur();
   const [busyChipId, setBusyChipId] = useState(null);
   const isEvening = new Date().getHours() >= 17;
 
@@ -125,7 +127,7 @@ const DailySpeedDock = ({
                   />
                 )}
                 <span className="max-w-[96px] truncate">{chip.title}</span>
-                <span className={`num font-bold ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#64748B] dark:text-slate-300'}`}>
+                <span className={`num font-bold ${blurCls} ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#64748B] dark:text-slate-300'}`}>
                   {formatCurrency(chip.amount)}
                 </span>
               </button>

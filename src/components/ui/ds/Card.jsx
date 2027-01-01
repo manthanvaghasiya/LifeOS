@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import usePrivacyBlur from '../../../hooks/usePrivacyBlur';
 
 const CARD_VARIANTS = {
   default: 'bg-surface border border-line/80 shadow-bento lg:bg-white/80 lg:dark:bg-[#171F30]/75 lg:backdrop-blur-xl lg:border-white/80 lg:dark:border-white/[0.08] lg:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_18px_38px_-22px_rgba(30,58,138,0.16),0_6px_16px_-8px_rgba(15,23,42,0.05),0_0_0_1px_rgba(148,163,184,0.14)] lg:dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_22px_46px_-20px_rgba(0,0,0,0.6),0_0_0_1px_rgba(148,163,184,0.08)]',
@@ -111,6 +112,10 @@ export const KpiCard = ({
   onClick,
   className = '',
 }) => {
+  const { blurCls } = usePrivacyBlur();
+  const hasRupee = (v) => typeof v === 'string' && v.includes('₹');
+  const valBlur = hasRupee(value) ? blurCls : '';
+  const subBlur = hasRupee(sublabel) ? blurCls : '';
   const resolvedDeltaText = typeof delta === 'object' && delta !== null ? delta.value : delta;
   const resolvedDeltaTone =
     (typeof delta === 'object' && delta !== null ? delta.tone : deltaTone) || 'neutral';
@@ -160,7 +165,7 @@ export const KpiCard = ({
 
       <div className="relative z-10 flex items-end justify-between gap-2">
         <div className="min-w-0">
-          <div className="num text-[20px] sm:text-[24px] font-semibold tracking-[-0.025em] text-ink leading-none truncate">
+          <div className={`num text-[20px] sm:text-[24px] font-semibold tracking-[-0.025em] text-ink leading-none truncate ${valBlur}`}>
             {value}
           </div>
           {(resolvedDeltaText || sublabel) && (
@@ -176,7 +181,7 @@ export const KpiCard = ({
                 </span>
               )}
               {sublabel && (
-                <span className="text-[11px] text-ink-muted truncate">{sublabel}</span>
+                <span className={`text-[11px] text-ink-muted truncate ${subBlur}`}>{sublabel}</span>
               )}
             </div>
           )}

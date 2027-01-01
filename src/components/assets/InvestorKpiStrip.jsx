@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { KpiCard } from '../ui/ds';
 import { formatCurrency } from '../../utils/helpers';
+import usePrivacyBlur from '../../hooks/usePrivacyBlur';
 import { getHoldingMetrics, isMetalAsset } from './assetConstants';
 
 const isMutualFundAsset = (asset) => {
@@ -295,10 +296,12 @@ const InvestorKpiStrip = ({
     };
   }, [activeTab, stats, ipos.length, monthLabel]);
 
+  const { blurCls } = usePrivacyBlur();
   const MobileIcon = config.mobileIcon;
   const Pill1Icon = config.pill1.icon;
   const Pill2Icon = config.pill2.icon;
   const isMobilePos = config.mobilePnl >= 0;
+  const hasRupee = (v) => typeof v === 'string' && v.includes('₹');
 
   return (
     <>
@@ -312,18 +315,18 @@ const InvestorKpiStrip = ({
             <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/75">
               {config.mobileTitle}
             </div>
-            <div className="num text-[32px] font-bold tracking-[-0.03em] leading-tight mt-1 truncate">
+            <div className={`num text-[32px] font-bold tracking-[-0.03em] leading-tight mt-1 truncate ${blurCls}`}>
               {activeTab === 'ipos' && config.mobileValue > 0 ? '+' : ''}
               {formatCurrency(config.mobileValue)}
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-2">
               {config.mobileHasCost ? (
                 <>
-                  <span className="num text-[12px] text-white/80">
+                  <span className={`num text-[12px] text-white/80 ${blurCls}`}>
                     Invested {formatCurrency(config.mobileInvested)}
                   </span>
                   <span
-                    className={`num inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    className={`num inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${blurCls} ${
                       isMobilePos
                         ? 'bg-[#2DD4BF]/25 text-[#99F6E4]'
                         : 'bg-[#FB7185]/25 text-[#FECDD3]'
@@ -333,7 +336,7 @@ const InvestorKpiStrip = ({
                   </span>
                 </>
               ) : config.mobileSubtitle ? (
-                <span className="num text-[12px] text-white/80">{config.mobileSubtitle}</span>
+                <span className={`num text-[12px] text-white/80 ${hasRupee(config.mobileSubtitle) ? blurCls : ''}`}>{config.mobileSubtitle}</span>
               ) : (
                 <span className="text-[12px] text-white/75">Add avg buy price to track P&amp;L</span>
               )}
@@ -351,7 +354,7 @@ const InvestorKpiStrip = ({
             </span>
             <div className="min-w-0">
               <div className="text-[10px] text-white/75 truncate">{config.pill1.label}</div>
-              <div className="num text-[13.5px] font-bold truncate">{config.pill1.val}</div>
+              <div className={`num text-[13.5px] font-bold truncate ${hasRupee(config.pill1.val) ? blurCls : ''}`}>{config.pill1.val}</div>
             </div>
           </div>
 
@@ -361,7 +364,7 @@ const InvestorKpiStrip = ({
             </span>
             <div className="min-w-0">
               <div className="text-[10px] text-white/75 truncate">{config.pill2.label}</div>
-              <div className="num text-[13.5px] font-bold truncate">{config.pill2.val}</div>
+              <div className={`num text-[13.5px] font-bold truncate ${hasRupee(config.pill2.val) ? blurCls : ''}`}>{config.pill2.val}</div>
             </div>
           </div>
         </div>

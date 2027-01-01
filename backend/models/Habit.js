@@ -59,6 +59,12 @@ const HabitSchema = new mongoose.Schema({
     trim: true,
     maxlength: 30
   },
+  // Time-of-day section grouping: 'morning' | 'anytime' | 'night'
+  timeOfDay: {
+    type: String,
+    enum: ['morning', 'anytime', 'night'],
+    default: 'anytime'
+  },
   // Per-date logs keyed by "YYYY-MM-DD"
   logs: {
     type: Map,

@@ -41,6 +41,7 @@ const Habits = () => {
   const [trackingType, setTrackingType] = useState('boolean');
   const [dailyTarget, setDailyTarget] = useState('');
   const [unit, setUnit] = useState('');
+  const [timeOfDay, setTimeOfDay] = useState('anytime');
   const [editId, setEditId] = useState(null);
 
   const [activeLog, setActiveLog] = useState(null);
@@ -93,6 +94,7 @@ const Habits = () => {
     setTrackingType('boolean');
     setDailyTarget('');
     setUnit('');
+    setTimeOfDay('anytime');
     setShowHabitModal(false);
   };
 
@@ -103,6 +105,7 @@ const Habits = () => {
     setTrackingType('boolean');
     setDailyTarget('');
     setUnit('');
+    setTimeOfDay('anytime');
     if (window.innerWidth >= 1024 && desktopView === 'grid') {
       const el = document.getElementById('habit-title-input');
       if (el) {
@@ -125,6 +128,7 @@ const Habits = () => {
       trackingType,
       dailyTarget: dailyTarget === '' ? null : Number(dailyTarget),
       unit: unit.trim(),
+      timeOfDay,
     };
     try {
       if (editId) {
@@ -150,6 +154,7 @@ const Habits = () => {
     setTrackingType(habit.trackingType || 'boolean');
     setDailyTarget(habit.dailyTarget !== null && habit.dailyTarget !== undefined ? String(habit.dailyTarget) : '');
     setUnit(habit.unit || '');
+    setTimeOfDay(habit.timeOfDay || 'anytime');
     setEditId(habit._id);
     if (window.innerWidth >= 1024 && desktopView === 'grid') {
       const el = document.getElementById('habit-title-input');
@@ -447,6 +452,8 @@ const Habits = () => {
                   setDailyTarget={setDailyTarget}
                   unit={unit}
                   setUnit={setUnit}
+                  timeOfDay={timeOfDay}
+                  setTimeOfDay={setTimeOfDay}
                   editId={editId}
                   cancelEdit={resetForm}
                   submitting={submitting}
@@ -648,6 +655,8 @@ const Habits = () => {
           setDailyTarget={setDailyTarget}
           unit={unit}
           setUnit={setUnit}
+          timeOfDay={timeOfDay}
+          setTimeOfDay={setTimeOfDay}
           editId={editId}
           cancelEdit={resetForm}
           submitting={submitting}

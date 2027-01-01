@@ -3,6 +3,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Sector } from 'recharts';
 import { CreditCard, PieChart as PieIcon, ArrowLeft, Calendar, Receipt } from 'lucide-react';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { formatCurrency, formatDate } from '../../utils/helpers';
+import usePrivacyBlur from '../../hooks/usePrivacyBlur';
 import { BENTO_CHART_COLORS, EmptyState } from '../ui/ds';
 
 const INVESTMENT_TYPES = ['SIP', 'IPO', 'Stocks', 'Mutual Fund', 'Gold', 'FD', 'Liquid Fund', 'Crypto'];
@@ -26,6 +27,7 @@ const renderActiveShape = (props) => {
 };
 
 const ExpenseBreakdown = ({ transactions = [] }) => {
+  const { blurCls } = usePrivacyBlur();
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [activeIndex, setActiveIndex] = useState(null);
 
@@ -151,7 +153,7 @@ const ExpenseBreakdown = ({ transactions = [] }) => {
                   <span className="text-[10.5px] font-semibold text-ink-muted truncate max-w-[110px]">
                     {centerLabel}
                   </span>
-                  <span className="num text-[18px] sm:text-[20px] font-bold text-ink tracking-tight mt-0.5">
+                  <span className={`num text-[18px] sm:text-[20px] font-bold text-ink tracking-tight mt-0.5 ${blurCls}`}>
                     {formatCurrency(centerValue).split('.')[0]}
                   </span>
                   <span
@@ -189,7 +191,7 @@ const ExpenseBreakdown = ({ transactions = [] }) => {
                         </span>
                       </span>
                       <span className="text-right shrink-0">
-                        <span className="num block text-[12.5px] font-semibold text-ink">
+                        <span className={`num block text-[12.5px] font-semibold text-ink ${blurCls}`}>
                           {formatCurrency(entry.value)}
                         </span>
                         <span className="num block text-[10px] font-medium text-ink-muted">{pct}%</span>
@@ -226,7 +228,7 @@ const ExpenseBreakdown = ({ transactions = [] }) => {
                         </span>
                       </div>
                     </div>
-                    <span className="num font-semibold text-negative text-[13px] whitespace-nowrap shrink-0">
+                    <span className={`num font-semibold text-negative text-[13px] whitespace-nowrap shrink-0 ${blurCls}`}>
                       −{formatCurrency(t.amount)}
                     </span>
                   </div>

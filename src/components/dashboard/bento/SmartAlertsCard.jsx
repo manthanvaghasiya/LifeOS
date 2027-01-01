@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, ArrowUpRight, Check, RotateCcw } from 'lucide-react';
+import usePrivacyBlur from '../../../hooks/usePrivacyBlur';
 
 const SmartAlertsCard = ({ alerts = [] }) => {
+  const { blurCls } = usePrivacyBlur();
   const [dismissedIds, setDismissedIds] = useState([]);
   const visible = alerts.filter((a) => !dismissedIds.includes(a.id));
 
@@ -80,7 +82,7 @@ const SmartAlertsCard = ({ alerts = [] }) => {
                 <h3 className="text-[13.5px] font-bold text-ink leading-snug break-words">
                   {item.title}
                 </h3>
-                <p className="text-[12px] text-ink-secondary leading-relaxed break-words">
+                <p className={`text-[12px] text-ink-secondary leading-relaxed break-words ${String(item.subtitle || '').includes('₹') ? blurCls : ''}`}>
                   {item.subtitle}
                 </p>
               </div>

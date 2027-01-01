@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, CheckCircle2, Loader2, RotateCcw, ArrowUpRight } from 'lucide-react';
+import usePrivacyBlur from '../../../hooks/usePrivacyBlur';
 
 const ProgressRing = ({ pct = 0, color = '#2DD4BF', size = 72, stroke = 6.5 }) => {
   const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
@@ -40,6 +41,7 @@ const ProgressRing = ({ pct = 0, color = '#2DD4BF', size = 72, stroke = 6.5 }) =
 };
 
 const BentoRightMetrics = ({ habitStats, budgetRing, nextCheckpoint, onConfirmCheckpoint }) => {
+  const { blurCls } = usePrivacyBlur();
   const [snoozedIds, setSnoozedIds] = useState([]);
   const [confirming, setConfirming] = useState(false);
 
@@ -117,7 +119,7 @@ const BentoRightMetrics = ({ habitStats, budgetRing, nextCheckpoint, onConfirmCh
 
         {visibleCheckpoint ? (
           <>
-            <p className="num text-[12px] text-ink-secondary leading-relaxed line-clamp-2">
+            <p className={`num text-[12px] text-ink-secondary leading-relaxed line-clamp-2 ${String(visibleCheckpoint.subtitle || '').includes('₹') ? blurCls : ''}`}>
               {visibleCheckpoint.subtitle}
             </p>
             <div className="flex items-center gap-2">

@@ -36,6 +36,7 @@ const formatHabit = (habit) => {
     trackingType: obj.trackingType || 'boolean',
     dailyTarget: obj.dailyTarget ?? null,
     unit: obj.unit || '',
+    timeOfDay: obj.timeOfDay || 'anytime',
     logs: obj.logs || {},
     completedDates: [...new Set(obj.completedDates || [])],
     streak: calculateHabitStreak(obj.completedDates),
@@ -121,10 +122,14 @@ const normalizeHabitConfig = (data, fallback = {}) => {
   const rawUnit = data.unit !== undefined ? data.unit : (fallback.unit || '');
   const unit = needsDailyTarget && typeof rawUnit === 'string' ? rawUnit.trim().slice(0, 30) : '';
 
+  const validTimes = ['morning', 'anytime', 'night'];
+  const rawTime = data.timeOfDay !== undefined ? data.timeOfDay : fallback.timeOfDay;
+  const timeOfDay = validTimes.includes(rawTime) ? rawTime : 'anytime';
+
   const parsedMonthly = Number(data.target ?? fallback.target ?? 21);
   const target = !Number.isNaN(parsedMonthly) && parsedMonthly > 0 ? Math.min(31, parsedMonthly) : 21;
 
-  return { trackingType, dailyTarget, unit, target };
+  return { trackingType, dailyTarget, unit, timeOfDay, target };
 };
 
 const reevaluateHabitLogs = (habit) => {

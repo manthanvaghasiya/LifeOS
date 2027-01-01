@@ -18,6 +18,7 @@ import PendingUpiDraftsCard from '../../../financial/PendingUpiDraftsCard';
 import { formatCurrency, formatTime12h } from '../../../../utils/helpers';
 import { isHabitCompletedOnDate } from '../../../../utils/habitUtils';
 import { Haptics } from '../../../../utils/haptics';
+import usePrivacyBlur from '../../../../hooks/usePrivacyBlur';
 
 const MotionSpan = motion.span;
 
@@ -80,7 +81,7 @@ const MiniRing = ({ pct = 0, color = '#5B67F1' }) => {
 
 const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) => {
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const [privacyBlur, setPrivacyBlur] = useState(false);
+  const { hideAmounts: privacyBlur, toggleHideAmounts: togglePrivacyBlur } = usePrivacyBlur();
   const [focusTab, setFocusTab] = useState('tasks');
   const [quickTask, setQuickTask] = useState('');
   const [addingTask, setAddingTask] = useState(false);
@@ -181,7 +182,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
         user={user}
         unreadCount={smartAlerts.length}
         privacyBlur={privacyBlur}
-        onTogglePrivacy={() => setPrivacyBlur((v) => !v)}
+        onTogglePrivacy={togglePrivacyBlur}
         onOpenAlerts={() => setAlertsOpen(true)}
       />
 

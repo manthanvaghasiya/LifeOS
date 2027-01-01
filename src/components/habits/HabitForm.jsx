@@ -1,8 +1,14 @@
 import React from 'react';
 import {
   Plus, X, Save, Target, Loader2,
-  CheckCircle2, TrendingUp, TrendingDown, FileText
+  CheckCircle2, TrendingUp, TrendingDown, FileText, Sunrise, Sun, Moon
 } from 'lucide-react';
+
+const TIME_SLOTS = [
+  { id: 'morning', label: 'Morning', icon: Sunrise },
+  { id: 'anytime', label: 'Anytime', icon: Sun },
+  { id: 'night', label: 'End of Day', icon: Moon },
+];
 import { TRACKING_TYPES, UNIT_SUGGESTIONS } from '../../utils/habitUtils';
 
 const TYPE_ICONS = {
@@ -31,6 +37,8 @@ const HabitForm = ({
   setDailyTarget,
   unit = '',
   setUnit,
+  timeOfDay = 'anytime',
+  setTimeOfDay,
   editId,
   cancelEdit,
   submitting,
@@ -124,6 +132,36 @@ const HabitForm = ({
           onChange={(e) => setNewHabit(e.target.value)}
         />
       </div>
+
+      {/* Time of Day Block */}
+      {setTimeOfDay && (
+        <div>
+          <label className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1.5">
+            When to Check
+          </label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {TIME_SLOTS.map((slot) => {
+              const Icon = slot.icon;
+              const active = timeOfDay === slot.id;
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  onClick={() => setTimeOfDay(slot.id)}
+                  className={`${compact ? 'py-2 px-1.5 text-[10.5px]' : 'py-2.5 px-2 text-[11.5px]'} rounded-xl border font-semibold inline-flex items-center justify-center gap-1 transition-all ${
+                    active
+                      ? 'bg-accent text-white border-accent shadow-xs'
+                      : 'bg-subtle border-line text-ink-secondary hover:border-accent/40 hover:text-ink'
+                  }`}
+                >
+                  <Icon className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{slot.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Daily Goal / Limit + Unit */}
       {needsDailyGoal && (

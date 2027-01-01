@@ -8,6 +8,7 @@ import Papa from 'papaparse';
 import projectsApi from '../services/projectsApi';
 import useCategories from '../hooks/useCategories';
 import { useToast } from '../context/ToastContext';
+import usePrivacyBlur from '../hooks/usePrivacyBlur';
 import { formatCurrency, formatDate } from '../utils/helpers';
 import {
   PageContainer, PageHeader, Card, Badge, Button, EmptyState, ProgressBar, SegmentedTabs
@@ -37,6 +38,7 @@ const MODE_TABS = [
 
 const Projects = () => {
   const toast = useToast();
+  const { blurCls } = usePrivacyBlur();
   const { bankAccounts } = useCategories();
 
   const [mode, setMode] = useState('flat'); // 'flat' | 'other'
@@ -778,7 +780,7 @@ const Projects = () => {
                   {activeData.project?.totalBudget > 0 ? formatCurrency(activeData.project.totalBudget) : 'Set Budget'}
                 </button>
               </div>
-              <div className="num text-[30px] font-bold tracking-[-0.03em] leading-none">
+              <div className={`num text-[30px] font-bold tracking-[-0.03em] leading-none ${blurCls}`}>
                 {formatCurrency(activeData.summary.totalPaid)}
               </div>
               <span className="num text-[11.5px] text-white/75">
@@ -795,7 +797,7 @@ const Projects = () => {
                   <span className="text-[11.5px] font-semibold text-ink-secondary inline-flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5 text-accent" /> Property &amp; Paperwork
                   </span>
-                  <div className="num text-[24px] font-bold text-ink leading-none">
+                  <div className={`num text-[24px] font-bold text-ink leading-none ${blurCls}`}>
                     {formatCurrency(activeData.summary.propertyPaid || 0)}
                   </div>
                   <span className="text-[11px] text-ink-muted">Booking, builder, registry, possession</span>
@@ -805,7 +807,7 @@ const Projects = () => {
                   <span className="text-[11.5px] font-semibold text-ink-secondary inline-flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-positive" /> Work &amp; Interior
                   </span>
-                  <div className="num text-[24px] font-bold text-ink leading-none">
+                  <div className={`num text-[24px] font-bold text-ink leading-none ${blurCls}`}>
                     {formatCurrency(activeData.summary.interiorPaid || 0)}
                   </div>
                   <span className="text-[11px] text-ink-muted">Lawn, interior, carpentry, electrician...</span>
@@ -814,7 +816,7 @@ const Projects = () => {
             ) : (
               <Card padding="md" className="flex flex-col justify-between gap-2">
                 <span className="text-[11.5px] font-semibold text-ink-secondary">Target Budget</span>
-                <div className="num text-[24px] font-bold text-ink leading-none">
+                <div className={`num text-[24px] font-bold text-ink leading-none ${blurCls}`}>
                   {activeData.summary.effectiveBudget > 0 ? formatCurrency(activeData.summary.effectiveBudget) : 'Not set'}
                 </div>
                 <span className="num text-[11px] text-ink-muted">
@@ -828,7 +830,7 @@ const Projects = () => {
                 <CheckSquare className="w-3.5 h-3.5 text-warning" />
                 {activeData.summary.pendingPlannedTotal > 0 ? 'Still To Pay & Projected' : 'Pending Work & Due'}
               </span>
-              <div className="num text-[24px] font-bold text-ink leading-none">
+              <div className={`num text-[24px] font-bold text-ink leading-none ${activeData.summary.pendingPlannedTotal > 0 ? blurCls : ''}`}>
                 {activeData.summary.pendingPlannedTotal > 0
                   ? formatCurrency(activeData.summary.pendingPlannedTotal)
                   : (
@@ -838,6 +840,8 @@ const Projects = () => {
                   )}
               </div>
               <span className={`num text-[11px] font-semibold ${
+                activeData.summary.pendingPlannedTotal > 0 || activeData.summary.totalVendorPending > 0 ? blurCls : ''
+              } ${
                 activeData.summary.effectiveBudget > 0 && activeData.summary.projectedTotal > activeData.summary.effectiveBudget
                   ? 'text-negative'
                   : 'text-warning'
