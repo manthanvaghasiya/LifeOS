@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mic, MicOff, X, Volume2, VolumeX, Sparkles, Send, Check,
-  RotateCcw, Repeat, ArrowUpRight, Loader2, ShieldCheck, Zap,
+  RotateCcw, Repeat, ArrowUpRight, Loader2, ShieldCheck, Zap, History,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import API from '../../services/api';
@@ -17,6 +17,7 @@ import {
   detectVoiceIntent,
   saveAiItem,
   undoAiSavedItem,
+  appendJarvisHistory,
 } from '../../utils/aiActionExecutor';
 
 const MotionDiv = motion.div;
@@ -258,7 +259,20 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     for (const item of items) {
       try {
         const res = await saveAiItem(item, rawQuery);
-        saved.push(res);
+        const logged = appendJarvisHistory({
+          entityType: res.entityType,
+          id: res.id,
+          partyId: res.partyId,
+          entryId: res.entryId,
+          linkedTransactionId: res.linkedTransactionId,
+          date: res.date,
+          prevHealth: res.prevHealth,
+          label: res.label,
+          query: rawQuery,
+          route: res.route,
+          undoable: Boolean(res.undoable),
+        });
+        saved.push({ ...res, historyId: logged.historyId });
       } catch (err) {
         failed.push(item.summary || err?.message || 'item');
       }
@@ -318,6 +332,14 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         if (!ans) throw new Error('No answer received.');
 
         playLifeOsChime('focus', 'signature');
+        appendJarvisHistory({
+          entityType: 'ask',
+          label: ans.headline,
+          query: clean,
+          reply: ans.answer,
+          route: '',
+          undoable: false,
+        });
         setHistory((prev) => [
           {
             id: `${Date.now()}`,
@@ -605,6 +627,22 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                Haptics.light();
+                stopListening();
+                stopSpeech();
+                onClose?.();
+                navigate('/jarvis');
+              }}
+              aria-label="Open Jarvis History and Undo page"
+              title="View all Jarvis items & undo"
+              className="w-8 h-8 rounded-full bg-white/[0.08] border border-white/10 text-white/80 hover:text-white inline-flex items-center justify-center transition-colors"
+            >
+              <History className="w-4 h-4" />
+            </button>
 
             <button
               type="button"

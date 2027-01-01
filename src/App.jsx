@@ -34,6 +34,7 @@ const Notes = lazy(() => import('./pages/Notes'));
 const Calendar = lazy(() => import('./pages/Calendar'));
 const Projects = lazy(() => import('./pages/Projects'));
 const Settings = lazy(() => import('./pages/Settings'));
+const JarvisHistory = lazy(() => import('./pages/JarvisHistory'));
 const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
 const About = lazy(() => import('./pages/About'));
@@ -105,6 +106,7 @@ const AnimatedRoutes = ({ isAuthenticated }) => {
         <Route path="/notes" element={isAuthenticated ? <NativePageTransition><Notes /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/calendar" element={isAuthenticated ? <NativePageTransition><Calendar /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/projects" element={isAuthenticated ? <NativePageTransition><Projects /></NativePageTransition> : <Navigate to="/login" />} />
+        <Route path="/jarvis" element={isAuthenticated ? <NativePageTransition><JarvisHistory /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="/settings" element={isAuthenticated ? <NativePageTransition><Settings /></NativePageTransition> : <Navigate to="/login" />} />
         <Route path="*" element={<NativePageTransition><NotFound /></NativePageTransition>} />
       </Routes>

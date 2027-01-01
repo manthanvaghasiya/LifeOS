@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  BellRing, Check, X, Loader2, Smartphone, ShieldCheck, FlaskConical,
+  BellRing, Check, X, Loader2, Share2, ShieldCheck, FlaskConical, Mic, Sparkles,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -110,23 +111,52 @@ const PendingUpiDraftsCard = ({ compact = false, showSetup = false, onConfirmed 
   if (compact && drafts.length === 0) return null;
   if (!available && !showSetup) return null;
 
-  if (!available && showSetup) {
+  // In the Play-Protect-safe APK (notification listener intentionally removed) and on web,
+  // show the clean Share-to-LifeOS / Jarvis / AI Check capture card whenever no drafts exist.
+  if (drafts.length === 0 && (!available || !granted) && showSetup) {
     return (
-      <div className="rounded-2xl border border-line bg-subtle/60 p-3.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0">
-            <Smartphone className="w-4 h-4" />
+      <div className="rounded-2xl border border-line bg-surface/90 dark:bg-[#141B29] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent inline-flex items-center justify-center shrink-0">
+            <Share2 className="w-[18px] h-[18px]" />
           </div>
           <div className="min-w-0">
-            <div className="text-[13px] font-bold text-ink">Android UPI Auto-Catcher</div>
-            <div className="text-[11.5px] text-ink-muted">
-              Available inside the LifeOS Android APK — auto-captures GPay, PhonePe, ICICI &amp; Jio alerts privately on-device.
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[13.5px] font-bold text-ink">Smart Payment Capture</span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-positive-soft text-positive text-[10px] font-bold">
+                <ShieldCheck className="w-3 h-3" /> Play-Protect Safe
+              </span>
             </div>
+            <p className="text-[12px] text-ink-muted mt-0.5 leading-snug">
+              Share any GPay, PhonePe, ICICI or Jio screenshot, PDF, or SMS directly to <strong>LifeOS</strong> — AI auto-fills the transaction in 1 tap.
+            </p>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 pl-[52px] sm:pl-0">
+          <button
+            type="button"
+            onClick={() => {
+              Haptics.light();
+              window.dispatchEvent(new Event('lifeos-open-jarvis'));
+            }}
+            className="h-9 px-3 rounded-xl bg-accent text-white text-[12px] font-semibold inline-flex items-center gap-1.5 hover:bg-accent-hover transition-colors tap-scale"
+          >
+            <Mic className="w-3.5 h-3.5" />
+            <span>Speak</span>
+          </button>
+          <Link
+            to="/transactions?tab=reconcile"
+            className="h-9 px-3 rounded-xl bg-subtle hover:bg-line/70 border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors tap-scale"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-accent" />
+            <span>AI Check</span>
+          </Link>
         </div>
       </div>
     );
   }
+  if (drafts.length === 0 && !granted) return null;
 
   return (
     <div className={`${compact ? 'mx-5' : ''} rounded-[22px] bg-white dark:bg-[#141926] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden`}>

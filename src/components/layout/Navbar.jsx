@@ -132,6 +132,7 @@ const resolvePageMeta = (pathname, search) => {
   if (pathname.startsWith('/projects')) return { eyebrow: 'WEALTH', title: 'My Flat' };
   if (pathname.startsWith('/calendar')) return { eyebrow: 'SCHEDULE', title: 'Calendar' };
   if (pathname.startsWith('/review')) return { eyebrow: 'INSIGHTS', title: 'Weekly Review' };
+  if (pathname.startsWith('/jarvis')) return { eyebrow: 'JARVIS AI', title: 'History & Undo' };
   if (pathname.startsWith('/settings')) return { eyebrow: 'SYSTEM', title: 'Settings' };
   return { eyebrow: 'LIFEOS', title: 'LifeOS' };
 };
@@ -525,6 +526,18 @@ const Navbar = ({ onQuickAdd }) => {
             </div>
             <ChevronRight className="w-4 h-4 text-white/90 shrink-0" />
           </button>
+
+          <Link
+            to="/jarvis"
+            onClick={() => {
+              Haptics.light();
+              setMoreOpen(false);
+            }}
+            className="w-full rounded-2xl bg-[#F4F5F8] dark:bg-white/[0.05] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12.5px] font-semibold text-[#0B0F19] dark:text-white tap-scale"
+          >
+            <span>Jarvis History &amp; 1-Tap Undo</span>
+            <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
+          </Link>
 
           {/* 3-Tile Quick Control Center Strip */}
           <div className="grid grid-cols-3 gap-2">
