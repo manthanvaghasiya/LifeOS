@@ -232,14 +232,14 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
         <div className="space-y-2.5">
           <div className="flex items-center justify-between px-0.5">
             <h4 className="text-[15px] font-bold text-[#1A2138] dark:text-white">My Goals</h4>
-            <span className="num text-[12px] font-semibold text-[#8E95A9]">{milestoneGoals.length} items</span>
+            <span className="num text-[12px] font-semibold text-ink-muted">{milestoneGoals.length} items</span>
           </div>
 
           {milestoneGoals.length === 0 ? (
             <div className="rounded-[22px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] p-6 text-center">
               <Target className="w-7 h-7 text-[#5B67F1] mx-auto mb-1.5 opacity-75" />
               <div className="text-[14px] font-bold text-[#1A2138] dark:text-white">No milestone goals yet</div>
-              <p className="text-[12px] text-[#8E95A9] mt-0.5">Tap + to add a Short or Long Term target.</p>
+              <p className="text-[12px] text-ink-muted mt-0.5">Tap + to add a Short or Long Term target.</p>
             </div>
           ) : (
             milestoneGoals.map((goal) => {
@@ -267,10 +267,10 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
                   </span>
 
                   <div className="flex-1 min-w-0 space-y-2">
-                    <span className={`block text-[14.5px] font-bold truncate ${done ? 'line-through text-[#8E95A9]' : 'text-[#1A2138] dark:text-white'}`}>
+                    <span className={`block text-[14.5px] font-bold truncate ${done ? 'line-through text-ink-muted' : 'text-[#1A2138] dark:text-white'}`}>
                       {goal.title}
                     </span>
-                    <div className="flex items-center justify-between text-[11px] text-[#8E95A9] num">
+                    <div className="flex items-center justify-between text-[11px] text-ink-muted num">
                       <span>{linked ? `${linked.done}/${linked.total} completed` : (done ? 'Completed' : safeDeadlineLabel(goal.deadline))}</span>
                       <span className="font-bold text-[#1A2138] dark:text-white">{pct}%</span>
                     </div>
@@ -278,7 +278,7 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
                       <div className={`h-full rounded-full transition-all duration-300 ${barColor}`} style={{ width: `${pct}%` }} />
                     </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#8E95A9] shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
                 </button>
               );
             })
@@ -322,15 +322,15 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
                       <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mb-1 ${area.badge}`}>
                         {area.label}
                       </span>
-                      <div className={`text-[14px] font-bold leading-snug ${done ? 'line-through text-[#8E95A9]' : 'text-[#1A2138] dark:text-white'}`}>
+                      <div className={`text-[14px] font-bold leading-snug ${done ? 'line-through text-ink-muted' : 'text-[#1A2138] dark:text-white'}`}>
                         {goal.title}
                       </div>
                       {goal.notes && (
-                        <p className="text-[11.5px] text-[#8E95A9] mt-0.5 line-clamp-2">{goal.notes}</p>
+                        <p className="text-[11.5px] text-ink-muted mt-0.5 line-clamp-2">{goal.notes}</p>
                       )}
                       {linked && (
                         <div className="mt-2 space-y-1">
-                          <div className="flex items-center justify-between text-[10.5px] text-[#8E95A9] num">
+                          <div className="flex items-center justify-between text-[10.5px] text-ink-muted num">
                             <span>{linked.done}/{linked.total} tasks done</span>
                             <span className="font-bold text-[#1A2138] dark:text-white">{linked.pct}%</span>
                           </div>
@@ -340,7 +340,7 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
                         </div>
                       )}
                     </div>
-                    <ChevronRight className="w-4 h-4 text-[#8E95A9] shrink-0 mt-1" />
+                    <ChevronRight className="w-4 h-4 text-ink-muted shrink-0 mt-1" />
                   </button>
                 );
               })}
@@ -350,7 +350,7 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
           {availableStarters.length > 0 && (
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between px-0.5">
-                <span className="text-[11.5px] font-semibold text-[#8E95A9]">
+                <span className="text-[11.5px] font-semibold text-ink-muted">
                   1-Tap Growth Ideas
                 </span>
                 {lifeDevGoals.length > 0 && (

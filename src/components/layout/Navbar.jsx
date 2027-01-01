@@ -6,7 +6,7 @@ import {
   TrendingUp, Moon, Sun, Activity, Briefcase, Target,
   ClipboardList, Grid, BarChart3, Bell, Settings as SettingsIcon,
   Search, BookOpen, Plus, FolderKanban, Home, CheckSquare,
-  Wallet, LayoutGrid, Eye, EyeOff, Sparkles, ChevronRight,
+  Wallet, LayoutGrid, Eye, EyeOff, Sparkles, ChevronRight, Mic,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -123,6 +123,7 @@ const resolvePageMeta = (pathname, search) => {
     if (tab === 'sips') return { eyebrow: 'INVESTMENTS', title: 'SIPs' };
     if (tab === 'metals') return { eyebrow: 'INVESTMENTS', title: 'Metals' };
     if (tab === 'ipos') return { eyebrow: 'INVESTMENTS', title: 'IPOs' };
+    if (tab === 'simulator') return { eyebrow: 'INVESTMENTS', title: 'Simulator' };
     return { eyebrow: 'WEALTH', title: 'Investments' };
   }
   if (pathname.startsWith('/habits')) return { eyebrow: 'GROWTH', title: 'Habits' };
@@ -293,7 +294,7 @@ const Navbar = ({ onQuickAdd }) => {
             <img src={logoSrc} alt="LifeOS" className="w-5 h-5 object-contain" />
           </span>
           <span className="flex flex-col min-w-0 leading-tight">
-            <span className="text-[9.5px] font-bold uppercase tracking-[0.09em] text-[#7C859B] truncate">
+            <span className="text-[9.5px] font-bold uppercase tracking-[0.09em] text-ink-muted truncate">
               {pageMeta.eyebrow}
             </span>
             <span className="font-bold text-[15.5px] text-[#0B0F19] dark:text-white tracking-[-0.025em] truncate">
@@ -503,6 +504,28 @@ const Navbar = ({ onQuickAdd }) => {
             </div>
           </Link>
 
+          {/* Featured Jarvis Hands-Free Voice Launcher */}
+          <button
+            type="button"
+            onClick={() => {
+              Haptics.medium();
+              setMoreOpen(false);
+              window.dispatchEvent(new Event('lifeos-open-jarvis'));
+            }}
+            className="w-full rounded-[20px] bg-gradient-to-r from-[#4F5BEF] via-[#5B67F1] to-[#0EA5E9] text-white px-4 py-3 flex items-center justify-between gap-3 shadow-[0_12px_26px_-10px_rgba(91,103,241,0.6)] tap-scale"
+          >
+            <div className="flex items-center gap-3 min-w-0 text-left">
+              <span className="w-10 h-10 rounded-2xl bg-white/20 border border-white/25 inline-flex items-center justify-center shrink-0">
+                <Mic className="w-5 h-5" strokeWidth={2.2} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold leading-tight">Jarvis Voice Mode</div>
+                <div className="text-[11px] text-white/80 truncate">Hands-free EN / HI / GU commands &amp; live Q&amp;A</div>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-white/90 shrink-0" />
+          </button>
+
           {/* 3-Tile Quick Control Center Strip */}
           <div className="grid grid-cols-3 gap-2">
             <button
@@ -563,7 +586,7 @@ const Navbar = ({ onQuickAdd }) => {
           <div className="space-y-3.5">
             {MOBILE_MODULE_GROUPS.map((group) => (
               <div key={group.title} className="space-y-2">
-                <div className="px-1 text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#7C859B]">
+                <div className="px-1 text-[10.5px] font-bold uppercase tracking-[0.09em] text-ink-muted">
                   {group.title}
                 </div>
                 <div className="grid grid-cols-4 gap-2">

@@ -115,7 +115,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
       <div className="px-4 pt-3.5 pb-3 border-b border-[#0B0F19]/[0.05] dark:border-white/[0.06] space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#7C859B] truncate">
+            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-muted truncate">
               My Flat &amp; Projects
             </span>
             <span className="num px-1.5 py-[1px] rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-[10px] font-bold text-[#0B0F19] dark:text-white shrink-0">
@@ -125,7 +125,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
           <Link
             to="/projects"
             onClick={() => Haptics.light()}
-            className="text-[12px] font-semibold text-[#7C859B] hover:text-[#0B0F19] dark:hover:text-white inline-flex items-center gap-0.5 shrink-0"
+            className="text-[12px] font-semibold text-ink-muted hover:text-[#0B0F19] dark:hover:text-white inline-flex items-center gap-0.5 shrink-0"
           >
             <span>Open</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -139,7 +139,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
               {formatCurrency(totalPaid)}
             </span>
             {effectiveBudget > 0 && (
-              <span className={`num text-[11.5px] font-medium text-[#7C859B] ml-1.5 ${blurCls}`}>
+              <span className={`num text-[11.5px] font-medium text-ink-muted ml-1.5 ${blurCls}`}>
                 / {formatCurrency(effectiveBudget)}
               </span>
             )}
@@ -174,7 +174,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
                 type="button"
                 onClick={() => { Haptics.selection(); setTab(t.id); }}
                 className={`relative h-7 px-2.5 rounded-full text-[11.5px] font-semibold transition-colors ${
-                  active ? 'text-[#0B0F19] dark:text-white' : 'text-[#7C859B] dark:text-[#9CA3B8]'
+                  active ? 'text-[#0B0F19] dark:text-white' : 'text-[#7C859B] dark:text-ink-muted'
                 }`}
               >
                 {active && (
@@ -199,7 +199,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
       <div className="divide-y divide-[#0B0F19]/[0.05] dark:divide-white/[0.06]">
         {tab === 'work' && (
           derived.workList.length === 0 ? (
-            <div className="px-4 py-6 text-center text-[12.5px] font-medium text-[#7C859B]">
+            <div className="px-4 py-6 text-center text-[12.5px] font-medium text-ink-muted">
               All flat works are complete!
             </div>
           ) : (
@@ -219,18 +219,18 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
                     <div className="text-[13.5px] font-semibold text-[#0B0F19] dark:text-white truncate">
                       {item.title}
                     </div>
-                    <div className="text-[11px] text-[#7C859B] truncate">{item.meta}</div>
+                    <div className="text-[11px] text-ink-muted truncate">{item.meta}</div>
                   </div>
                   {item.inProgress ? (
                     <span className="px-2 py-0.5 rounded-full bg-[#F59E0B]/12 text-[#D97706] dark:text-amber-400 text-[10.5px] font-bold shrink-0">
                       Active
                     </span>
                   ) : item.paid > 0 ? (
-                    <span className={`num text-[12px] font-semibold text-[#7C859B] shrink-0 ${blurCls}`}>
+                    <span className={`num text-[12px] font-semibold text-ink-muted shrink-0 ${blurCls}`}>
                       {formatCurrency(item.paid)}
                     </span>
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                    <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
                   )}
                 </Link>
               );
@@ -240,13 +240,13 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
 
         {tab === 'paid' && (
           derived.displayTxs.length === 0 ? (
-            <div className="px-4 py-6 text-center text-[12.5px] font-medium text-[#7C859B]">
+            <div className="px-4 py-6 text-center text-[12.5px] font-medium text-ink-muted">
               No flat payments logged yet.
             </div>
           ) : (
             <>
               {derived.showingRecentTx && (
-                <div className="px-4 py-2 bg-[#F8F9FB]/70 dark:bg-white/[0.02] text-[11px] font-medium text-[#7C859B]">
+                <div className="px-4 py-2 bg-[#F8F9FB]/70 dark:bg-white/[0.02] text-[11px] font-medium text-ink-muted">
                   No flat payment today — showing latest records
                 </div>
               )}
@@ -264,7 +264,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
                     <div className="text-[13.5px] font-semibold text-[#0B0F19] dark:text-white truncate">
                       {tx.title || 'Flat payment'}
                     </div>
-                    <div className="text-[11px] text-[#7C859B] truncate">
+                    <div className="text-[11px] text-ink-muted truncate">
                       {tx.date ? new Date(tx.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}
                       {tx.excludeFromBalance ? ' · Past Record' : ` · ${tx.paymentMode || 'Cash'}`}
                     </div>
@@ -280,7 +280,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
 
         {tab === 'due' && (
           derived.unpaidPlanned.length === 0 ? (
-            <div className="px-4 py-6 text-center text-[12.5px] font-medium text-[#7C859B]">
+            <div className="px-4 py-6 text-center text-[12.5px] font-medium text-ink-muted">
               No upcoming flat payments pending.
             </div>
           ) : (
@@ -291,7 +291,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
                 onClick={() => Haptics.light()}
                 className="px-4 py-3 flex items-center gap-3 active:bg-[#F4F5F8]/70 dark:active:bg-white/[0.03] transition-colors"
               >
-                <div className="w-8 h-8 rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-[#7C859B] inline-flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-ink-muted inline-flex items-center justify-center shrink-0">
                   <Clock className="w-3.5 h-3.5" strokeWidth={2.1} />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -299,7 +299,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
                     {m.title}
                   </div>
                   {m.notes && (
-                    <div className="text-[11px] text-[#7C859B] truncate">{m.notes}</div>
+                    <div className="text-[11px] text-ink-muted truncate">{m.notes}</div>
                   )}
                 </div>
                 <span className={`num text-[13px] font-bold text-[#D97706] dark:text-amber-400 shrink-0 ${blurCls}`}>
@@ -316,7 +316,7 @@ const FlatProjectPulseCard = ({ todayStr, privacyBlur = false }) => {
         <Link
           to="/projects"
           onClick={() => Haptics.light()}
-          className="px-4 py-2.5 bg-[#F8F9FB]/70 dark:bg-white/[0.02] border-t border-[#0B0F19]/[0.05] dark:border-white/[0.06] flex items-center justify-between text-[12px] font-semibold text-[#7C859B]"
+          className="px-4 py-2.5 bg-[#F8F9FB]/70 dark:bg-white/[0.02] border-t border-[#0B0F19]/[0.05] dark:border-white/[0.06] flex items-center justify-between text-[12px] font-semibold text-ink-muted"
         >
           <span className="inline-flex items-center gap-1.5">
             <FolderKanban className="w-3.5 h-3.5" />

@@ -1,8 +1,8 @@
 import React from 'react';
 
-const Skeleton = ({ className }) => {
+const Skeleton = ({ className = '' }) => {
   return (
-    <div className={`bg-gray-200 animate-pulse rounded-xl ${className}`}></div>
+    <div className={`bg-subtle animate-pulse rounded-xl ${className}`} />
   );
 };
 

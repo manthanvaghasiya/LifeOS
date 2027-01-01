@@ -6,38 +6,36 @@ const getISODate = (d) => d.toISOString().split('T')[0];
 const calculateHabitStreak = (completedDates) => {
   if (!completedDates || completedDates.length === 0) return 0;
 
-  const sorted = [...new Set(completedDates)].sort((a, b) => new Date(b) - new Date(a));
+  const uniqueDates = [...new Set(completedDates)].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
   const today = new Date();
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
 
   const todayStr = getLocalDateKey(today);
   const yestStr = getLocalDateKey(yesterday);
 
-  if (sorted[0] !== todayStr && sorted[0] !== yestStr) return 0;
+  if (uniqueDates[0] !== todayStr && uniqueDates[0] !== yestStr) return 0;
 
+  const dateSet = new Set(uniqueDates);
   let streak = 0;
-  const cursor = new Date(`${sorted[0]}T00:00:00.000Z`);
+  const cursor = new Date(`${uniqueDates[0]}T00:00:00.000Z`);
 
-  for (let i = 0; i < sorted.length; i++) {
-    if (sorted[i] === getISODate(cursor)) {
-      streak++;
-      cursor.setUTCDate(cursor.getUTCDate() - 1);
-    } else {
-      break;
-    }
+  while (dateSet.has(getISODate(cursor))) {
+    streak += 1;
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
   }
   return streak;
 };
 
 const formatHabit = (habit) => {
-  const obj = habit.toObject({ flattenMaps: true });
+  const obj = typeof habit?.toObject === 'function' ? habit.toObject({ flattenMaps: true }) : { ...habit };
+  const rawLogs = obj.logs instanceof Map ? Object.fromEntries(obj.logs) : (obj.logs || {});
   return {
     ...obj,
     trackingType: obj.trackingType || 'boolean',
     dailyTarget: obj.dailyTarget ?? null,
     unit: obj.unit || '',
     timeOfDay: obj.timeOfDay || 'anytime',
-    logs: obj.logs || {},
+    logs: rawLogs,
     completedDates: [...new Set(obj.completedDates || [])],
     streak: calculateHabitStreak(obj.completedDates),
   };

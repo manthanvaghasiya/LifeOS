@@ -152,7 +152,7 @@ const BentoRightMetrics = ({ habitStats, budgetRing, nextCheckpoint, onConfirmCh
         ) : (
           <div className="flex items-center justify-between gap-3 pt-1">
             <div className="flex items-center gap-2 text-[12px] text-ink-muted">
-              <CheckCircle2 size={16} className="text-[#2DD4BF] shrink-0" />
+              <CheckCircle2 size={16} className="text-emerald-600 dark:text-[#2DD4BF] shrink-0" />
               <span>No urgent SIP, IPO, or block left.</span>
             </div>
             {snoozedIds.length > 0 && (

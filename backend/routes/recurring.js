@@ -2,9 +2,12 @@ const express = require('express');
 const router = express.Router();
 const mongoose = require('mongoose');
 const RecurringItem = require('../models/RecurringItem');
+const RecurringExecution = require('../models/RecurringExecution');
 const Transaction = require('../models/Transaction');
 const Asset = require('../models/Asset');
 const { protect } = require('../middleware/authMiddleware');
+const { withTransaction, isDuplicateKeyError } = require('../utils/dbTx');
+const { toPaise } = require('../utils/money');
 
 const VALID_KINDS = ['sip', 'bill', 'subscription', 'income'];
 const VALID_FUND_CATEGORIES = ['Index', 'Large-Cap', 'Mid-Cap', 'Flexi-Cap', 'Small-Cap', 'Liquid Fund', 'Gold/Silver ETF', 'Debt', 'Other'];
@@ -148,127 +151,165 @@ router.put('/:id', protect, async (req, res) => {
   }
 });
 
-// 4. 1-CLICK CONFIRM & LOG FOR MONTH (Creates actual Finance Transaction)
+// 4. 1-CLICK CONFIRM & LOG FOR MONTH (ACID + once-per-month DB lock + atomic Asset sync)
 router.post('/:id/confirm', protect, async (req, res) => {
   try {
-    const item = await RecurringItem.findById(req.params.id);
-    if (!item) return res.status(404).json({ message: 'Item not found' });
-    if (item.user.toString() !== req.user.id) return res.status(401).json({ message: 'Not authorized' });
-
     const monthStr = MONTH_REGEX.test(req.body?.month) ? req.body.month : getCurrentMonthStr();
-    const overrideAmount = req.body?.amount !== undefined && Number(req.body.amount) > 0
-      ? Number(req.body.amount)
-      : item.amount;
     const txDate = req.body?.date ? new Date(req.body.date) : new Date();
 
-    const safeMode = req.body?.paymentMode
-      ? (req.body.paymentMode === 'Cash' ? 'Cash' : 'Bank')
-      : item.paymentMode;
-    const safeBank = safeMode === 'Bank'
-      ? (req.body?.bankAccountName !== undefined ? (req.body.bankAccountName || null) : item.bankAccountName)
-      : null;
+    const result = await withTransaction(async (session) => {
+      // Standardized lock order: RecurringItem -> RecurringExecution -> Asset -> Transaction
+      const item = await RecurringItem.findOne({ _id: req.params.id, user: req.user.id }).session(session);
+      if (!item) throw Object.assign(new Error('Item not found'), { status: 404 });
 
-    let txPayload;
-    if (item.kind === 'sip') {
-      txPayload = {
+      const existingExec = await RecurringExecution.findOne({
         user: req.user.id,
-        title: item.title,
-        amount: overrideAmount,
-        type: 'transfer',
-        scope: item.scope || 'personal',
-        category: 'Investment',
-        investmentType: item.investmentType || 'SIP',
-        paymentMode: safeMode,
-        bankAccountName: safeBank,
-        transferTo: 'Investment',
-        transferToAccountName: null,
-        date: txDate,
-        createdAt: new Date()
-      };
-    } else if (item.kind === 'income') {
-      txPayload = {
-        user: req.user.id,
-        title: item.title,
-        amount: overrideAmount,
-        type: 'income',
-        scope: item.scope || 'personal',
-        category: item.category || 'Salary',
-        paymentMode: safeMode,
-        bankAccountName: safeBank,
-        date: txDate,
-        createdAt: new Date()
-      };
-    } else {
-      txPayload = {
-        user: req.user.id,
-        title: item.title,
-        amount: overrideAmount,
-        type: 'expense',
-        scope: item.scope || 'personal',
-        category: item.category || 'Bills',
-        paymentMode: safeMode,
-        bankAccountName: safeBank,
-        date: txDate,
-        createdAt: new Date()
-      };
-    }
-
-    const tx = await Transaction.create(txPayload);
-    item.lastLoggedMonth = monthStr;
-    await item.save();
-
-    // Opt-in SIP -> Holding sync (no fake P&L drop on SIP day!)
-    let updatedAsset = null;
-    const shouldSync = item.kind === 'sip' && item.linkedAssetId && req.body?.syncHolding !== false;
-    if (shouldSync) {
-      const asset = await Asset.findOne({ _id: item.linkedAssetId, user: req.user.id });
-      if (asset) {
-        const unitsAllotted = Number(req.body?.unitsAllotted) > 0 ? Number(req.body.unitsAllotted) : null;
-        const nav = Number(req.body?.nav) > 0 ? Number(req.body.nav) : null;
-
-        const prevQty = Number(asset.quantity) || 0;
-        const prevInvested = Number(asset.investedAmount) || 0;
-        const prevCurrentVal = Number(asset.currentValue) || 0;
-        const prevUnitPrice = Number(asset.unitPrice) > 0 ? Number(asset.unitPrice) : null;
-
-        if (unitsAllotted || nav) {
-          const addedUnits = unitsAllotted || (overrideAmount / nav);
-          const effectiveUnitPrice = nav || prevUnitPrice || (overrideAmount / addedUnits);
-          const newQty = round4(prevQty + addedUnits);
-          const newInvested = round2(prevInvested + overrideAmount);
-          asset.quantity = newQty;
-          asset.investedAmount = newInvested;
-          asset.avgBuyPrice = newQty > 0 ? round4(newInvested / newQty) : null;
-          asset.unitPrice = round4(effectiveUnitPrice);
-          asset.currentValue = round2(newQty * effectiveUnitPrice);
-        } else if (prevUnitPrice) {
-          // Estimate units via current unitPrice so currentValue increases by exact SIP amount
-          const estUnits = overrideAmount / prevUnitPrice;
-          const newQty = round4(prevQty + estUnits);
-          const newInvested = round2(prevInvested + overrideAmount);
-          asset.quantity = newQty;
-          asset.investedAmount = newInvested;
-          asset.avgBuyPrice = newQty > 0 ? round4(newInvested / newQty) : null;
-          asset.currentValue = round2(newQty * prevUnitPrice);
-        } else {
-          // Direct currentValue fallback: add SIP amount to BOTH investedAmount and currentValue
-          asset.investedAmount = round2(prevInvested + overrideAmount);
-          asset.currentValue = round2(prevCurrentVal + overrideAmount);
-        }
-
-        asset.priceHistory.push({
-          date: txDate,
-          recordedPrice: asset.currentValue,
-          unitPrice: asset.unitPrice
-        });
-        await asset.save();
-        updatedAsset = asset;
+        recurringItem: item._id,
+        month: monthStr,
+      }).session(session);
+      if (existingExec) {
+        throw Object.assign(
+          new Error(`Already confirmed and logged for ${monthStr}.`),
+          { status: 409 }
+        );
       }
-    }
 
-    res.status(201).json({ item, transaction: tx, updatedAsset });
+      const overrideAmount = req.body?.amount !== undefined && Number(req.body.amount) > 0
+        ? Number(req.body.amount)
+        : item.amount;
+      const amountPaise = toPaise(overrideAmount);
+
+      const safeMode = req.body?.paymentMode
+        ? (req.body.paymentMode === 'Cash' ? 'Cash' : 'Bank')
+        : item.paymentMode;
+      const safeBank = safeMode === 'Bank'
+        ? (req.body?.bankAccountName !== undefined ? (req.body.bankAccountName || null) : item.bankAccountName)
+        : null;
+
+      let txPayload;
+      const clientRequestId = `rec:${item._id}:${monthStr}`;
+      if (item.kind === 'sip') {
+        txPayload = {
+          user: req.user.id,
+          title: item.title,
+          amount: overrideAmount,
+          amountPaise,
+          type: 'transfer',
+          scope: item.scope || 'personal',
+          category: 'Investment',
+          investmentType: item.investmentType || 'SIP',
+          paymentMode: safeMode,
+          bankAccountName: safeBank,
+          transferTo: 'Investment',
+          transferToAccountName: null,
+          date: txDate,
+          clientRequestId,
+        };
+      } else if (item.kind === 'income') {
+        txPayload = {
+          user: req.user.id,
+          title: item.title,
+          amount: overrideAmount,
+          amountPaise,
+          type: 'income',
+          scope: item.scope || 'personal',
+          category: item.category || 'Salary',
+          paymentMode: safeMode,
+          bankAccountName: safeBank,
+          date: txDate,
+          clientRequestId,
+        };
+      } else {
+        txPayload = {
+          user: req.user.id,
+          title: item.title,
+          amount: overrideAmount,
+          amountPaise,
+          type: 'expense',
+          scope: item.scope || 'personal',
+          category: item.category || 'Bills',
+          paymentMode: safeMode,
+          bankAccountName: safeBank,
+          date: txDate,
+          clientRequestId,
+        };
+      }
+
+      const [tx] = await Transaction.create([txPayload], { session });
+
+      // DB unique index { user, recurringItem, month } guarantees once-per-month even under race conditions
+      await RecurringExecution.create(
+        [
+          {
+            user: req.user.id,
+            recurringItem: item._id,
+            month: monthStr,
+            transactionId: tx._id,
+            amountPaise,
+          },
+        ],
+        { session }
+      );
+
+      item.lastLoggedMonth = monthStr;
+      await item.save({ session });
+
+      // Opt-in SIP -> Holding sync (no fake P&L drop on SIP day!)
+      let updatedAsset = null;
+      const shouldSync = item.kind === 'sip' && item.linkedAssetId && req.body?.syncHolding !== false;
+      if (shouldSync) {
+        const asset = await Asset.findOne({ _id: item.linkedAssetId, user: req.user.id }).session(session);
+        if (asset) {
+          const unitsAllotted = Number(req.body?.unitsAllotted) > 0 ? Number(req.body.unitsAllotted) : null;
+          const nav = Number(req.body?.nav) > 0 ? Number(req.body.nav) : null;
+
+          const prevQty = Number(asset.quantity) || 0;
+          const prevInvested = Number(asset.investedAmount) || 0;
+          const prevCurrentVal = Number(asset.currentValue) || 0;
+          const prevUnitPrice = Number(asset.unitPrice) > 0 ? Number(asset.unitPrice) : null;
+
+          if (unitsAllotted || nav) {
+            const addedUnits = unitsAllotted || (overrideAmount / nav);
+            const effectiveUnitPrice = nav || prevUnitPrice || (overrideAmount / addedUnits);
+            const newQty = round4(prevQty + addedUnits);
+            const newInvested = round2(prevInvested + overrideAmount);
+            asset.quantity = newQty;
+            asset.investedAmount = newInvested;
+            asset.avgBuyPrice = newQty > 0 ? round4(newInvested / newQty) : null;
+            asset.unitPrice = round4(effectiveUnitPrice);
+            asset.currentValue = round2(newQty * effectiveUnitPrice);
+          } else if (prevUnitPrice) {
+            const estUnits = overrideAmount / prevUnitPrice;
+            const newQty = round4(prevQty + estUnits);
+            const newInvested = round2(prevInvested + overrideAmount);
+            asset.quantity = newQty;
+            asset.investedAmount = newInvested;
+            asset.avgBuyPrice = newQty > 0 ? round4(newInvested / newQty) : null;
+            asset.currentValue = round2(newQty * prevUnitPrice);
+          } else {
+            asset.investedAmount = round2(prevInvested + overrideAmount);
+            asset.currentValue = round2(prevCurrentVal + overrideAmount);
+          }
+
+          asset.priceHistory.push({
+            date: txDate,
+            recordedPrice: asset.currentValue,
+            unitPrice: asset.unitPrice
+          });
+          await asset.save({ session });
+          updatedAsset = asset;
+        }
+      }
+
+      return { item, transaction: tx, updatedAsset };
+    });
+
+    res.status(201).json(result);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (isDuplicateKeyError(err)) {
+      return res.status(409).json({ message: 'This recurring item is already logged for the selected month.' });
+    }
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 

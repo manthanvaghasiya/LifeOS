@@ -235,13 +235,13 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                 <CalendarClock className="w-[17px] h-[17px]" strokeWidth={2.1} />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#7C859B]">
+                <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-ink-muted">
                   {nextCheckpoint.badge}
                 </div>
                 <div className="text-[13.5px] font-semibold text-[#0B0F19] dark:text-white truncate">
                   {nextCheckpoint.title}
                 </div>
-                <div className={`num text-[11.5px] text-[#7C859B] truncate ${blurCls}`}>
+                <div className={`num text-[11.5px] text-ink-muted truncate ${blurCls}`}>
                   {nextCheckpoint.subtitle}
                 </div>
               </div>
@@ -284,7 +284,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                     key={t.id}
                     type="button"
                     onClick={() => { Haptics.selection(); setFocusTab(t.id); }}
-                    className={`relative h-8 px-3 rounded-full text-[12px] font-semibold transition-colors ${active ? 'text-[#0B0F19] dark:text-white' : 'text-[#7C859B] dark:text-[#9CA3B8]'
+                    className={`relative h-8 px-3 rounded-full text-[12px] font-semibold transition-colors ${active ? 'text-[#0B0F19] dark:text-white' : 'text-[#7C859B] dark:text-ink-muted'
                       }`}
                   >
                     {active && (
@@ -307,7 +307,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
             <Link
               to={focusTab === 'habits' ? '/habits' : focusTab === 'routine' ? '/routine' : '/routine?tab=tasks'}
               onClick={() => Haptics.light()}
-              className="text-[12px] font-semibold text-[#7C859B] hover:text-[#0B0F19] dark:hover:text-white inline-flex items-center gap-0.5 shrink-0"
+              className="text-[12px] font-semibold text-ink-muted hover:text-[#0B0F19] dark:hover:text-white inline-flex items-center gap-0.5 shrink-0"
             >
               <span>All</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -321,7 +321,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                 {pendingTasks.length === 0 ? (
                   <div className="px-4 py-7 text-center">
                     <p className="text-[13.5px] font-semibold text-[#0B0F19] dark:text-white">Clear horizon</p>
-                    <p className="text-[12px] text-[#7C859B] mt-0.5">Everything for today is checked off.</p>
+                    <p className="text-[12px] text-ink-muted mt-0.5">Everything for today is checked off.</p>
                   </div>
                 ) : (
                   pendingTasks.slice(0, 5).map((task) => {
@@ -344,7 +344,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                             {task.title}
                           </span>
                           {(task.syncSource === 'google_event' || task.syncSource === 'google_task' || task.followUpReminderTime) && (
-                            <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-medium text-[#7C859B]">
+                            <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-medium text-ink-muted">
                               {(task.syncSource === 'google_event' || task.syncSource === 'google_task') && (
                                 <span className="px-1.5 py-[1px] rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-[#0B0F19]/75 dark:text-white/75 font-semibold">
                                   GCal
@@ -365,7 +365,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                             )}
                             {dueMeta && (
                               <span
-                                className={`num block text-[11px] font-semibold ${dueMeta.overdue ? 'text-[#EF4444]' : 'text-[#7C859B]'}`}
+                                className={`num block text-[11px] font-semibold ${dueMeta.overdue ? 'text-[#EF4444]' : 'text-ink-muted'}`}
                               >
                                 {dueMeta.label}
                               </span>
@@ -379,13 +379,13 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
 
                 {/* Inline Things-3 style quick task input */}
                 <form onSubmit={submitQuickTask} className="px-4 py-2.5 flex items-center gap-2.5 bg-[#F8F9FB]/60 dark:bg-white/[0.02]">
-                  <Plus className="w-4 h-4 text-[#7C859B] shrink-0" />
+                  <Plus className="w-4 h-4 text-ink-muted shrink-0" />
                   <input
                     type="text"
                     value={quickTask}
                     onChange={(e) => setQuickTask(e.target.value)}
                     placeholder="Quick task for today..."
-                    className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none py-1"
+                    className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#0B0F19] dark:text-white placeholder:text-ink-muted outline-none py-1"
                   />
                   {quickTask.trim() && (
                     <button
@@ -405,7 +405,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
               habits.length === 0 ? (
                 <div className="px-4 py-7 text-center">
                   <p className="text-[13.5px] font-semibold text-[#0B0F19] dark:text-white">No habits yet</p>
-                  <p className="text-[12px] text-[#7C859B] mt-0.5">Build your first daily habit.</p>
+                  <p className="text-[12px] text-ink-muted mt-0.5">Build your first daily habit.</p>
                 </div>
               ) : (
                 habits.slice(0, 5).map((habit) => {
@@ -426,13 +426,13 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                         {done && <Check className="w-3 h-3" strokeWidth={3} />}
                       </span>
                       <span
-                        className={`flex-1 min-w-0 text-[14.5px] font-medium truncate ${done ? 'text-[#7C859B] line-through' : 'text-[#0B0F19] dark:text-white'
+                        className={`flex-1 min-w-0 text-[14.5px] font-medium truncate ${done ? 'text-ink-muted line-through' : 'text-[#0B0F19] dark:text-white'
                           }`}
                       >
                         {habit.title || habit.name}
                       </span>
                       {Number(habit.streak) > 0 && (
-                        <span className="num text-[11.5px] font-semibold text-[#7C859B] shrink-0">
+                        <span className="num text-[11.5px] font-semibold text-ink-muted shrink-0">
                           {habit.streak}d
                         </span>
                       )}
@@ -447,7 +447,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
               dailyRoutines.length === 0 ? (
                 <div className="px-4 py-7 text-center">
                   <p className="text-[13.5px] font-semibold text-[#0B0F19] dark:text-white">No routine blocks</p>
-                  <p className="text-[12px] text-[#7C859B] mt-0.5">Add time blocks in Routine.</p>
+                  <p className="text-[12px] text-ink-muted mt-0.5">Add time blocks in Routine.</p>
                 </div>
               ) : (
                 dailyRoutines.slice(0, 5).map((block) => {
@@ -468,13 +468,13 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                         {done && <Check className="w-3 h-3" strokeWidth={3} />}
                       </span>
                       <span
-                        className={`flex-1 min-w-0 text-[14.5px] font-medium truncate ${done ? 'text-[#7C859B] line-through' : 'text-[#0B0F19] dark:text-white'
+                        className={`flex-1 min-w-0 text-[14.5px] font-medium truncate ${done ? 'text-ink-muted line-through' : 'text-[#0B0F19] dark:text-white'
                           }`}
                       >
                         {block.title}
                       </span>
                       {(block.scheduledTime || block.timeLabel) && (
-                        <span className="num text-[11.5px] font-medium text-[#7C859B] shrink-0 whitespace-nowrap">
+                        <span className="num text-[11.5px] font-medium text-ink-muted shrink-0 whitespace-nowrap">
                           {formatTime12h(block.scheduledTime || block.timeLabel)}
                         </span>
                       )}
@@ -515,10 +515,10 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
             className={`${ELEVATED_CARD} p-4 flex flex-col justify-between gap-2 transition-transform duration-150 ease-out active:scale-[0.97] min-w-0`}
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#7C859B]">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted">
                 Khata Net
               </span>
-              <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF]" />
+              <ChevronRight className="w-3.5 h-3.5 text-ink-muted" />
             </div>
             <div className="min-w-0">
               <div
@@ -532,7 +532,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                 {khataSummary.net > 0 ? '+' : khataSummary.net < 0 ? '−' : ''}
                 {formatCurrency(Math.abs(khataSummary.net))}
               </div>
-              <div className="text-[11px] font-medium text-[#7C859B] mt-0.5 truncate">
+              <div className="text-[11px] font-medium text-ink-muted mt-0.5 truncate">
                 {khataSummary.count === 0
                   ? 'No parties yet'
                   : khataSummary.net > 0
@@ -550,7 +550,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
             className={`${ELEVATED_CARD} p-4 flex items-center justify-between gap-2.5 transition-transform duration-150 ease-out active:scale-[0.97] min-w-0`}
           >
             <div className="min-w-0 space-y-1">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#7C859B] truncate">
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-ink-muted truncate">
                 {budgetRing.label || 'Budget'}
               </div>
               <div className={`num text-[11.5px] font-semibold text-[#0B0F19] dark:text-white leading-snug line-clamp-2 ${blurCls}`}>
@@ -568,13 +568,13 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
         {activeGoals.length > 0 && (
           <div className="space-y-2">
             <div className="px-5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#7C859B]">
+              <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-muted">
                 Active Goals
               </span>
               <Link
                 to="/routine?tab=goals"
                 onClick={() => Haptics.light()}
-                className="text-[11.5px] font-semibold text-[#7C859B] inline-flex items-center gap-0.5"
+                className="text-[11.5px] font-semibold text-ink-muted inline-flex items-center gap-0.5"
               >
                 <span>See all</span>
                 <ChevronRight className="w-3 h-3" />
@@ -597,7 +597,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                           <Target className="w-3.5 h-3.5" strokeWidth={2.2} />
                         </span>
                         {due && (
-                          <span className={`num text-[10.5px] font-semibold ${due.overdue ? 'text-[#EF4444]' : 'text-[#7C859B]'}`}>
+                          <span className={`num text-[10.5px] font-semibold ${due.overdue ? 'text-[#EF4444]' : 'text-ink-muted'}`}>
                             {due.label}
                           </span>
                         )}
@@ -612,7 +612,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                             style={{ width: `${Math.max(pct, 4)}%` }}
                           />
                         </div>
-                        <div className="num text-[10.5px] font-semibold text-[#7C859B]">{pct}% complete</div>
+                        <div className="num text-[10.5px] font-semibold text-ink-muted">{pct}% complete</div>
                       </div>
                     </Link>
                   );
@@ -638,18 +638,18 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                 <div className="text-[13px] font-semibold text-[#0B0F19] dark:text-white truncate">
                   {topAlert.title}
                 </div>
-                <div className={`text-[11.5px] text-[#7C859B] truncate ${blurCls}`}>
+                <div className={`text-[11.5px] text-ink-muted truncate ${blurCls}`}>
                   {topAlert.subtitle}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
               {smartAlerts.length > 1 && (
-                <span className="num text-[11px] font-semibold text-[#7C859B]">
+                <span className="num text-[11px] font-semibold text-ink-muted">
                   +{smartAlerts.length - 1}
                 </span>
               )}
-              <ChevronRight className="w-4 h-4 text-[#9CA3AF]" />
+              <ChevronRight className="w-4 h-4 text-ink-muted" />
             </div>
           </button>
         )}
@@ -692,7 +692,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
         subtitle={smartAlerts.length > 0 ? `${smartAlerts.length} item(s) need attention` : 'All quiet right now'}
       >
         {smartAlerts.length === 0 ? (
-          <p className="text-[13px] text-[#7C859B] text-center py-6">
+          <p className="text-[13px] text-ink-muted text-center py-6">
             No urgent alerts, due SIPs, or pending follow-ups.
           </p>
         ) : (
@@ -711,11 +711,11 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
                       {alert.title}
                     </span>
                   </div>
-                  <p className={`text-[12px] text-[#7C859B] mt-1 leading-snug ${blurCls}`}>
+                  <p className={`text-[12px] text-ink-muted mt-1 leading-snug ${blurCls}`}>
                     {alert.subtitle}
                   </p>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-[#7C859B] shrink-0 mt-0.5" />
+                <ArrowUpRight className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" />
               </Link>
             ))}
           </div>

@@ -302,7 +302,7 @@ const Financial = () => {
                 className={`relative snap-start min-h-[42px] md:min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors tap-scale ${
                   isActive
                     ? 'text-white'
-                    : 'bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-secondary shadow-[0_4px_14px_-6px_rgba(26,33,56,0.08)] md:shadow-none'
+                    : 'bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line text-[#6B7280] dark:text-ink-muted md:text-ink-secondary shadow-[0_4px_14px_-6px_rgba(26,33,56,0.08)] md:shadow-none'
                 }`}
               >
                 {isActive && (

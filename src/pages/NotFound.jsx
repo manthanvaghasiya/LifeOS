@@ -6,7 +6,7 @@ const ease = 'ease-[cubic-bezier(0.22,1,0.36,1)]';
 
 const NotFound = () => {
   return (
-    <div className="relative min-h-screen bg-white dark:bg-slate-950 flex flex-col items-center justify-center p-6 text-center overflow-hidden transition-colors duration-500">
+    <div className="relative min-h-[100dvh] bg-white dark:bg-slate-950 flex flex-col items-center justify-center p-6 text-center overflow-hidden transition-colors duration-500">
       {/* Background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-blue-500/[0.07] rounded-full blur-[120px]" />

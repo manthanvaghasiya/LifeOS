@@ -38,7 +38,7 @@ const SLIDES = [
           </div>
           <div className="min-w-0">
             <div className="text-[13px] font-bold text-[#1A2138] dark:text-white">Daily Progress</div>
-            <div className="num text-[11.5px] text-[#6B7280] dark:text-[#9CA3B8]">4 of 6 tasks done</div>
+            <div className="num text-[11.5px] text-[#6B7280] dark:text-ink-muted">4 of 6 tasks done</div>
             <div className="text-[10.5px] font-semibold text-[#5B67F1] mt-0.5">Keep going — great rhythm!</div>
           </div>
         </div>
@@ -58,10 +58,10 @@ const SLIDES = [
                 <span className="w-5 h-5 rounded-full border-2 border-[#5B67F1]/50 shrink-0" />
               )}
               <div className="min-w-0 flex-1">
-                <div className={`text-[12.5px] font-semibold truncate ${item.done ? 'line-through text-[#8E95A9]' : 'text-[#1A2138] dark:text-white'}`}>
+                <div className={`text-[12.5px] font-semibold truncate ${item.done ? 'line-through text-ink-muted' : 'text-[#1A2138] dark:text-white'}`}>
                   {item.title}
                 </div>
-                <div className="num text-[10.5px] text-[#8E95A9] inline-flex items-center gap-1">
+                <div className="num text-[10.5px] text-ink-muted inline-flex items-center gap-1">
                   <Clock className="w-2.5 h-2.5" /> {item.time}
                 </div>
               </div>
@@ -98,12 +98,12 @@ const SLIDES = [
           <div className="rounded-[16px] bg-white dark:bg-[#1A2138] p-3 border border-[#EEF0F6] dark:border-[#28324E]">
             <Wallet className="w-4 h-4 text-[#5B67F1] mb-1.5" />
             <div className="num text-[14px] font-bold text-[#1A2138] dark:text-white">Khata</div>
-            <div className="text-[10.5px] text-[#8E95A9]">Clean party ledger</div>
+            <div className="text-[10.5px] text-ink-muted">Clean party ledger</div>
           </div>
           <div className="rounded-[16px] bg-white dark:bg-[#1A2138] p-3 border border-[#EEF0F6] dark:border-[#28324E]">
             <TrendingUp className="w-4 h-4 text-emerald-500 mb-1.5" />
             <div className="num text-[14px] font-bold text-[#1A2138] dark:text-white">+14.2%</div>
-            <div className="text-[10.5px] text-[#8E95A9]">SIP &amp; IPO tracker</div>
+            <div className="text-[10.5px] text-ink-muted">SIP &amp; IPO tracker</div>
           </div>
         </div>
       </div>
@@ -133,7 +133,7 @@ const SLIDES = [
                 className={`h-7 rounded-lg flex items-center justify-center text-[10.5px] font-bold ${
                   i < 6
                     ? 'bg-[#5B67F1] text-white'
-                    : 'bg-[#EEF0F6] dark:bg-[#28324E] text-[#8E95A9]'
+                    : 'bg-[#EEF0F6] dark:bg-[#28324E] text-ink-muted'
                 }`}
               >
                 {d}
@@ -148,7 +148,7 @@ const SLIDES = [
           </span>
           <div className="min-w-0">
             <div className="text-[12.5px] font-bold text-[#1A2138] dark:text-white">Google Calendar Sync</div>
-            <div className="text-[10.5px] text-[#8E95A9]">Tasks, meetings &amp; SIP dates</div>
+            <div className="text-[10.5px] text-ink-muted">Tasks, meetings &amp; SIP dates</div>
           </div>
           <Sparkles className="w-4 h-4 text-[#5B67F1] shrink-0 ml-auto" />
         </div>
@@ -195,7 +195,7 @@ const MobileOnboarding = () => {
         <Link
           to="/login"
           onClick={() => Haptics.light()}
-          className="px-3 py-1.5 rounded-full text-[13px] font-semibold text-[#6B7280] dark:text-[#9CA3B8] hover:text-[#1A2138] tap-scale"
+          className="px-3 py-1.5 rounded-full text-[13px] font-semibold text-[#6B7280] dark:text-ink-muted hover:text-[#1A2138] tap-scale"
         >
           Skip
         </Link>
@@ -210,7 +210,7 @@ const MobileOnboarding = () => {
           <br />
           in One Place
         </h1>
-        <p className="text-[14px] text-[#6B7280] dark:text-[#9CA3B8] leading-relaxed max-w-[300px]">
+        <p className="text-[14px] text-[#6B7280] dark:text-ink-muted leading-relaxed max-w-[300px]">
           Track goals, manage tasks, and master your finances — all in one calm dashboard.
         </p>
       </div>
@@ -234,7 +234,7 @@ const MobileOnboarding = () => {
               <span className={`text-[10.5px] font-bold uppercase tracking-[0.08em] ${slide.accent}`}>
                 {slide.badge}
               </span>
-              <span className="text-[11px] font-semibold text-[#6B7280] dark:text-[#9CA3B8]">
+              <span className="text-[11px] font-semibold text-[#6B7280] dark:text-ink-muted">
                 {slide.title}
               </span>
             </div>
@@ -274,7 +274,7 @@ const MobileOnboarding = () => {
           <ArrowRight className="w-[18px] h-[18px]" strokeWidth={2.4} />
         </button>
 
-        <p className="text-center text-[13px] text-[#6B7280] dark:text-[#9CA3B8]">
+        <p className="text-center text-[13px] text-[#6B7280] dark:text-ink-muted">
           Already have an account?{' '}
           <Link
             to="/login"

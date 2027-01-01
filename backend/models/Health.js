@@ -82,12 +82,12 @@ const HealthSchema = new mongoose.Schema(
     supplements: { type: [SupplementEntrySchema], default: [] },
 
     // Body weight (optional)
-    weight: { type: Number, default: null },
+    weight: { type: Number, default: null, min: 20, max: 350 },
 
     // Legacy calorie fields retained for backward compatibility & future Nutrition Checker
-    dailyCalorieGoal: { type: Number, default: 2000 },
-    caloriesConsumed: { type: Number, default: 0 },
-    caloriesBurned: { type: Number, default: 0 },
+    dailyCalorieGoal: { type: Number, default: 2000, min: 0 },
+    caloriesConsumed: { type: Number, default: 0, min: 0 },
+    caloriesBurned: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );

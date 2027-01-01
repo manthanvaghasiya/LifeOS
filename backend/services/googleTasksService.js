@@ -1,17 +1,22 @@
 const gcal = require('./googleCalendarService');
+const { fetchWithTimeout } = require('../utils/httpClient');
 
 const GOOGLE_TASKS_BASE = 'https://tasks.googleapis.com/tasks/v1';
 
 const googleTasksFetch = async (connection, pathAndQuery, options = {}) => {
   const accessToken = await gcal.getValidAccessToken(connection);
-  const res = await fetch(`${GOOGLE_TASKS_BASE}${pathAndQuery}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
+  const res = await fetchWithTimeout(
+    `${GOOGLE_TASKS_BASE}${pathAndQuery}`,
+    {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
     },
-  });
+    { timeoutMs: 9000, retries: options.method && options.method !== 'GET' ? 0 : 1 }
+  );
 
   if (res.status === 204) return null;
   const text = await res.text();

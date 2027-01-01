@@ -36,7 +36,7 @@ const Login = () => {
             <h1 className="text-[28px] font-extrabold tracking-[-0.03em] text-[#1A2138] dark:text-white">
               Welcome back
             </h1>
-            <p className="text-[13.5px] text-[#6B7280] dark:text-[#9CA3B8]">
+            <p className="text-[13.5px] text-[#6B7280] dark:text-ink-muted">
               Sign in to continue to your LifeOS workspace.
             </p>
           </div>
@@ -47,7 +47,7 @@ const Login = () => {
         </div>
 
         {!isKeyboardOpen && (
-          <p className="text-center text-[13px] text-[#6B7280] dark:text-[#9CA3B8] pb-4">
+          <p className="text-center text-[13px] text-[#6B7280] dark:text-ink-muted pb-4">
             Don&apos;t have an account?{' '}
             <Link to="/signup" onClick={() => Haptics.light()} className="font-bold text-[#5B67F1] dark:text-[#8189FA]">
               Sign Up

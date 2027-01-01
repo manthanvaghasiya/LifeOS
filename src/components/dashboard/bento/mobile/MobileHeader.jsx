@@ -52,7 +52,7 @@ const MobileHeader = ({
     >
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 min-[400px]:gap-2">
-          <span className="num text-[10.5px] min-[400px]:text-[11px] font-semibold tracking-[0.08em] uppercase text-[#7C859B] whitespace-nowrap">
+          <span className="num text-[10.5px] min-[400px]:text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-muted whitespace-nowrap">
             {getDateEyebrow()}
           </span>
           <span className="num px-1.5 py-[1px] rounded-full bg-[#0B0F19]/[0.06] dark:bg-white/[0.1] text-[10px] font-bold text-[#0B0F19]/70 dark:text-white/80 shrink-0">

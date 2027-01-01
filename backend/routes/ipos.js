@@ -3,6 +3,8 @@ const router = express.Router();
 const Ipo = require('../models/Ipo');
 const Transaction = require('../models/Transaction');
 const { protect } = require('../middleware/authMiddleware');
+const { withTransaction, isDuplicateKeyError } = require('../utils/dbTx');
+const { toPaise } = require('../utils/money');
 
 const VALID_ISSUE_TYPES = ['Mainboard', 'SME'];
 const VALID_STATUSES = ['Watchlist', 'Applied', 'Allotted', 'Not Allotted', 'Listed'];
@@ -240,44 +242,70 @@ router.put('/:id', protect, async (req, res) => {
   }
 });
 
-// 4. LOG LISTING GAIN/LOSS INTO FINANCE
+// 4. LOG LISTING GAIN/LOSS INTO FINANCE (ACID + CAS race-free)
 router.post('/:id/log-gain', protect, async (req, res) => {
   try {
-    const ipo = await Ipo.findById(req.params.id);
-    if (!ipo) return res.status(404).json({ message: 'IPO not found' });
-    if (ipo.user.toString() !== req.user.id) return res.status(401).json({ message: 'Not authorized' });
+    const result = await withTransaction(async (session) => {
+      // Atomic CAS guard prevents double-clicks from ever logging duplicate profit
+      const ipo = await Ipo.findOne({ _id: req.params.id, user: req.user.id }).session(session);
+      if (!ipo) throw Object.assign(new Error('IPO not found'), { status: 404 });
 
-    if (ipo.realizedGainLoss === null || ipo.realizedGainLoss === undefined || ipo.realizedGainLoss === 0) {
-      return res.status(400).json({ message: 'Enter a listing price or non-zero gain/loss first.' });
-    }
-    if (ipo.linkedTransactionId || ipo.gainRecordedManually) {
-      return res.status(400).json({ message: 'Listing gain/loss is already recorded in Finance.' });
-    }
+      if (ipo.realizedGainLoss === null || ipo.realizedGainLoss === undefined || ipo.realizedGainLoss === 0) {
+        throw Object.assign(new Error('Enter a listing price or non-zero gain/loss first.'), { status: 400 });
+      }
+      if (ipo.linkedTransactionId || ipo.gainRecordedManually) {
+        throw Object.assign(new Error('Listing gain/loss is already recorded in Finance.'), { status: 409 });
+      }
 
-    const isProfit = ipo.realizedGainLoss > 0;
-    const bankName = (req.body?.bankAccountName || ipo.upiBank || '').trim() || null;
+      const claimed = await Ipo.findOneAndUpdate(
+        {
+          _id: ipo._id,
+          user: req.user.id,
+          linkedTransactionId: null,
+          gainRecordedManually: { $ne: true },
+        },
+        { $set: { status: 'Listed' } },
+        { new: true, session }
+      );
+      if (!claimed) {
+        throw Object.assign(new Error('Listing gain/loss is already recorded in Finance.'), { status: 409 });
+      }
 
-    const tx = await Transaction.create({
-      user: req.user.id,
-      title: `IPO ${isProfit ? 'Listing Gain' : 'Listing Loss'}: ${ipo.companyName}`,
-      amount: Math.abs(ipo.realizedGainLoss),
-      type: isProfit ? 'income' : 'expense',
-      scope: 'personal',
-      category: isProfit ? 'Investment' : 'Other',
-      investmentType: 'IPO',
-      paymentMode: 'Bank',
-      bankAccountName: bankName,
-      date: ipo.listingDate || new Date(),
-      createdAt: new Date()
+      const isProfit = claimed.realizedGainLoss > 0;
+      const absAmt = Math.abs(claimed.realizedGainLoss);
+      const bankName = (req.body?.bankAccountName || claimed.upiBank || '').trim() || null;
+
+      const [tx] = await Transaction.create(
+        [
+          {
+            user: req.user.id,
+            title: `IPO ${isProfit ? 'Listing Gain' : 'Listing Loss'}: ${claimed.companyName}`,
+            amount: absAmt,
+            amountPaise: toPaise(absAmt),
+            type: isProfit ? 'income' : 'expense',
+            scope: 'personal',
+            category: isProfit ? 'Investment' : 'Other',
+            investmentType: 'IPO',
+            paymentMode: 'Bank',
+            bankAccountName: bankName,
+            date: claimed.listingDate || new Date(),
+            clientRequestId: `ipo-gain:${claimed._id}`,
+          },
+        ],
+        { session }
+      );
+
+      claimed.linkedTransactionId = tx._id;
+      await claimed.save({ session });
+      return { ipo: claimed, transaction: tx };
     });
 
-    ipo.linkedTransactionId = tx._id;
-    ipo.status = 'Listed';
-    await ipo.save();
-
-    res.json({ ipo, transaction: tx });
+    res.json(result);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (isDuplicateKeyError(err)) {
+      return res.status(409).json({ message: 'Listing gain/loss is already recorded in Finance.' });
+    }
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 

@@ -57,10 +57,27 @@ const IpoSchema = new mongoose.Schema({
   gainRecordedManually: {
     type: Boolean,
     default: false
+  },
+  deletedAt: {
+    type: Date,
+    default: null
   }
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
+
+IpoSchema.pre('validate', function () {
+  if (this.openDate && this.closeDate && this.closeDate < this.openDate) {
+    this.invalidate('closeDate', 'Close date cannot be earlier than open date');
+  }
+  if (this.allotmentDate && this.listingDate && this.listingDate < this.allotmentDate) {
+    this.invalidate('listingDate', 'Listing date cannot be earlier than allotment date');
+  }
+});
 
 IpoSchema.index({ user: 1, status: 1, mandateStatus: 1 });
 IpoSchema.index({ user: 1, createdAt: -1 });
+IpoSchema.index(
+  { user: 1, linkedTransactionId: 1 },
+  { unique: true, partialFilterExpression: { linkedTransactionId: { $type: 'objectId' } } }
+);
 
 module.exports = mongoose.model('Ipo', IpoSchema);

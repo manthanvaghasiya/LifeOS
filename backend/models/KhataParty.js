@@ -15,6 +15,15 @@ const KhataEntrySchema = new mongoose.Schema({
     required: true,
     min: [0.01, 'Amount must be greater than 0']
   },
+  amountPaise: {
+    type: Number,
+    default: null,
+    min: [1, 'amountPaise must be >= 1'],
+    validate: {
+      validator: (v) => v === null || v === undefined || Number.isSafeInteger(v),
+      message: 'amountPaise must be an integer'
+    }
+  },
   date: {
     type: Date,
     default: Date.now
@@ -79,9 +88,14 @@ const KhataPartySchema = new mongoose.Schema({
   entries: {
     type: [KhataEntrySchema],
     default: []
+  },
+  deletedAt: {
+    type: Date,
+    default: null
   }
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 
 KhataPartySchema.index({ user: 1, name: 1 });
+KhataPartySchema.index({ user: 1, 'entries.linkedTransactionId': 1 }, { sparse: true });
 
 module.exports = mongoose.model('KhataParty', KhataPartySchema);

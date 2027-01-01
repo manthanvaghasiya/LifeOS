@@ -84,13 +84,27 @@ const DailySpeedDock = ({
 
         <button
           type="button"
-          onClick={() => { Haptics.light(); onOpenAiCapture(); }}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-white dark:bg-[#1E2538] border border-[#0B0F19]/[0.08] dark:border-white/[0.1] text-[#0B0F19] dark:text-white font-semibold shadow-xs transition-transform active:scale-95 hover:border-accent/50 ${
-            mobile ? 'h-10 px-3.5 text-[12.5px] shrink-0' : 'h-9 px-3.5 text-[12.5px]'
+          onClick={() => {
+            Haptics.medium();
+            window.dispatchEvent(new Event('lifeos-open-jarvis'));
+          }}
+          title="Jarvis Hands-Free Voice Mode (Alt+J)"
+          className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B67F1] to-[#0EA5E9] text-white font-semibold shadow-[0_8px_18px_-6px_rgba(91,103,241,0.55)] transition-transform active:scale-95 shrink-0 ${
+            mobile ? 'h-10 px-3.5 text-[12.5px]' : 'h-9 px-3.5 text-[12.5px]'
           }`}
         >
-          <Mic className="w-3.5 h-3.5 text-accent" />
-          <Sparkles className="w-3.5 h-3.5 text-accent -ml-0.5" />
+          <Mic className="w-3.5 h-3.5" />
+          <span>Jarvis</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { Haptics.light(); onOpenAiCapture(); }}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-white dark:bg-[#1E2538] border border-[#0B0F19]/[0.08] dark:border-white/[0.1] text-[#0B0F19] dark:text-white font-semibold shadow-xs transition-transform active:scale-95 hover:border-accent/50 ${
+            mobile ? 'h-10 px-3 text-[12px] shrink-0' : 'h-9 px-3.5 text-[12.5px]'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 text-accent" />
           <span>AI Add</span>
         </button>
       </div>

@@ -2,6 +2,8 @@
  * Standardized JSON error handler for LifeOS API routes.
  * Maps Mongoose, duplicate-key, CastError, and JWT errors to consistent HTTP responses.
  */
+const { redactForLog } = require('../utils/security');
+
 const errorHandler = (err, req, res, next) => {
   if (res.headersSent) return next(err);
 
@@ -42,7 +44,7 @@ const errorHandler = (err, req, res, next) => {
 
   const status = err.statusCode || err.status || 500;
   if (status >= 500) {
-    console.error(`[API ERROR] ${req.method} ${req.originalUrl}:`, err.message);
+    console.error(`[API ERROR] ${req.method} ${req.originalUrl}:`, redactForLog(err.message));
   }
 
   return res.status(status).json({

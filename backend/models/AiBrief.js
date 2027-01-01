@@ -13,6 +13,7 @@ const AiBriefSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 12,
+      match: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,
     },
     period: {
       type: String,

@@ -95,7 +95,7 @@ const HeadlineScoreCard = ({ metrics, previousScore = null, weekRangeLabel }) =>
                     ? 'text-[#10B981]'
                     : mobileDelta < 0
                     ? 'text-[#EF4444]'
-                    : 'text-[#8E95A9]'
+                    : 'text-ink-muted'
                 }`}
               >
                 {mobileDelta > 0 ? (
@@ -112,7 +112,7 @@ const HeadlineScoreCard = ({ metrics, previousScore = null, weekRangeLabel }) =>
                 Weekly Score
               </div>
             )}
-            <p className="text-[12px] font-medium text-[#8E95A9]">
+            <p className="text-[12px] font-medium text-ink-muted">
               {mobileDelta !== null ? 'vs last week' : weekRangeLabel}
             </p>
             <p className="text-[13px] font-medium text-[#4B5563] dark:text-[#CBD5E1] leading-snug">

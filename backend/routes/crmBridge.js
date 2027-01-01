@@ -5,10 +5,10 @@
  */
 
 const express = require('express');
-const crypto = require('crypto');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { upsertCrmMeeting, cancelCrmMeeting } = require('../services/crmMeetingSync');
+const { safeEqual, verifyHmacSignature } = require('../utils/security');
 
 const CACHE_TTL_MS = 60 * 1000; // 60s cache keeps Dashboard snappy & avoids hammering CRM
 let cachedSummary = null;
@@ -20,7 +20,7 @@ const getConfig = () => {
   return { baseUrl, secret, configured: secret.length >= 16 };
 };
 
-// Constant-time server-to-server webhook auth (independent of user JWT)
+// Constant-time server-to-server webhook auth + optional HMAC-SHA256 replay window check
 const verifyBridgeSecret = (req, res, next) => {
   const { secret, configured } = getConfig();
   if (!configured) {
@@ -28,10 +28,20 @@ const verifyBridgeSecret = (req, res, next) => {
   }
   const provided = String(req.headers['x-lifeos-key'] || '').trim();
   if (!provided) return res.status(401).json({ ok: false, message: 'Missing bridge key.' });
-  const a = Buffer.from(provided, 'utf8');
-  const b = Buffer.from(secret, 'utf8');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+  if (!safeEqual(provided, secret)) {
     return res.status(403).json({ ok: false, message: 'Invalid bridge key.' });
+  }
+  // If caller sends HMAC signature + timestamp headers, enforce strict 5-min replay window
+  const sig = req.headers['x-lifeos-signature'];
+  const ts = req.headers['x-lifeos-timestamp'];
+  if (sig || ts) {
+    const check = verifyHmacSignature({
+      secret,
+      rawBody: JSON.stringify(req.body || {}),
+      timestamp: ts,
+      signature: String(sig || ''),
+    });
+    if (!check.valid) return res.status(401).json({ ok: false, message: check.reason });
   }
   next();
 };

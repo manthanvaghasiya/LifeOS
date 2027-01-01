@@ -4,6 +4,8 @@
  * Fails gracefully (never breaks signup) when email key is not configured yet — requests always stay saved in MongoDB.
  */
 
+const { fetchWithTimeout } = require('../utils/httpClient');
+
 const sendAccessRequestEmail = async ({
   ownerEmail,
   requesterName,
@@ -44,19 +46,23 @@ const sendAccessRequestEmail = async ({
   `;
 
   try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
+    const res = await fetchWithTimeout(
+      'https://api.resend.com/emails',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [ownerEmail],
+          subject: `LifeOS Access Request: ${requesterName} (${requesterMobile || requesterEmail})`,
+          html,
+        }),
       },
-      body: JSON.stringify({
-        from,
-        to: [ownerEmail],
-        subject: `LifeOS Access Request: ${requesterName} (${requesterMobile || requesterEmail})`,
-        html,
-      }),
-    });
+      { timeoutMs: 8000, retries: 1 }
+    );
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
       console.warn('[ACCESS-GATE] Resend failed:', res.status, txt);

@@ -158,7 +158,7 @@ const MobileCalendarView = ({
             className="inline-flex items-center gap-1 text-[14.5px] font-bold text-[#1A2138] dark:text-white tap-scale"
           >
             <span>{monthHeading}</span>
-            <ChevronDown className={`w-4 h-4 text-[#8E95A9] transition-transform ${monthExpanded ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-ink-muted transition-transform ${monthExpanded ? 'rotate-180' : ''}`} />
           </button>
 
           <button
@@ -194,7 +194,7 @@ const MobileCalendarView = ({
                       : 'text-[#1A2138] dark:text-white'
                   }`}
                 >
-                  <span className={`text-[10.5px] font-semibold ${isSelected ? 'text-white/85' : 'text-[#8E95A9]'}`}>
+                  <span className={`text-[10.5px] font-semibold ${isSelected ? 'text-white/85' : 'text-ink-muted'}`}>
                     {wd.dayLabel}
                   </span>
                   <span className="num text-[15px] font-bold leading-none">
@@ -212,7 +212,7 @@ const MobileCalendarView = ({
         ) : (
           <div className="grid grid-cols-7 gap-1 text-center">
             {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-              <span key={`${d}-${i}`} className="text-[10px] font-bold text-[#8E95A9] pb-1">{d}</span>
+              <span key={`${d}-${i}`} className="text-[10px] font-bold text-ink-muted pb-1">{d}</span>
             ))}
             {monthDays.map((cell) => {
               const isSelected = cell.key === selectedKey;
@@ -234,7 +234,7 @@ const MobileCalendarView = ({
                       ? 'bg-[#EEF0FF] dark:bg-[#5B67F1]/20 text-[#5B67F1] font-bold'
                       : cell.inMonth
                       ? 'text-[#1A2138] dark:text-white font-medium'
-                      : 'text-[#8E95A9]/45'
+                      : 'text-ink-muted/45'
                   }`}
                 >
                   <span className="num text-[12.5px] leading-none">{cell.date.getDate()}</span>
@@ -252,7 +252,7 @@ const MobileCalendarView = ({
           <div className="rounded-[22px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] p-7 text-center shadow-[0_10px_28px_-8px_rgba(26,33,56,0.06)]">
             <CalendarIcon className="w-8 h-8 text-[#5B67F1] mx-auto mb-2 opacity-70" />
             <div className="text-[14px] font-bold text-[#1A2138] dark:text-white">No events on this day</div>
-            <p className="text-[12px] text-[#8E95A9] mt-0.5">Tap &ldquo;+ Add Event&rdquo; below to schedule something.</p>
+            <p className="text-[12px] text-ink-muted mt-0.5">Tap &ldquo;+ Add Event&rdquo; below to schedule something.</p>
           </div>
         ) : (
           selectedItems.map((ev) => {
@@ -261,7 +261,7 @@ const MobileCalendarView = ({
             return (
               <div key={ev.id} className="flex items-start gap-2.5">
                 <div className="w-[64px] shrink-0 pt-3.5 text-right pr-1">
-                  <span className="num text-[11.5px] font-semibold text-[#8E95A9] whitespace-nowrap">
+                  <span className="num text-[11.5px] font-semibold text-ink-muted whitespace-nowrap">
                     {formatStartTime(ev)}
                   </span>
                 </div>

@@ -15,7 +15,7 @@ const Home = () => (
     <MobileOnboarding />
 
     {/* Existing Desktop & Tablet Marketing Landing (md+ — untouched) */}
-    <div className="hidden md:block min-h-screen bg-canvas text-ink overflow-x-hidden selection:bg-accent-soft selection:text-accent transition-colors duration-200">
+    <div className="hidden md:block min-h-[100dvh] bg-canvas text-ink overflow-x-hidden selection:bg-accent-soft selection:text-accent transition-colors duration-200">
       <PublicNavbar />
       <main>
         <HeroSection />

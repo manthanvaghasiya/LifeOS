@@ -25,17 +25,22 @@ export const getPlatformName = () => {
  */
 export const syncStatusBar = async (theme = 'light') => {
   const isDark = theme === 'dark';
-  const bgHex = isDark ? '#0E121B' : '#F4F7FB';
+  const bgHex = isDark ? '#0B0F19' : '#F4F7FB';
 
   // Keep PWA / Android Chrome address bar synced on web too
   if (typeof document !== 'undefined') {
-    let meta = document.querySelector('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement('meta');
+    const metas = document.querySelectorAll('meta[name="theme-color"]');
+    if (metas.length === 0) {
+      const meta = document.createElement('meta');
       meta.setAttribute('name', 'theme-color');
+      meta.setAttribute('content', bgHex);
       document.head.appendChild(meta);
+    } else {
+      metas.forEach((m) => {
+        m.removeAttribute('media');
+        m.setAttribute('content', bgHex);
+      });
     }
-    meta.setAttribute('content', bgHex);
   }
 
   if (!isNativeApp()) return;

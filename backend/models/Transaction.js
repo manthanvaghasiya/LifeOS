@@ -18,6 +18,16 @@ const TransactionSchema = new mongoose.Schema({
     required: [true, 'Please add a positive number'],
     min: [0.01, 'Amount must be greater than 0']
   },
+  // Exact integer minor units (paise: 1 INR = 100 paise) — populated automatically via pre('validate')
+  amountPaise: {
+    type: Number,
+    default: null,
+    min: [1, 'amountPaise must be >= 1'],
+    validate: {
+      validator: (v) => v === null || v === undefined || Number.isSafeInteger(v),
+      message: 'amountPaise must be an integer'
+    }
+  },
   type: {
     type: String,
     enum: ['income', 'expense', 'transfer'],
@@ -100,15 +110,56 @@ const TransactionSchema = new mongoose.Schema({
     enum: ['advance', 'milestone', 'material', 'labour', 'final', 'other', null],
     default: null
   },
-  createdAt: {
+  // Deduplication keys for network retries, offline queue & CSV/PDF reconciliation
+  clientRequestId: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 128
+  },
+  sourceRef: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 160
+  },
+  // Soft-delete marker for financial auditability (null = active record)
+  deletedAt: {
     type: Date,
-    default: Date.now
+    default: null
   }
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
+
+TransactionSchema.pre('validate', function () {
+  // Enforce transferTo on new inserts; allow legacy pre-migration transfers to be edited cleanly until backfilled
+  if (this.isNew && this.type === 'transfer' && !this.transferTo) {
+    this.invalidate('transferTo', 'transferTo is required when type is transfer');
+  }
+  if (this.type !== 'transfer' && this.transferTo) {
+    this.invalidate('transferTo', 'transferTo must be null for non-transfer transactions');
+  }
+  if (this.amountPaise == null && Number.isFinite(Number(this.amount)) && Number(this.amount) > 0) {
+    const computed = Math.round((Number(this.amount) + Number.EPSILON) * 100);
+    if (Number.isSafeInteger(computed) && computed >= 1) {
+      this.amountPaise = computed;
+    }
+  }
+});
 
 TransactionSchema.index({ user: 1, date: -1 });
 TransactionSchema.index({ user: 1, scope: 1, date: -1 });
 TransactionSchema.index({ user: 1, type: 1, date: -1 });
+TransactionSchema.index({ user: 1, type: 1, isCapex: 1, date: -1 });
 TransactionSchema.index({ user: 1, title: 1, createdAt: -1 });
+TransactionSchema.index({ user: 1, phaseId: 1 }, { partialFilterExpression: { phaseId: { $type: 'objectId' } } });
+TransactionSchema.index({ user: 1, vendorId: 1 }, { partialFilterExpression: { vendorId: { $type: 'objectId' } } });
+TransactionSchema.index(
+  { user: 1, clientRequestId: 1 },
+  { unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } }
+);
+TransactionSchema.index(
+  { user: 1, sourceRef: 1 },
+  { unique: true, partialFilterExpression: { sourceRef: { $type: 'string' } } }
+);
 
 module.exports = mongoose.model('Transaction', TransactionSchema);

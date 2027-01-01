@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Papa from 'papaparse';
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Sparkles } from 'lucide-react';
 import API from '../services/api';
 import { formatDate } from '../utils/helpers';
 import { getTransactionScope } from '../utils/transactionFilters';
@@ -11,6 +11,7 @@ import HabitHeatmapCard from '../components/review/HabitHeatmapCard';
 import MonthlyFinanceCard from '../components/review/MonthlyFinanceCard';
 import ReflectionNotesCard from '../components/review/ReflectionNotesCard';
 import MobileAnalyticsView from '../components/review/MobileAnalyticsView';
+import LifeOsWrappedModal from '../components/review/LifeOsWrappedModal';
 import {
   toLocalKey,
   getWeekDays,
@@ -23,6 +24,7 @@ const Review = () => {
   const todayKey = toLocalKey(new Date());
 
   const [loading, setLoading] = useState(true);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
   const [reportMonth, setReportMonth] = useState(() => {
     const now = new Date();
@@ -159,6 +161,7 @@ const Review = () => {
         todayKey={todayKey}
         onStageChange={handleLeadStageChange}
         onDeleteLead={handleDeleteLead}
+        onOpenWrapped={() => setWrappedOpen(true)}
       />
 
       <PageContainer className="hidden md:block lg:max-w-[1280px] lg:mx-auto space-y-6 animate-fade-in">
@@ -166,6 +169,16 @@ const Review = () => {
           eyebrow="Personal · Executive Digest"
           title="Weekly Review"
           subtitle="Curated weekly scorecard, consistency heatmap, cashflow snapshot, and reflection journal."
+          secondaryActions={
+            <button
+              type="button"
+              onClick={() => setWrappedOpen(true)}
+              className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#5B67F1] to-[#EC4899] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-[0_8px_20px_-6px_rgba(91,103,241,0.5)] hover:opacity-95 transition-all active:scale-95 print:hidden"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>LifeOS Wrapped</span>
+            </button>
+          }
           primaryAction={
             <div className="inline-flex items-center gap-1 p-1 rounded-[10px] bg-surface border border-line print:hidden">
               <button
@@ -217,6 +230,8 @@ const Review = () => {
           onDeleteLead={handleDeleteLead}
         />
       </PageContainer>
+
+      <LifeOsWrappedModal isOpen={wrappedOpen} onClose={() => setWrappedOpen(false)} />
     </>
   );
 };

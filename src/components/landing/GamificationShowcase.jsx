@@ -60,14 +60,14 @@ const GamificationShowcase = () => {
                 <span className="num text-[22px] font-bold text-white leading-none mt-0.5">12</span>
               </div>
               <div>
-                <p className="text-[10.5px] text-[#9CA3B8] font-semibold uppercase tracking-wider mb-0.5">Profile Rank</p>
+                <p className="text-[10.5px] text-ink-muted font-semibold uppercase tracking-wider mb-0.5">Profile Rank</p>
                 <p className="text-white font-bold text-[19px] tracking-tight leading-none">Focused Builder</p>
               </div>
             </div>
 
             <div>
               <div className="flex justify-between items-center mb-2">
-                <span className="text-[11px] text-[#9CA3B8] font-semibold uppercase tracking-wider">Experience</span>
+                <span className="text-[11px] text-ink-muted font-semibold uppercase tracking-wider">Experience</span>
                 <span className="num text-[13px] text-[#3B82F6] font-semibold">7,850 / 10,000 XP</span>
               </div>
               <div className="h-2.5 bg-[#1D2638] rounded-full overflow-hidden">
@@ -88,7 +88,7 @@ const GamificationShowcase = () => {
                 <div key={label} className="rounded-2xl bg-[#1D2638] border border-[#263147] p-3.5 text-center">
                   {React.createElement(icon, { className: `w-4 h-4 mx-auto mb-1.5 ${color}` })}
                   <p className="num text-[18px] font-bold text-white leading-none">{value}</p>
-                  <p className="text-[10.5px] text-[#9CA3B8] mt-1 font-medium">{label}</p>
+                  <p className="text-[10.5px] text-ink-muted mt-1 font-medium">{label}</p>
                 </div>
               ))}
             </div>

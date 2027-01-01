@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { motion as Motion } from 'framer-motion';
 import {
   LayoutGrid, Repeat, Coins, TrendingUp, Plus, Upload, RefreshCw,
-  ChevronLeft, ChevronRight, Camera,
+  ChevronLeft, ChevronRight, Camera, Sparkles,
 } from 'lucide-react';
 import API from '../services/api';
 import useAssets from '../hooks/useAssets';
@@ -17,6 +17,7 @@ import HoldingsTab from '../components/assets/HoldingsTab';
 import SipSchedulesTab from '../components/assets/SipSchedulesTab';
 import MetalsTab from '../components/assets/MetalsTab';
 import IpoTrackerTab from '../components/assets/IpoTrackerTab';
+import WealthSimulatorTab from '../components/assets/WealthSimulatorTab';
 import HoldingModal from '../components/assets/HoldingModal';
 import UpdatePriceModal from '../components/assets/UpdatePriceModal';
 import PriceHistoryModal from '../components/assets/PriceHistoryModal';
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'sips', label: 'SIP Schedules', mobileLabel: 'SIPs', icon: Repeat },
   { id: 'metals', label: 'Gold & Silver', mobileLabel: 'Gold & Silver', icon: Coins },
   { id: 'ipos', label: 'Mainboard IPOs', mobileLabel: 'IPOs', icon: TrendingUp },
+  { id: 'simulator', label: 'What-If Simulator', mobileLabel: 'Simulate', icon: Sparkles },
 ];
 
 const toMonthKey = (date) =>
@@ -352,7 +354,7 @@ const AssetWatcher = () => {
                 className={`relative snap-start min-h-[42px] md:min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors tap-scale ${
                   isActive
                     ? 'text-white'
-                    : 'bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-secondary shadow-[0_4px_14px_-6px_rgba(26,33,56,0.08)] md:shadow-none'
+                    : 'bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line text-[#6B7280] dark:text-ink-muted md:text-ink-secondary shadow-[0_4px_14px_-6px_rgba(26,33,56,0.08)] md:shadow-none'
                 }`}
               >
                 {isActive && (
@@ -411,6 +413,9 @@ const AssetWatcher = () => {
           selectedMonth={selectedMonth}
           monthLabel={shortMonthLabel}
         />
+      )}
+      {activeTab === 'simulator' && (
+        <WealthSimulatorTab assets={assets} sips={sips} />
       )}
 
       <HoldingModal

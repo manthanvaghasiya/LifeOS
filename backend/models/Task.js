@@ -88,7 +88,11 @@ const TaskSchema = new mongoose.Schema({
   // Recurring weekly schedule (0=Sun..6=Sat) & smart follow-up reminder
   recurrenceDays: {
     type: [Number],
-    default: []
+    default: [],
+    validate: {
+      validator: (arr) => Array.isArray(arr) && arr.every((d) => Number.isInteger(d) && d >= 0 && d <= 6),
+      message: 'recurrenceDays values must be integers between 0 (Sun) and 6 (Sat)'
+    }
   },
   scheduledTime: {
     type: String,
@@ -106,21 +110,20 @@ const TaskSchema = new mongoose.Schema({
     type: String,
     default: '',
     trim: true,
-    maxlength: 12
+    maxlength: 12,
+    match: /^(\d{4}-\d{2}-\d{2})?$/
   },
   syncSource: {
     type: String,
     enum: ['lifeos', 'google_task', 'google_event'],
     default: 'lifeos'
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now
   }
 }, { timestamps: true });
 
 TaskSchema.index({ user: 1, isCompleted: 1, dueDate: 1 });
 TaskSchema.index({ user: 1, linkedGoal: 1 });
 TaskSchema.index({ user: 1, crmLeadId: 1 }, { sparse: true });
+TaskSchema.index({ user: 1, googleEventId: 1 }, { sparse: true });
+TaskSchema.index({ user: 1, googleTaskId: 1 }, { sparse: true });
 
 module.exports = mongoose.model('Task', TaskSchema);

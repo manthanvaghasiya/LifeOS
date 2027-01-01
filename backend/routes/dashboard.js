@@ -30,17 +30,14 @@ router.get('/summary', protect, async (req, res, next) => {
     const userId = req.user.id || req.user._id;
     const refDate = DATE_REGEX.test(req.query.date) ? req.query.date : getLocalTodayFallback();
 
-    // Ensure default routines exist once & prune goals completed 24+ hours ago
-    await Promise.all([
-      seedDefaultsIfNeeded(userId),
-      cleanupExpiredCompletedGoals(userId),
-    ]);
-
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     thirtyDaysAgo.setUTCHours(0, 0, 0, 0);
 
+    // Parallelize maintenance checks WITH read queries (saves 1 full DB round-trip per dashboard load)
     const [
+      ,
+      ,
       transactions,
       habits,
       goals,
@@ -54,16 +51,18 @@ router.get('/summary', protect, async (req, res, next) => {
       recurring,
       budgets,
     ] = await Promise.all([
-      Transaction.find({ user: userId }).sort({ date: -1 }).lean(),
-      Habit.find({ user: userId }).sort({ createdAt: -1 }),
+      seedDefaultsIfNeeded(userId),
+      cleanupExpiredCompletedGoals(userId),
+      Transaction.find({ user: userId, deletedAt: null }).sort({ date: -1 }).lean(),
+      Habit.find({ user: userId }).sort({ createdAt: -1 }).lean(),
       Goal.find({ user: userId }).sort({ deadline: 1 }).lean(),
       Task.find({ user: userId }).populate('linkedGoal', 'title').sort({ isCompleted: 1, dueDate: 1 }).lean(),
-      BusinessRoutine.find({ user: userId }).sort({ kind: 1, order: 1, createdAt: -1 }),
+      BusinessRoutine.find({ user: userId }).sort({ kind: 1, order: 1, createdAt: -1 }).lean(),
       Lead.find({ user: userId }).sort({ nextFollowUpDate: 1, createdAt: -1 }).lean(),
       Health.find({ user: req.user._id || userId, date: { $gte: thirtyDaysAgo } }).sort({ date: 1 }).lean(),
-      KhataParty.find({ user: userId }).select('-entries').sort({ updatedAt: -1 }).lean(),
-      Asset.find({ user: req.user._id || userId }).sort({ createdAt: -1 }).lean(),
-      Ipo.find({ user: userId }).sort({ createdAt: -1 }).lean(),
+      KhataParty.find({ user: userId, deletedAt: null }).select('-entries').sort({ updatedAt: -1 }).lean(),
+      Asset.find({ user: req.user._id || userId, deletedAt: null }).select('-priceHistory').sort({ createdAt: -1 }).lean(),
+      Ipo.find({ user: userId, deletedAt: null }).sort({ createdAt: -1 }).lean(),
       RecurringItem.find({ user: userId }).sort({ isActive: -1, dayOfMonth: 1, createdAt: -1 }).lean(),
       Budget.find({ user: userId }).sort({ category: 1 }).lean(),
     ]);
@@ -128,11 +127,12 @@ router.get('/summary', protect, async (req, res, next) => {
       .filter((c) => c.count >= 2)
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
+    const repeatedIds = new Set(repeatedChips.map((r) => r.id));
     const quickChips = repeatedChips.length >= 4
       ? repeatedChips
       : [
           ...repeatedChips,
-          ...fallbackChips.filter((f) => !repeatedChips.some((r) => r.id === f.id)),
+          ...fallbackChips.filter((f) => !repeatedIds.has(f.id)),
         ].slice(0, 8);
 
     res.set('Cache-Control', 'private, max-age=0, must-revalidate');

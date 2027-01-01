@@ -532,7 +532,7 @@ const DailyRoutineTab = ({
                         <span className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${periodHeader.cls}`}>
                           <periodHeader.Icon className="w-3.5 h-3.5" />
                         </span>
-                        <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#6B7280] dark:text-[#9CA3B8]">
+                        <span className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#6B7280] dark:text-ink-muted">
                           {periodHeader.label}
                         </span>
                       </div>

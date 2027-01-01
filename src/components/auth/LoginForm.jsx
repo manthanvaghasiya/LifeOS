@@ -75,14 +75,14 @@ const LoginForm = ({ mobileNative = false }) => {
             Email Address
           </label>
           <div className="relative">
-            <Mail className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Mail className="w-[18px] h-[18px] text-ink-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
               value={formData.email}
               onChange={(e) => { setFormData({ ...formData, email: e.target.value }); setError(''); }}
-              className="w-full h-[52px] pl-11 pr-4 rounded-[16px] bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#E8ECF4] dark:border-[#28324E] focus:border-[#5B67F1] focus:bg-white dark:focus:bg-[#141A2C] text-[15px] text-ink placeholder:text-[#8E95A9] outline-none transition-all"
+              className="w-full h-[52px] pl-11 pr-4 rounded-[16px] bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#E8ECF4] dark:border-[#28324E] focus:border-[#5B67F1] focus:bg-white dark:focus:bg-[#141A2C] text-[15px] text-ink placeholder:text-ink-muted outline-none transition-all"
             />
           </div>
         </div>
@@ -92,20 +92,20 @@ const LoginForm = ({ mobileNative = false }) => {
             Password
           </label>
           <div className="relative">
-            <Lock className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Lock className="w-[18px] h-[18px] text-ink-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               placeholder="••••••••"
               value={formData.password}
               onChange={(e) => { setFormData({ ...formData, password: e.target.value }); setError(''); }}
-              className="w-full h-[52px] pl-11 pr-12 rounded-[16px] bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#E8ECF4] dark:border-[#28324E] focus:border-[#5B67F1] focus:bg-white dark:focus:bg-[#141A2C] text-[15px] text-ink placeholder:text-[#8E95A9] outline-none transition-all"
+              className="w-full h-[52px] pl-11 pr-12 rounded-[16px] bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#E8ECF4] dark:border-[#28324E] focus:border-[#5B67F1] focus:bg-white dark:focus:bg-[#141A2C] text-[15px] text-ink placeholder:text-ink-muted outline-none transition-all"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[#8E95A9] absolute right-1.5 top-1/2 -translate-y-1/2 tap-scale"
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center text-ink-muted absolute right-1.5 top-1/2 -translate-y-1/2 tap-scale"
             >
               {showPassword ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
             </button>

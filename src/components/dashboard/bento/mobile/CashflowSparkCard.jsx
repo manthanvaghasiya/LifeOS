@@ -98,7 +98,7 @@ const CashflowSparkCard = ({
       className="block mx-5 bg-white dark:bg-[#141926] rounded-[24px] border border-[#0B0F19]/[0.05] dark:border-white/[0.07] shadow-[0_1px_2px_rgba(11,15,25,0.03),0_12px_28px_-12px_rgba(11,15,25,0.08)] p-5 transition-transform duration-150 ease-out active:scale-[0.98]"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#7C859B]">
+        <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-muted">
           Monthly Cashflow
         </span>
         <span className="inline-flex items-center gap-1.5 shrink-0">
@@ -113,7 +113,7 @@ const CashflowSparkCard = ({
               {savingsRate >= 0 ? `${savingsRate}% saved` : `${Math.abs(savingsRate)}% over`}
             </span>
           )}
-          <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF]" />
+          <ChevronRight className="w-3.5 h-3.5 text-ink-muted" />
         </span>
       </div>
 
@@ -122,7 +122,7 @@ const CashflowSparkCard = ({
           <div className={`num text-[25px] font-bold tracking-[-0.035em] text-[#0B0F19] dark:text-white leading-none truncate ${blurCls}`}>
             {formatCurrency(monthlyExpenses)}
           </div>
-          <div className={`num text-[12px] font-medium text-[#7C859B] mt-1 ${blurCls}`}>
+          <div className={`num text-[12px] font-medium text-ink-muted mt-1 ${blurCls}`}>
             of {formatCurrency(monthlyIncome)} in · 7d trend
           </div>
         </div>
@@ -141,19 +141,19 @@ const CashflowSparkCard = ({
 
       <div className="grid grid-cols-3 divide-x divide-[#0B0F19]/[0.05] dark:divide-white/[0.06] mt-4 pt-3 border-t border-[#0B0F19]/[0.05] dark:border-white/[0.06]">
         <div className="pr-2.5 min-w-0">
-          <div className="text-[10.5px] font-medium text-[#7C859B]">Inflow</div>
+          <div className="text-[10.5px] font-medium text-ink-muted">Inflow</div>
           <div className={`num text-[13.5px] font-bold text-[#059669] dark:text-emerald-400 mt-0.5 truncate ${blurCls}`}>
             +{formatCurrency(monthlyIncome)}
           </div>
         </div>
         <div className="px-2.5 min-w-0">
-          <div className="text-[10.5px] font-medium text-[#7C859B]">Invested</div>
+          <div className="text-[10.5px] font-medium text-ink-muted">Invested</div>
           <div className={`num text-[13.5px] font-bold text-[#0B0F19] dark:text-white mt-0.5 truncate ${blurCls}`}>
             {formatCurrency(monthlyInvested)}
           </div>
         </div>
         <div className="pl-2.5 min-w-0">
-          <div className="text-[10.5px] font-medium text-[#7C859B]">Left</div>
+          <div className="text-[10.5px] font-medium text-ink-muted">Left</div>
           <div
             className={`num text-[13.5px] font-bold mt-0.5 truncate ${
               monthlyNet >= 0 ? 'text-[#0B0F19] dark:text-white' : 'text-[#EF4444] dark:text-rose-400'

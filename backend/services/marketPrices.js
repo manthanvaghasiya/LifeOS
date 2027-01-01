@@ -6,48 +6,41 @@
  * Strictly returns real fetched market prices or null (never fabricates prices).
  */
 
-const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const { fetchWithTimeout, singleFlight } = require('../utils/httpClient');
+const { BoundedTtlCache } = require('../utils/boundedCache');
+
+const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes (+/- 10% jitter)
 const FETCH_TIMEOUT_MS = 7000;
 const USER_AGENT = 'Mozilla/5.0 (compatible; LifeOS/1.0)';
 
-const priceCache = new Map();
+const priceCache = new BoundedTtlCache({
+  maxSize: 400,
+  defaultTtlMs: CACHE_TTL_MS,
+  jitterRatio: 0.1,
+});
 
-const getCached = (key) => {
-  const entry = priceCache.get(key);
-  if (!entry) return null;
-  if (Date.now() - entry.at > CACHE_TTL_MS) {
-    priceCache.delete(key);
-    return null;
-  }
-  return entry.value;
-};
-
-const setCached = (key, value) => {
-  if (priceCache.size > 400) {
-    const firstKey = priceCache.keys().next().value;
-    if (firstKey) priceCache.delete(firstKey);
-  }
-  priceCache.set(key, { at: Date.now(), value });
-};
+const getCached = (key) => priceCache.get(key);
+const setCached = (key, value) => priceCache.set(key, value);
 
 const fetchJson = async (url) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': USER_AGENT,
-        Accept: 'application/json',
-      },
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  return singleFlight(`json:${url}`, async () => {
+    try {
+      const res = await fetchWithTimeout(
+        url,
+        {
+          headers: {
+            'User-Agent': USER_AGENT,
+            Accept: 'application/json',
+          },
+        },
+        { timeoutMs: FETCH_TIMEOUT_MS, retries: 1 }
+      );
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  });
 };
 
 const normalizeName = (s) =>
@@ -142,23 +135,31 @@ const fetchMutualFundNav = async (asset) => {
     if (finalists.length === 1 || !impliedNav) {
       schemeCode = String(finalists[0].item.schemeCode);
     } else {
-      // Disambiguate identically or similarly named AMFI variants by closest live NAV to implied NAV
+      // Disambiguate identically named AMFI variants in parallel (up to 8x faster than serial loop)
+      const probes = await Promise.all(
+        finalists.map(async (f) => {
+          const probe = await fetchJson(`https://api.mfapi.in/mf/${encodeURIComponent(f.item.schemeCode)}/latest`);
+          const nav = Number(probe?.data?.[0]?.nav);
+          if (!Number.isFinite(nav) || nav <= 0) return null;
+          const diffRatio = Math.abs(nav - impliedNav) / impliedNav;
+          return {
+            diffRatio,
+            candidate: {
+              price: Math.round(nav * 10000) / 10000,
+              source: 'amfi',
+              symbol: String(f.item.schemeCode),
+              matchedName: probe?.meta?.scheme_name || f.item.schemeName,
+              asOf: probe?.data?.[0]?.date || '',
+            },
+          };
+        })
+      );
       let bestCandidate = null;
       let bestDiffRatio = Infinity;
-      for (const f of finalists) {
-        const probe = await fetchJson(`https://api.mfapi.in/mf/${encodeURIComponent(f.item.schemeCode)}/latest`);
-        const nav = Number(probe?.data?.[0]?.nav);
-        if (!Number.isFinite(nav) || nav <= 0) continue;
-        const diffRatio = Math.abs(nav - impliedNav) / impliedNav;
-        if (diffRatio < bestDiffRatio) {
-          bestDiffRatio = diffRatio;
-          bestCandidate = {
-            price: Math.round(nav * 10000) / 10000,
-            source: 'amfi',
-            symbol: String(f.item.schemeCode),
-            matchedName: probe?.meta?.scheme_name || f.item.schemeName,
-            asOf: probe?.data?.[0]?.date || '',
-          };
+      for (const p of probes) {
+        if (p && p.diffRatio < bestDiffRatio) {
+          bestDiffRatio = p.diffRatio;
+          bestCandidate = p.candidate;
         }
       }
       if (bestCandidate && bestDiffRatio <= 0.25) {

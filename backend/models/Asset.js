@@ -61,11 +61,13 @@ const AssetSchema = new mongoose.Schema({
   currentValue: {
     type: Number,
     required: true,
-    default: 0
+    default: 0,
+    min: 0
   },
   targetPurchasePrice: {
     type: Number,
-    default: null
+    default: null,
+    min: 0
   },
   quantity: {
     type: Number,
@@ -87,15 +89,21 @@ const AssetSchema = new mongoose.Schema({
       },
       recordedPrice: {
         type: Number,
-        required: true
+        required: true,
+        min: 0
       },
       unitPrice: {
         type: Number,
-        default: null
+        default: null,
+        min: 0
       }
     }
-  ]
-}, { timestamps: true });
+  ],
+  deletedAt: {
+    type: Date,
+    default: null
+  }
+}, { timestamps: true, optimisticConcurrency: true });
 
 AssetSchema.index({ user: 1, broker: 1, assetClass: 1 });
 AssetSchema.index({ user: 1, createdAt: -1 });

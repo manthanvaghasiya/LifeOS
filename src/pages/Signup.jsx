@@ -42,7 +42,7 @@ const Signup = () => {
             <h1 className="text-[26px] font-extrabold tracking-[-0.03em] text-[#1A2138] dark:text-white">
               Create account
             </h1>
-            <p className="text-[13px] text-[#6B7280] dark:text-[#9CA3B8]">
+            <p className="text-[13px] text-[#6B7280] dark:text-ink-muted">
               Start organizing your life &amp; finances in seconds.
             </p>
           </div>
@@ -53,7 +53,7 @@ const Signup = () => {
         </div>
 
         {!isKeyboardOpen && (
-          <p className="text-center text-[13px] text-[#6B7280] dark:text-[#9CA3B8] pb-4">
+          <p className="text-center text-[13px] text-[#6B7280] dark:text-ink-muted pb-4">
             Already have an account?{' '}
             <Link to="/login" onClick={() => Haptics.light()} className="font-bold text-[#5B67F1] dark:text-[#8189FA]">
               Log In

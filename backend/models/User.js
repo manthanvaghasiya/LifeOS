@@ -21,6 +21,7 @@ const UserSchema = new mongoose.Schema({
   appPinEnabled: { type: Boolean, default: false },
   appPinLength: { type: Number, default: 4, enum: [4, 6] },
   appPinFailedAttempts: { type: Number, default: 0, min: 0 },
+  appPinLockedUntil: { type: Date, default: null },
   appLockTimeoutSec: { type: Number, default: 0, min: 0 }, // 0 = lock whenever app closes / reopens
 
   // --- GAMIFICATION STATS ---
@@ -37,9 +38,7 @@ const UserSchema = new mongoose.Schema({
   },
 
   // Tracks whether default business daily routine items have been seeded
-  routineInitialized: { type: Boolean, default: false },
-
-  createdAt: { type: Date, default: Date.now }
-}, { timestamps: true });
+  routineInitialized: { type: Boolean, default: false }
+}, { timestamps: true, optimisticConcurrency: true });
 
 module.exports = mongoose.model('User', UserSchema);

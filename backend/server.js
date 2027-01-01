@@ -5,20 +5,69 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
 const dns = require('dns');
+const crypto = require('crypto');
 const dotenv = require('dotenv');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
+const { isTrustedOrigin } = require('./utils/security');
+const { logger } = require('./utils/logger');
+const { validateEnv } = require('./config/env');
 
 // Load environment variables from backend/.env first, then fallback to root .env if present
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 dotenv.config();
 
+// Fail-fast env validation (logs structured diagnostics immediately on boot)
+const envCheck = validateEnv(process.env);
+if (!envCheck.ok) {
+  logger.error('Invalid environment configuration', { issues: envCheck.issues });
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(`Startup aborted: ${envCheck.issues.join('; ')}`);
+  }
+}
+
 const app = express();
 
 // Trust the hosting proxy (Render/Vercel) so rate limiting sees the real client IP
 app.set('trust proxy', 1);
+app.set('etag', 'weak');
 
-// Security HTTP headers
-app.use(helmet());
+// Security HTTP headers (Zero-Trust defaults: HSTS, X-Frame-Options DENY, strict referrer)
+app.use(
+  helmet({
+    hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'no-referrer' },
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
+// Request correlation ID + structured slow-request logger
+app.use((req, res, next) => {
+  const incomingId = String(req.headers['x-request-id'] || '').trim();
+  const requestId = /^[a-zA-Z0-9._-]{8,64}$/.test(incomingId) ? incomingId : crypto.randomUUID();
+  req.requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+
+  const startNs = process.hrtime.bigint();
+  const origEnd = res.end;
+  res.end = function (...args) {
+    const ms = Number(process.hrtime.bigint() - startNs) / 1e6;
+    if (!res.headersSent) {
+      res.setHeader('X-Response-Time', `${ms.toFixed(1)}ms`);
+    }
+    if (ms > 500 && req.path !== '/ping' && req.path !== '/health') {
+      logger.warn('Slow HTTP request', {
+        requestId,
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        durationMs: Math.round(ms),
+      });
+    }
+    return origEnd.apply(this, args);
+  };
+  next();
+});
 
 app.use(express.json({ limit: '6mb' }));
 
@@ -29,21 +78,13 @@ const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .map((o) => o.trim())
   .filter(Boolean);
 
-const capacitorOrigins = ['https://localhost', 'capacitor://localhost', 'http://localhost'];
-
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow non-browser clients, allowedOrigins, Capacitor native WebViews, or any Vercel domain
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        capacitorOrigins.includes(origin) ||
-        origin.endsWith('vercel.app')
-      ) {
+      if (isTrustedOrigin(origin, allowedOrigins)) {
         return callback(null, true);
       }
-      // If not allowed, just pass false so it fails standard CORS, instead of throwing a 500 error
+      // Deny untrusted origins cleanly without leaking stack traces
       return callback(null, false);
     },
     credentials: true,
@@ -70,9 +111,41 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth', authLimiter);
 
-// Keep Alive Route
+// Keep Alive / Liveness Probe (never blocks on DB)
 app.get('/ping', (req, res) => {
   res.send('Pong! Server is awake.');
+});
+
+app.get('/health', (req, res) => {
+  const mem = process.memoryUsage();
+  res.status(200).json({
+    status: 'ok',
+    service: 'lifeos-api',
+    uptimeSec: Math.round(process.uptime()),
+    rssMb: Math.round(mem.rss / (1024 * 1024)),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Deep Readiness Probe (verifies live MongoDB connectivity before routing traffic)
+app.get('/ready', async (req, res) => {
+  try {
+    await connectDB();
+    await mongoose.connection.db.admin().ping();
+    return res.status(200).json({
+      status: 'ready',
+      db: 'connected',
+      readyState: mongoose.connection.readyState,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    logger.error('Readiness probe failed', { requestId: req.requestId, err: err.message });
+    return res.status(503).json({
+      status: 'not_ready',
+      db: 'disconnected',
+      readyState: mongoose.connection.readyState,
+    });
+  }
 });
 
 // --- MongoDB Serverless Connection Management ---
@@ -97,8 +170,10 @@ const connectDB = async () => {
     const opts = {
       bufferCommands: false,
       serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
       socketTimeoutMS: 30000,
-      maxPoolSize: 5,
+      maxIdleTimeMS: 30000,
+      maxPoolSize: Number(process.env.MONGO_MAX_POOL_SIZE) || 10,
       minPoolSize: 0,
     };
 
@@ -193,7 +268,20 @@ app.use(errorHandler);
 
 if (process.env.NODE_ENV !== 'production') {
   const PORT = process.env.PORT || 5000;
-  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
+
+  const shutdown = (signal) => {
+    console.log(`[SHUTDOWN] Received ${signal}, draining connections...`);
+    server.close(async () => {
+      await mongoose.disconnect().catch(() => {});
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 8000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 module.exports = app;

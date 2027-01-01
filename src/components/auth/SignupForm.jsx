@@ -125,7 +125,7 @@ const SignupForm = ({ mobileNative = false }) => {
 
   if (mobileNative) {
     const fieldCls =
-      'w-full h-[52px] pl-11 pr-4 rounded-[16px] bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#E8ECF4] dark:border-[#28324E] focus:border-[#5B67F1] focus:bg-white dark:focus:bg-[#141A2C] text-[15px] text-ink placeholder:text-[#8E95A9] outline-none transition-all';
+      'w-full h-[52px] pl-11 pr-4 rounded-[16px] bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#E8ECF4] dark:border-[#28324E] focus:border-[#5B67F1] focus:bg-white dark:focus:bg-[#141A2C] text-[15px] text-ink placeholder:text-ink-muted outline-none transition-all';
 
     return (
       <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -138,7 +138,7 @@ const SignupForm = ({ mobileNative = false }) => {
 
         <div className="space-y-1">
           <div className="relative">
-            <User className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <User className="w-[18px] h-[18px] text-ink-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               placeholder="Full Name"
               value={formData.fullName}
@@ -151,7 +151,7 @@ const SignupForm = ({ mobileNative = false }) => {
 
         <div className="space-y-1">
           <div className="relative">
-            <Phone className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Phone className="w-[18px] h-[18px] text-ink-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="tel"
               placeholder="10-digit Mobile Number"
@@ -165,7 +165,7 @@ const SignupForm = ({ mobileNative = false }) => {
 
         <div className="space-y-1">
           <div className="relative">
-            <Mail className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Mail className="w-[18px] h-[18px] text-ink-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="email"
               autoComplete="email"
@@ -180,7 +180,7 @@ const SignupForm = ({ mobileNative = false }) => {
 
         <div className="space-y-1.5">
           <div className="relative">
-            <Lock className="w-[18px] h-[18px] text-[#8E95A9] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Lock className="w-[18px] h-[18px] text-ink-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
@@ -193,7 +193,7 @@ const SignupForm = ({ mobileNative = false }) => {
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[#8E95A9] absolute right-1.5 top-1/2 -translate-y-1/2 tap-scale"
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center text-ink-muted absolute right-1.5 top-1/2 -translate-y-1/2 tap-scale"
             >
               {showPassword ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
             </button>

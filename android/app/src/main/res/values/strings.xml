@@ -12,4 +12,5 @@
     <string name="shortcut_water_long">Log 250ml Water Now</string>
     <string name="shortcut_checkin_short">Check-In</string>
     <string name="shortcut_checkin_long">Morning Briefing / Night Check-In</string>
+    <string name="widget_description">Live Tasks, Habits, +250ml Water &amp; 1-tap Jarvis Voice</string>
 </resources>

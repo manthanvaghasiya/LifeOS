@@ -53,17 +53,18 @@ const sanitizeLinkPath = (raw) => {
 };
 
 const formatRoutine = (doc, referenceDateStr) => {
-  const obj = doc.toObject({ flattenMaps: true });
+  const obj = typeof doc?.toObject === 'function' ? doc.toObject({ flattenMaps: true }) : { ...doc };
+  const rawNotes = obj.dailyNotes instanceof Map ? Object.fromEntries(obj.dailyNotes) : (obj.dailyNotes || {});
   return {
     ...obj,
     completedDates: [...new Set(obj.completedDates || [])],
-    dailyNotes: obj.dailyNotes || {},
+    dailyNotes: rawNotes,
     streak: obj.kind === 'daily' ? calculateRoutineStreak(obj.completedDates, referenceDateStr) : 0,
   };
 };
 
 const seedDefaultsIfNeeded = async (userId) => {
-  const user = await User.findById(userId).select('routineInitialized');
+  const user = await User.findById(userId).select('routineInitialized').lean();
   if (!user || user.routineInitialized) return;
 
   const existingDailyCount = await BusinessRoutine.countDocuments({ user: userId, kind: 'daily' });

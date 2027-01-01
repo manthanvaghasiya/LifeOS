@@ -52,11 +52,12 @@ const fileToOptimizedPayload = (file) =>
     reader.readAsDataURL(file);
   });
 
-const ReceiptScannerModal = ({ isOpen, onClose, onSaved }) => {
+const ReceiptScannerModal = ({ isOpen, onClose, onSaved, initialSharedPayload = null }) => {
   const toast = useToast();
   const { expenseCategories, bankAccounts } = useCategories();
   const cameraInputRef = useRef(null);
   const fileInputRef = useRef(null);
+  const handledShareRef = useRef('');
 
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -89,25 +90,19 @@ const ReceiptScannerModal = ({ isOpen, onClose, onSaved }) => {
     onClose?.();
   };
 
-  const handlePickFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
+  const scanPayload = async ({ dataBase64, mimeType, fileName: labelName }) => {
     setError('');
     setForm(null);
     setLineItems([]);
-    setFileName(file.name);
+    setFileName(labelName || 'shared_receipt');
+    setPreviewUrl(mimeType?.startsWith('image/') ? dataBase64 : '');
     setScanning(true);
     Haptics.light();
 
     try {
-      const payload = await fileToOptimizedPayload(file);
-      setPreviewUrl(payload.previewUrl);
-
       const res = await API.post('/ai/scan-receipt', {
-        dataBase64: payload.dataBase64,
-        mimeType: payload.mimeType,
+        dataBase64,
+        mimeType,
         contextDate: getLocalToday(),
       });
 
@@ -135,6 +130,39 @@ const ReceiptScannerModal = ({ isOpen, onClose, onSaved }) => {
       setError(err?.response?.data?.message || err.message || 'Could not scan receipt.');
       toast.error('Receipt scan failed.');
     } finally {
+      setScanning(false);
+    }
+  };
+
+  // Auto-scan when opened directly from Android Share-to-LifeOS sheet
+  useEffect(() => {
+    if (!isOpen || !initialSharedPayload?.dataBase64) return;
+    const key = `${initialSharedPayload.fileName || ''}:${initialSharedPayload.dataBase64.length}`;
+    if (handledShareRef.current === key) return;
+    handledShareRef.current = key;
+    scanPayload({
+      dataBase64: initialSharedPayload.dataBase64,
+      mimeType: initialSharedPayload.mimeType || 'image/jpeg',
+      fileName: initialSharedPayload.fileName || 'shared_bill.jpg',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialSharedPayload]);
+
+  const handlePickFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setScanning(true);
+    try {
+      const payload = await fileToOptimizedPayload(file);
+      await scanPayload({
+        dataBase64: payload.dataBase64,
+        mimeType: payload.mimeType,
+        fileName: file.name,
+      });
+    } catch (err) {
+      setError(err.message || 'Could not read receipt.');
       setScanning(false);
     }
   };

@@ -14,8 +14,45 @@ const RecurringItem = require('../models/RecurringItem');
 const Lead = require('../models/Lead');
 const Health = require('../models/Health');
 const Asset = require('../models/Asset');
+const Project = require('../models/Project');
+const ProjectPhase = require('../models/ProjectPhase');
+const ProjectTask = require('../models/ProjectTask');
+const ProjectVendor = require('../models/ProjectVendor');
+const PortfolioSnapshot = require('../models/PortfolioSnapshot');
+const AiBrief = require('../models/AiBrief');
+const AiKeyPool = require('../models/AiKeyPool');
+const CalendarConnection = require('../models/CalendarConnection');
+const IdempotencyKey = require('../models/IdempotencyKey');
+const RecurringExecution = require('../models/RecurringExecution');
 const { protect } = require('../middleware/authMiddleware');
+const { withTransaction } = require('../utils/dbTx');
 const bcrypt = require('bcryptjs');
+
+const ALL_DELETE_MODELS = [
+  Transaction,
+  Habit,
+  Goal,
+  Note,
+  Task,
+  BusinessRoutine,
+  KhataParty,
+  Budget,
+  Ipo,
+  RecurringItem,
+  RecurringExecution,
+  Lead,
+  Health,
+  Asset,
+  Project,
+  ProjectPhase,
+  ProjectTask,
+  ProjectVendor,
+  PortfolioSnapshot,
+  AiBrief,
+  AiKeyPool,
+  CalendarConnection,
+  IdempotencyKey,
+];
 
 // 1. GET USER PROFILE
 router.get('/profile', protect, async (req, res) => {
@@ -31,14 +68,25 @@ router.get('/profile', protect, async (req, res) => {
   } catch (err) { res.status(500).json({ message: 'Server Error' }); }
 });
 
-// 2. UPDATE PROFILE
+// 2. UPDATE PROFILE (Blocks privilege escalation & enforces strong password length)
 router.put('/profile', protect, async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    user.name = req.body.name || user.name;
-    user.email = req.body.email || user.email;
+    const ownerEmail = (process.env.OWNER_EMAIL || 'manthanvaghasiya07@gmail.com').toLowerCase().trim();
+    const isCurrentlyOwner = String(user.email || '').toLowerCase().trim() === ownerEmail;
+
+    if (typeof req.body.name === 'string' && req.body.name.trim()) {
+      user.name = req.body.name.trim().slice(0, 100);
+    }
+    if (typeof req.body.email === 'string' && req.body.email.trim()) {
+      const nextEmail = req.body.email.toLowerCase().trim();
+      if (!isCurrentlyOwner && nextEmail === ownerEmail) {
+        return res.status(403).json({ message: 'This email address is reserved.' });
+      }
+      user.email = nextEmail;
+    }
 
     if (typeof req.body.avatar === 'string') {
       const val = req.body.avatar.trim();
@@ -48,6 +96,9 @@ router.put('/profile', protect, async (req, res) => {
     }
 
     if (req.body.password) {
+      if (typeof req.body.password !== 'string' || req.body.password.length < 8) {
+        return res.status(400).json({ message: 'Password must be at least 8 characters.' });
+      }
       const salt = await bcrypt.genSalt(10);
       user.password = await bcrypt.hash(req.body.password, salt);
     }
@@ -66,67 +117,57 @@ router.put('/profile', protect, async (req, res) => {
   } catch (err) { res.status(500).json({ message: 'Update failed' }); }
 });
 
-// 3. DELETE ACCOUNT (and all data owned by this user)
+// 3. DELETE ACCOUNT (Atomic ACID cascade across ALL 23 child collections + User)
 router.delete('/profile', protect, async (req, res) => {
   try {
     const userId = req.user.id;
 
-    // Remove every record belonging to this user, then the account itself.
-    await Promise.all([
-      Transaction.deleteMany({ user: userId }),
-      Habit.deleteMany({ user: userId }),
-      Goal.deleteMany({ user: userId }),
-      Note.deleteMany({ user: userId }),
-      Task.deleteMany({ user: userId }),
-      BusinessRoutine.deleteMany({ user: userId }),
-      KhataParty.deleteMany({ user: userId }),
-      Budget.deleteMany({ user: userId }),
-      Ipo.deleteMany({ user: userId }),
-      RecurringItem.deleteMany({ user: userId }),
-      Lead.deleteMany({ user: userId }),
-      Health.deleteMany({ user: userId }),
-      Asset.deleteMany({ user: userId }),
-    ]);
-
-    await User.findByIdAndDelete(userId);
+    await withTransaction(async (session) => {
+      for (const Model of ALL_DELETE_MODELS) {
+        await Model.deleteMany({ user: userId }, { session });
+      }
+      await User.findByIdAndDelete(userId, { session });
+    });
 
     res.json({ message: 'Account and all associated data permanently deleted' });
   } catch (err) {
-    res.status(500).json({ message: 'Delete failed' });
+    res.status(err.status || 500).json({ message: 'Delete failed: ' + err.message });
   }
 });
 
-// ... existing imports and routes
-
-// 4. GAIN XP (The Level Up Logic)
+// 4. GAIN XP (Atomic transaction prevents lost-update race on rapid habit/task check-ins)
 router.put('/xp', protect, async (req, res) => {
   try {
-    const { xp } = req.body; // e.g., { xp: 20 }
-    const user = await User.findById(req.user.id);
-
-    if (!user) return res.status(404).json({ message: 'User not found' });
-
-    user.currentXP += xp;
-
-    // CHECK FOR LEVEL UP
-    let leveledUp = false;
-    if (user.currentXP >= user.requiredXP) {
-      user.level += 1;
-      user.currentXP -= user.requiredXP; // Carry over extra XP
-      user.requiredXP = user.level * 100; // Harder to reach next level
-      leveledUp = true;
+    const xp = Number(req.body?.xp);
+    if (!Number.isFinite(xp) || xp <= 0) {
+      return res.status(400).json({ message: 'XP must be a positive number' });
     }
 
-    await user.save();
+    const result = await withTransaction(async (session) => {
+      const user = await User.findById(req.user.id).session(session);
+      if (!user) throw Object.assign(new Error('User not found'), { status: 404 });
 
-    res.json({
-      level: user.level,
-      currentXP: user.currentXP,
-      requiredXP: user.requiredXP,
-      leveledUp // Tell frontend to show fireworks
+      user.currentXP += Math.round(xp);
+      let leveledUp = false;
+      while (user.currentXP >= user.requiredXP) {
+        user.currentXP -= user.requiredXP;
+        user.level += 1;
+        user.requiredXP = user.level * 100;
+        leveledUp = true;
+      }
+
+      await user.save({ session });
+      return {
+        level: user.level,
+        currentXP: user.currentXP,
+        requiredXP: user.requiredXP,
+        leveledUp,
+      };
     });
+
+    res.json(result);
   } catch (err) {
-    res.status(500).json({ message: 'XP Error' });
+    res.status(err.status || 500).json({ message: 'XP Error' });
   }
 });
 
@@ -141,30 +182,26 @@ router.get('/categories', protect, async (req, res) => {
   }
 });
 
-// 6. ADD CUSTOM CATEGORY
+// 6. ADD CUSTOM CATEGORY (Atomic $addToSet prevents race overwrite)
 router.put('/categories', protect, async (req, res) => {
   try {
-    const { type, name } = req.body; // type: 'expense' | 'income' | 'investmentTypes' | 'bankAccounts'
-
+    const { type, name } = req.body;
     if (!type || !name) {
       return res.status(400).json({ message: 'Type and name are required' });
     }
-
     if (!['expense', 'income', 'investmentTypes', 'bankAccounts'].includes(type)) {
       return res.status(400).json({ message: 'Invalid category type' });
     }
 
-    const user = await User.findById(req.user.id);
+    const trimmed = String(name).trim().slice(0, 60);
+    if (!trimmed) return res.status(400).json({ message: 'Category name cannot be empty' });
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $addToSet: { [`customCategories.${type}`]: trimmed } },
+      { new: true, select: 'customCategories' }
+    );
     if (!user) return res.status(404).json({ message: 'User not found' });
-
-    const trimmed = name.trim();
-    const catArray = user.customCategories[type];
-
-    // Prevent duplicates
-    if (!catArray.includes(trimmed)) {
-      catArray.push(trimmed);
-      await user.save();
-    }
 
     res.json(user.customCategories);
   } catch (err) {
@@ -172,28 +209,23 @@ router.put('/categories', protect, async (req, res) => {
   }
 });
 
-// 7. REMOVE CUSTOM CATEGORY
+// 7. REMOVE CUSTOM CATEGORY (Atomic $pull)
 router.delete('/categories', protect, async (req, res) => {
   try {
     const { type, name } = req.query;
-
     if (!type || !name) {
       return res.status(400).json({ message: 'Type and name are required' });
     }
-
     if (!['expense', 'income', 'investmentTypes', 'bankAccounts'].includes(type)) {
       return res.status(400).json({ message: 'Invalid category type' });
     }
 
-    const user = await User.findById(req.user.id);
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $pull: { [`customCategories.${type}`]: String(name) } },
+      { new: true, select: 'customCategories' }
+    );
     if (!user) return res.status(404).json({ message: 'User not found' });
-
-    const catArray = user.customCategories[type];
-    const index = catArray.indexOf(name);
-    if (index !== -1) {
-      catArray.splice(index, 1);
-      await user.save();
-    }
 
     res.json(user.customCategories);
   } catch (err) {
@@ -201,7 +233,7 @@ router.delete('/categories', protect, async (req, res) => {
   }
 });
 
-// 8. FULL JSON BACKUP (All user-owned data)
+// 8. FULL JSON BACKUP (All non-secret user-owned collections — excludes encrypted API/OAuth tokens)
 router.get('/backup', protect, async (req, res) => {
   try {
     const userId = req.user.id;
@@ -219,9 +251,15 @@ router.get('/backup', protect, async (req, res) => {
       recurring,
       leads,
       health,
-      assets
+      assets,
+      projects,
+      projectPhases,
+      projectTasks,
+      projectVendors,
+      portfolioSnapshots,
+      aiBriefs,
     ] = await Promise.all([
-      User.findById(userId).select('name email level currentXP requiredXP customCategories routineInitialized'),
+      User.findById(userId).select('name email level currentXP requiredXP customCategories routineInitialized').lean(),
       Transaction.find({ user: userId }).lean(),
       Habit.find({ user: userId }).lean(),
       Goal.find({ user: userId }).lean(),
@@ -235,11 +273,17 @@ router.get('/backup', protect, async (req, res) => {
       Lead.find({ user: userId }).lean(),
       Health.find({ user: userId }).lean(),
       Asset.find({ user: userId }).lean(),
+      Project.find({ user: userId }).lean(),
+      ProjectPhase.find({ user: userId }).lean(),
+      ProjectTask.find({ user: userId }).lean(),
+      ProjectVendor.find({ user: userId }).lean(),
+      PortfolioSnapshot.find({ user: userId }).lean(),
+      AiBrief.find({ user: userId }).lean(),
     ]);
 
     res.json({
       app: 'LifeOS',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       profile: user,
       data: {
@@ -255,7 +299,13 @@ router.get('/backup', protect, async (req, res) => {
         recurring,
         leads,
         health,
-        assets
+        assets,
+        projects,
+        projectPhases,
+        projectTasks,
+        projectVendors,
+        portfolioSnapshots,
+        aiBriefs,
       }
     });
   } catch (err) {
@@ -263,7 +313,7 @@ router.get('/backup', protect, async (req, res) => {
   }
 });
 
-// 9. FULL JSON RESTORE (Merge or Replace user-owned records safely)
+// 9. FULL JSON RESTORE (Atomic ACID replace + bulkWrite upserts — zero data-wipe risk)
 router.post('/restore', protect, async (req, res) => {
   try {
     const userId = req.user.id;
@@ -287,98 +337,140 @@ router.post('/restore', protect, async (req, res) => {
       { key: 'recurring', Model: RecurringItem },
       { key: 'leads', Model: Lead },
       { key: 'assets', Model: Asset },
+      { key: 'projects', Model: Project },
+      { key: 'projectPhases', Model: ProjectPhase },
+      { key: 'projectTasks', Model: ProjectTask },
+      { key: 'projectVendors', Model: ProjectVendor },
     ];
 
-    const restoredCounts = {};
-    const skippedCounts = {};
-
-    const sanitizeDoc = (doc) => {
+    const sanitizeDoc = (doc, key) => {
       const copy = { ...doc };
       delete copy._id;
       delete copy.__v;
       copy.user = userId;
+      if (key === 'transactions' && copy.type === 'transfer' && !copy.transferTo) {
+        copy.transferTo = copy.paymentMode === 'Investment' ? 'Bank' : copy.category === 'Investment' ? 'Investment' : 'Cash';
+      }
       return copy;
     };
 
-    if (isReplace) {
-      await Promise.all([
-        ...collections.map((c) => c.Model.deleteMany({ user: userId })),
-        Budget.deleteMany({ user: userId }),
-        Health.deleteMany({ user: userId })
-      ]);
-    }
+    const runRestore = async (session = null) => {
+      const opts = session ? { session } : {};
+      const restoredCounts = {};
+      const skippedCounts = {};
 
-    for (const { key, Model } of collections) {
-      const docs = Array.isArray(d[key]) ? d[key] : [];
-      if (docs.length > 0) {
-        const sanitized = docs.map(sanitizeDoc);
-        try {
-          const inserted = await Model.insertMany(sanitized, { ordered: false });
-          restoredCounts[key] = inserted.length;
-        } catch (insertErr) {
-          const insertedCount = insertErr?.insertedDocs?.length || 0;
-          restoredCounts[key] = insertedCount;
-          skippedCounts[key] = sanitized.length - insertedCount;
+      if (isReplace) {
+        // Delete inside the SAME transaction so any downstream failure rolls back 100%
+        for (const { key, Model } of collections) {
+          // Only wipe new v3 collections if backup contains that key (backward-compat for v2 backups!)
+          if (key.startsWith('project') && !Array.isArray(d[key])) continue;
+          await Model.deleteMany({ user: userId }, opts);
         }
-      } else {
-        restoredCounts[key] = 0;
+        await Budget.deleteMany({ user: userId }, opts);
+        await Health.deleteMany({ user: userId }, opts);
+        if (Array.isArray(d.portfolioSnapshots)) {
+          await PortfolioSnapshot.deleteMany({ user: userId }, opts);
+        }
       }
-    }
 
-    // Health has a unique index (user, date), so upsert each record cleanly
-    const healthDocs = Array.isArray(d.health) ? d.health : [];
-    let restoredHealth = 0;
-    for (const h of healthDocs) {
-      if (!h?.date) continue;
-      const fields = sanitizeDoc(h);
-      delete fields.date;
-      await Health.findOneAndUpdate(
-        { user: userId, date: new Date(h.date) },
-        { $set: fields },
-        { upsert: true, new: true }
-      );
-      restoredHealth++;
-    }
-    restoredCounts.health = restoredHealth;
+      for (const { key, Model } of collections) {
+        const docs = Array.isArray(d[key]) ? d[key] : [];
+        if (docs.length > 0) {
+          const sanitized = docs.map((doc) => sanitizeDoc(doc, key));
+          const inserted = await Model.insertMany(sanitized, { ordered: false, ...opts });
+          restoredCounts[key] = inserted.length;
+        } else {
+          restoredCounts[key] = 0;
+        }
+      }
 
-    // Budgets have a unique index (user, category, scope), so upsert each cleanly
-    const budgetDocs = Array.isArray(d.budgets) ? d.budgets : [];
-    let restoredBudgets = 0;
-    for (const b of budgetDocs) {
-      if (!b?.category || !b?.monthlyLimit) continue;
-      await Budget.findOneAndUpdate(
-        { user: userId, category: b.category, scope: ['all', 'personal', 'business'].includes(b.scope) ? b.scope : 'all' },
-        { $set: { monthlyLimit: Number(b.monthlyLimit) } },
-        { upsert: true, new: true }
-      );
-      restoredBudgets++;
-    }
-    restoredCounts.budgets = restoredBudgets;
+      // Batched bulkWrite upsert for Health (unique: user + date)
+      const healthOps = (Array.isArray(d.health) ? d.health : [])
+        .filter((h) => h?.date)
+        .map((h) => {
+          const fields = sanitizeDoc(h);
+          delete fields.date;
+          return {
+            updateOne: {
+              filter: { user: userId, date: new Date(h.date) },
+              update: { $set: fields },
+              upsert: true,
+            },
+          };
+        });
+      if (healthOps.length > 0) {
+        await Health.bulkWrite(healthOps, { ordered: false, ...opts });
+      }
+      restoredCounts.health = healthOps.length;
 
-    // Restore customCategories if present
-    if (backup.profile?.customCategories) {
-      const user = await User.findById(userId);
-      if (user) {
+      // Batched bulkWrite upsert for Budgets (unique: user + category + scope)
+      const budgetOps = (Array.isArray(d.budgets) ? d.budgets : [])
+        .filter((b) => b?.category && Number(b?.monthlyLimit) > 0)
+        .map((b) => ({
+          updateOne: {
+            filter: {
+              user: userId,
+              category: b.category,
+              scope: ['all', 'personal', 'business'].includes(b.scope) ? b.scope : 'all',
+            },
+            update: { $set: { monthlyLimit: Number(b.monthlyLimit) } },
+            upsert: true,
+          },
+        }));
+      if (budgetOps.length > 0) {
+        await Budget.bulkWrite(budgetOps, { ordered: false, ...opts });
+      }
+      restoredCounts.budgets = budgetOps.length;
+
+      // Batched bulkWrite upsert for PortfolioSnapshot (unique: user + month)
+      const snapOps = (Array.isArray(d.portfolioSnapshots) ? d.portfolioSnapshots : [])
+        .filter((s) => s?.month && /^\d{4}-\d{2}$/.test(s.month))
+        .map((s) => {
+          const fields = sanitizeDoc(s);
+          delete fields.month;
+          return {
+            updateOne: {
+              filter: { user: userId, month: s.month },
+              update: { $set: fields },
+              upsert: true,
+            },
+          };
+        });
+      if (snapOps.length > 0) {
+        await PortfolioSnapshot.bulkWrite(snapOps, { ordered: false, ...opts });
+      }
+      restoredCounts.portfolioSnapshots = snapOps.length;
+
+      // Restore customCategories atomically
+      if (backup.profile?.customCategories) {
         const cc = backup.profile.customCategories;
+        const userUpdate = isReplace ? { $set: {} } : { $addToSet: {} };
         ['expense', 'income', 'investmentTypes', 'bankAccounts'].forEach((field) => {
           if (Array.isArray(cc[field])) {
-            const merged = isReplace
-              ? [...new Set(cc[field])]
-              : [...new Set([...(user.customCategories[field] || []), ...cc[field]])];
-            user.customCategories[field] = merged;
+            const cleanVals = [...new Set(cc[field].map((v) => String(v).trim()).filter(Boolean))];
+            if (isReplace) userUpdate.$set[`customCategories.${field}`] = cleanVals;
+            else userUpdate.$addToSet[`customCategories.${field}`] = { $each: cleanVals };
           }
         });
-        await user.save();
+        if (Object.keys(userUpdate.$set || userUpdate.$addToSet || {}).length > 0) {
+          await User.findByIdAndUpdate(userId, userUpdate, opts);
+        }
       }
-    }
+
+      return { restoredCounts, skippedCounts };
+    };
+
+    const { restoredCounts, skippedCounts } = isReplace
+      ? await withTransaction(runRestore)
+      : await runRestore(null);
 
     res.json({
-      message: `Backup restored successfully (${isReplace ? 'replaced' : 'merged'}).`,
+      message: `Backup restored successfully (${isReplace ? 'replaced atomically' : 'merged'}).`,
       restoredCounts,
       ...(Object.keys(skippedCounts).length > 0 ? { skippedCounts } : {})
     });
   } catch (err) {
-    res.status(500).json({ message: 'Restore failed: ' + err.message });
+    res.status(err.status || 500).json({ message: 'Restore failed (zero data wiped): ' + err.message });
   }
 });
 

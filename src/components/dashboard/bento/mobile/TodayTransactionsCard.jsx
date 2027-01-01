@@ -60,7 +60,7 @@ const TodayTransactionsCard = ({
       <div className="px-4 pt-3.5 pb-3 flex items-center justify-between gap-2 border-b border-[#0B0F19]/[0.05] dark:border-white/[0.06]">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#7C859B]">
+            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-muted">
               {showingRecent ? 'Recent Activity' : "Today's Transactions"}
             </span>
             {todayList.length > 0 && (
@@ -88,7 +88,7 @@ const TodayTransactionsCard = ({
         <Link
           to="/transactions"
           onClick={() => Haptics.light()}
-          className="text-[12px] font-semibold text-[#7C859B] hover:text-[#0B0F19] dark:hover:text-white inline-flex items-center gap-0.5 shrink-0"
+          className="text-[12px] font-semibold text-ink-muted hover:text-[#0B0F19] dark:hover:text-white inline-flex items-center gap-0.5 shrink-0"
         >
           <span>Ledger</span>
           <ChevronRight className="w-3.5 h-3.5" />
@@ -98,20 +98,20 @@ const TodayTransactionsCard = ({
       {/* Rows */}
       {displayList.length === 0 ? (
         <div className="px-4 py-7 flex flex-col items-center text-center">
-          <div className="w-9 h-9 rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-[#7C859B] inline-flex items-center justify-center mb-2">
+          <div className="w-9 h-9 rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-ink-muted inline-flex items-center justify-center mb-2">
             <Receipt className="w-4 h-4" />
           </div>
           <p className="text-[13px] font-semibold text-[#0B0F19] dark:text-white">
             No transactions yet today
           </p>
-          <p className="text-[11.5px] text-[#7C859B] mt-0.5">
+          <p className="text-[11.5px] text-ink-muted mt-0.5">
             Tap + below to log your first expense or income.
           </p>
         </div>
       ) : (
         <div className="divide-y divide-[#0B0F19]/[0.05] dark:divide-white/[0.06]">
           {showingRecent && (
-            <div className="px-4 py-2 bg-[#F8F9FB]/70 dark:bg-white/[0.02] text-[11px] font-medium text-[#7C859B]">
+            <div className="px-4 py-2 bg-[#F8F9FB]/70 dark:bg-white/[0.02] text-[11px] font-medium text-ink-muted">
               Nothing logged today yet — showing latest entries
             </div>
           )}
@@ -136,7 +136,7 @@ const TodayTransactionsCard = ({
                       isIncome
                         ? 'text-[#059669] dark:text-emerald-400'
                         : isTransfer
-                        ? 'text-[#7C859B]'
+                        ? 'text-ink-muted'
                         : 'text-[#0B0F19] dark:text-white'
                     }`}
                     strokeWidth={2.2}
@@ -147,7 +147,7 @@ const TodayTransactionsCard = ({
                   <div className="text-[13.5px] font-semibold text-[#0B0F19] dark:text-white truncate">
                     {tx.title || tx.category}
                   </div>
-                  <div className="text-[11.5px] text-[#7C859B] truncate mt-0.5">
+                  <div className="text-[11.5px] text-ink-muted truncate mt-0.5">
                     {tx.category} · {source}
                     {showingRecent && tx.date ? ` · ${formatShortDay(tx.date)}` : ''}
                   </div>
@@ -158,7 +158,7 @@ const TodayTransactionsCard = ({
                     isIncome
                       ? 'text-[#059669] dark:text-emerald-400'
                       : isTransfer
-                      ? 'text-[#7C859B]'
+                      ? 'text-ink-muted'
                       : 'text-[#0B0F19] dark:text-white'
                   } ${blurCls}`}
                 >
@@ -173,7 +173,7 @@ const TodayTransactionsCard = ({
             <Link
               to="/transactions"
               onClick={() => Haptics.light()}
-              className="block px-4 py-2.5 text-center text-[12px] font-semibold text-[#7C859B] active:bg-[#F4F5F8] dark:active:bg-white/[0.04]"
+              className="block px-4 py-2.5 text-center text-[12px] font-semibold text-ink-muted active:bg-[#F4F5F8] dark:active:bg-white/[0.04]"
             >
               View {todayList.length - 5} more today →
             </Link>

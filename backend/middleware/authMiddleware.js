@@ -17,11 +17,18 @@ const protect = async (req, res, next) => {
         return res.status(500).json({ message: 'Server configuration error: JWT_SECRET is missing' });
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(decoded.id).select('-password');
-      
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      const user = await User.findById(decoded.id).select('-password -appPinHash');
+
       if (!user) {
         return res.status(401).json({ message: 'Not authorized, user not found' });
+      }
+
+      // Zero-Trust: immediately block revoked/pending non-owner accounts even with an existing JWT
+      const ownerEmail = (process.env.OWNER_EMAIL || 'manthanvaghasiya07@gmail.com').toLowerCase().trim();
+      const isOwner = String(user.email || '').toLowerCase().trim() === ownerEmail;
+      if (!isOwner && user.approvalStatus && user.approvalStatus !== 'approved') {
+        return res.status(403).json({ message: 'Account access is not approved.' });
       }
 
       req.user = user;

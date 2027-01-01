@@ -491,7 +491,7 @@ const UnifiedTasksTab = ({
             <h2 className="text-[20px] font-extrabold tracking-[-0.025em] text-[#0B0F19] dark:text-white leading-none">
               Tasks
             </h2>
-            <span className="num text-[11.5px] font-semibold text-[#7C859B] truncate">
+            <span className="num text-[11.5px] font-semibold text-ink-muted truncate">
               {counts.overdue > 0 ? `${counts.overdue} late · ` : ''}
               {counts.doneToday}/{todayTotalForBar} done
             </span>
@@ -548,7 +548,7 @@ const UnifiedTasksTab = ({
                   className={`num h-8 px-3 rounded-full text-[12px] font-semibold whitespace-nowrap inline-flex items-center gap-1 transition-all tap-scale border ${
                     active
                       ? 'bg-[#0B0F19] md:bg-ink text-white md:text-surface border-[#0B0F19] md:border-ink shadow-xs'
-                      : 'bg-white dark:bg-[#141926] md:bg-surface text-[#5B6278] dark:text-[#9CA3B8] border-[#0B0F19]/[0.06] md:border-line hover:text-ink'
+                      : 'bg-white dark:bg-[#141926] md:bg-surface text-[#5B6278] dark:text-ink-muted border-[#0B0F19]/[0.06] md:border-line hover:text-ink'
                   }`}
                 >
                   <span>{h.label}</span>
@@ -556,7 +556,7 @@ const UnifiedTasksTab = ({
                     className={`num text-[10px] font-bold px-1.5 py-[1px] rounded-full leading-none ${
                       active
                         ? 'bg-white/20 text-white md:bg-surface/20 md:text-surface'
-                        : 'bg-[#F1F3F7] dark:bg-white/[0.08] text-[#5B6278] dark:text-[#9CA3B8]'
+                        : 'bg-[#F1F3F7] dark:bg-white/[0.08] text-[#5B6278] dark:text-ink-muted'
                     }`}
                   >
                     {counts[h.id] ?? 0}
@@ -573,13 +573,13 @@ const UnifiedTasksTab = ({
             onSubmit={handleQuickAdd}
             className="flex-1 h-[40px] px-3 rounded-[14px] bg-white dark:bg-[#141926] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] flex items-center gap-2 min-w-0 shadow-[0_1px_2px_rgba(11,15,25,0.03)]"
           >
-            <Plus className="w-4 h-4 text-[#7C859B] shrink-0" />
+            <Plus className="w-4 h-4 text-ink-muted shrink-0" />
             <input
               type="text"
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
               placeholder={horizon === 'today' ? 'Add task for today...' : 'Add a task...'}
-              className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none"
+              className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#0B0F19] dark:text-white placeholder:text-ink-muted outline-none"
             />
             {draftTitle.trim() && (
               <button
@@ -762,12 +762,12 @@ const UnifiedTasksTab = ({
                 <div className="flex items-center justify-between px-1">
                   <span
                     className={`text-[11.5px] font-bold uppercase tracking-[0.07em] ${
-                      section.isOverdue ? 'text-[#EF4444]' : 'text-[#7C859B]'
+                      section.isOverdue ? 'text-[#EF4444]' : 'text-ink-muted'
                     }`}
                   >
                     {section.label}
                   </span>
-                  <span className="num text-[11px] font-semibold text-[#7C859B]">
+                  <span className="num text-[11px] font-semibold text-ink-muted">
                     {section.rows.length}
                   </span>
                 </div>
@@ -804,7 +804,7 @@ const UnifiedTasksTab = ({
                       >
                         <div
                           className={`text-[14.5px] font-semibold leading-snug ${
-                            row.done ? 'line-through text-[#7C859B]' : 'text-[#0B0F19] dark:text-white'
+                            row.done ? 'line-through text-ink-muted' : 'text-[#0B0F19] dark:text-white'
                           }`}
                         >
                           {row.title}
@@ -820,7 +820,7 @@ const UnifiedTasksTab = ({
                           type="button"
                           onClick={() => { Haptics.selection(); setActionRow(row); }}
                           aria-label={`Actions for ${row.title}`}
-                          className="w-7 h-7 rounded-full text-[#7C859B] inline-flex items-center justify-center hover:bg-subtle tap-scale"
+                          className="w-7 h-7 rounded-full text-ink-muted inline-flex items-center justify-center hover:bg-subtle tap-scale"
                         >
                           <MoreHorizontal className="w-4 h-4" />
                         </button>
@@ -964,13 +964,13 @@ const UnifiedTasksTab = ({
       >
         <div className="p-4 pb-6 space-y-3">
           <div className="h-[44px] px-3.5 rounded-[14px] bg-[#F4F5F8] dark:bg-[#0B0F19] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] flex items-center gap-2">
-            <Search className="w-4 h-4 text-[#7C859B] shrink-0" />
+            <Search className="w-4 h-4 text-ink-muted shrink-0" />
             <input
               type="search"
               placeholder="Search tasks by title or tag..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="flex-1 min-w-0 bg-transparent text-[14px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none"
+              className="flex-1 min-w-0 bg-transparent text-[14px] text-[#0B0F19] dark:text-white placeholder:text-ink-muted outline-none"
             />
           </div>
           <div className="grid grid-cols-2 gap-2">

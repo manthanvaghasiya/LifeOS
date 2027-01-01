@@ -3,6 +3,8 @@ const router = express.Router();
 const KhataParty = require('../models/KhataParty');
 const Transaction = require('../models/Transaction');
 const { protect } = require('../middleware/authMiddleware');
+const { withTransaction, isDuplicateKeyError } = require('../utils/dbTx');
+const { toPaise } = require('../utils/money');
 
 const VALID_ENTRY_TYPES = ['receivable', 'payable', 'payment_in', 'payment_out'];
 const VALID_PARTY_TYPES = ['client', 'vendor', 'other'];
@@ -153,13 +155,9 @@ router.delete('/:id', protect, async (req, res) => {
   }
 });
 
-// 5. ADD ENTRY (Credit/Debit or Partial Payment, optionally recording in Finance)
+// 5. ADD ENTRY (Atomic ACID: Khata entry + optional Finance Transaction)
 router.post('/:id/entries', protect, async (req, res) => {
   try {
-    const party = await KhataParty.findById(req.params.id);
-    if (!party) return res.status(404).json({ message: 'Party not found' });
-    if (party.user.toString() !== req.user.id) return res.status(401).json({ message: 'Not authorized' });
-
     const { entryType, amount, date, dueDate, note, recordInFinance, paymentMode, bankAccountName } = req.body;
     if (!VALID_ENTRY_TYPES.includes(entryType)) {
       return res.status(400).json({ message: 'Invalid entry type' });
@@ -173,61 +171,70 @@ router.post('/:id/entries', protect, async (req, res) => {
     const safeMode = paymentMode === 'Cash' ? 'Cash' : 'Bank';
     const safeBank = safeMode === 'Bank' && bankAccountName ? String(bankAccountName).trim().slice(0, 60) : null;
     const cleanNote = typeof note === 'string' ? note.trim().slice(0, 300) : '';
+    const amountPaise = toPaise(numericAmount);
+    const rawIdemKey = req.headers['x-idempotency-key'] || req.body?.clientRequestId || null;
+    const clientRequestId = typeof rawIdemKey === 'string' && rawIdemKey.trim()
+      ? `khata:${rawIdemKey.trim()}`.slice(0, 128)
+      : null;
 
-    let createdTx = null;
-    if (recordInFinance && (entryType === 'payment_in' || entryType === 'payment_out')) {
-      const isIncome = entryType === 'payment_in';
-      createdTx = await Transaction.create({
-        user: req.user.id,
-        title: cleanNote ? `Khata: ${party.name} — ${cleanNote}` : `Khata: ${party.name}`,
+    const result = await withTransaction(async (session) => {
+      // Standardized lock order: KhataParty -> Transaction
+      const party = await KhataParty.findOne({ _id: req.params.id, user: req.user.id }).session(session);
+      if (!party) throw Object.assign(new Error('Party not found'), { status: 404 });
+
+      let createdTx = null;
+      if (recordInFinance && (entryType === 'payment_in' || entryType === 'payment_out')) {
+        const isIncome = entryType === 'payment_in';
+        const [tx] = await Transaction.create(
+          [
+            {
+              user: req.user.id,
+              title: cleanNote ? `Khata: ${party.name} — ${cleanNote}` : `Khata: ${party.name}`,
+              amount: numericAmount,
+              amountPaise,
+              type: isIncome ? 'income' : 'expense',
+              scope: 'business',
+              category: isIncome ? 'Business' : 'Bills',
+              paymentMode: safeMode,
+              bankAccountName: safeBank,
+              date: entryDate,
+              clientRequestId,
+            },
+          ],
+          { session }
+        );
+        createdTx = tx;
+      }
+
+      party.entries.push({
+        entryType,
         amount: numericAmount,
-        type: isIncome ? 'income' : 'expense',
-        scope: 'business',
-        category: isIncome ? 'Business' : 'Bills',
-        paymentMode: safeMode,
-        bankAccountName: safeBank,
+        amountPaise,
         date: entryDate,
-        createdAt: new Date()
+        dueDate: dueDate ? new Date(dueDate) : null,
+        note: cleanNote,
+        paymentMode: createdTx ? safeMode : (paymentMode ? safeMode : null),
+        bankAccountName: safeBank,
+        linkedTransactionId: createdTx ? createdTx._id : null,
       });
-    }
 
-    party.entries.push({
-      entryType,
-      amount: numericAmount,
-      date: entryDate,
-      dueDate: dueDate ? new Date(dueDate) : null,
-      note: cleanNote,
-      paymentMode: createdTx ? safeMode : (paymentMode ? safeMode : null),
-      bankAccountName: createdTx ? safeBank : safeBank,
-      linkedTransactionId: createdTx ? createdTx._id : null
+      await party.save({ session });
+      return { party: formatParty(party), transaction: createdTx };
     });
 
-    await party.save();
-    res.status(201).json({
-      party: formatParty(party),
-      transaction: createdTx
-    });
+    res.status(201).json(result);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (isDuplicateKeyError(err)) {
+      return res.status(409).json({ message: 'Duplicate Khata entry request.' });
+    }
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
-// 6. 1-CLICK SETTLE -> RECORD IN FINANCE
+// 6. 1-CLICK SETTLE -> RECORD IN FINANCE (Atomic ACID)
 router.post('/:id/settle', protect, async (req, res) => {
   try {
-    const party = await KhataParty.findById(req.params.id);
-    if (!party) return res.status(404).json({ message: 'Party not found' });
-    if (party.user.toString() !== req.user.id) return res.status(401).json({ message: 'Not authorized' });
-
-    const current = formatParty(party);
-    const absBalance = Math.round(Math.abs(current.balance) * 100) / 100;
-    if (absBalance <= 0.009) {
-      return res.status(400).json({ message: 'This party is already settled.' });
-    }
-
     const { paymentMode, bankAccountName, date, note, recordInFinance = true } = req.body;
-    const isReceiving = current.balance > 0;
-    const entryType = isReceiving ? 'payment_in' : 'payment_out';
     const settleDate = date ? new Date(date) : new Date();
     const safeMode = paymentMode === 'Cash' ? 'Cash' : 'Bank';
     const safeBank = safeMode === 'Bank' && bankAccountName ? String(bankAccountName).trim().slice(0, 60) : null;
@@ -235,39 +242,60 @@ router.post('/:id/settle', protect, async (req, res) => {
       ? note.trim().slice(0, 300)
       : 'Full settlement';
 
-    let createdTx = null;
-    if (recordInFinance) {
-      createdTx = await Transaction.create({
-        user: req.user.id,
-        title: `Khata Settled: ${party.name}`,
+    const result = await withTransaction(async (session) => {
+      const party = await KhataParty.findOne({ _id: req.params.id, user: req.user.id }).session(session);
+      if (!party) throw Object.assign(new Error('Party not found'), { status: 404 });
+
+      const current = formatParty(party);
+      const absBalance = Math.round(Math.abs(current.balance) * 100) / 100;
+      if (absBalance <= 0.009) {
+        throw Object.assign(new Error('This party is already settled.'), { status: 400 });
+      }
+
+      const isReceiving = current.balance > 0;
+      const entryType = isReceiving ? 'payment_in' : 'payment_out';
+      const amountPaise = toPaise(absBalance);
+
+      let createdTx = null;
+      if (recordInFinance) {
+        const [tx] = await Transaction.create(
+          [
+            {
+              user: req.user.id,
+              title: `Khata Settled: ${party.name}`,
+              amount: absBalance,
+              amountPaise,
+              type: isReceiving ? 'income' : 'expense',
+              scope: 'business',
+              category: isReceiving ? 'Business' : 'Bills',
+              paymentMode: safeMode,
+              bankAccountName: safeBank,
+              date: settleDate,
+            },
+          ],
+          { session }
+        );
+        createdTx = tx;
+      }
+
+      party.entries.push({
+        entryType,
         amount: absBalance,
-        type: isReceiving ? 'income' : 'expense',
-        scope: 'business',
-        category: isReceiving ? 'Business' : 'Bills',
+        amountPaise,
+        date: settleDate,
+        note: cleanNote,
         paymentMode: safeMode,
         bankAccountName: safeBank,
-        date: settleDate,
-        createdAt: new Date()
+        linkedTransactionId: createdTx ? createdTx._id : null,
       });
-    }
 
-    party.entries.push({
-      entryType,
-      amount: absBalance,
-      date: settleDate,
-      note: cleanNote,
-      paymentMode: safeMode,
-      bankAccountName: safeBank,
-      linkedTransactionId: createdTx ? createdTx._id : null
+      await party.save({ session });
+      return { party: formatParty(party), transaction: createdTx };
     });
 
-    await party.save();
-    res.json({
-      party: formatParty(party),
-      transaction: createdTx
-    });
+    res.json(result);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 

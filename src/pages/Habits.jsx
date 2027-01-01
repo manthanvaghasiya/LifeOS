@@ -577,7 +577,7 @@ const Habits = () => {
                   }
                 }}
                 className={`relative min-h-[42px] md:min-h-[44px] rounded-full md:rounded-xl inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors ${
-                  active ? 'text-white md:text-ink' : 'text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-muted'
+                  active ? 'text-white md:text-ink' : 'text-[#6B7280] dark:text-ink-muted md:text-ink-muted'
                 }`}
               >
                 {active && (

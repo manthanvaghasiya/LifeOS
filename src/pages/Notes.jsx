@@ -570,13 +570,13 @@ const Notes = () => {
         {/* Sticky Compact Search Pill + Snap-Scroll Tag Chips */}
         <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] md:top-[56px] z-20 -mx-4 px-4 py-2 bg-[#F5F6FA]/95 dark:bg-[#0F1423]/95 md:bg-canvas/90 backdrop-blur-md space-y-2.5">
           <div className="h-[46px] md:h-11 px-4 rounded-[16px] md:rounded-full bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line focus-within:border-[#5B67F1] flex items-center gap-2 shadow-[0_6px_18px_-8px_rgba(26,33,56,0.08)] md:shadow-xs transition-all">
-            <Search className="w-4 h-4 text-[#8E95A9] shrink-0" />
+            <Search className="w-4 h-4 text-ink-muted shrink-0" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search notes or tags..."
-              className="flex-1 min-w-0 bg-transparent text-[14.5px] text-ink placeholder:text-[#8E95A9] outline-none"
+              className="flex-1 min-w-0 bg-transparent text-[14.5px] text-ink placeholder:text-ink-muted outline-none"
             />
             {searchTerm && (
               <button
@@ -599,7 +599,7 @@ const Notes = () => {
                 className={`snap-start min-h-[36px] md:min-h-[38px] px-3.5 rounded-full text-[12.5px] font-semibold border whitespace-nowrap transition-colors tap-scale ${
                   activeTag === tag
                     ? 'bg-[#5B67F1] md:bg-ink text-white md:text-surface border-[#5B67F1] md:border-ink shadow-[0_6px_16px_-4px_rgba(91,103,241,0.4)] md:shadow-none'
-                    : 'bg-white dark:bg-[#1A2138] md:bg-surface text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-secondary border-[#EEF0F6] dark:border-[#28324E] md:border-line'
+                    : 'bg-white dark:bg-[#1A2138] md:bg-surface text-[#6B7280] dark:text-ink-muted md:text-ink-secondary border-[#EEF0F6] dark:border-[#28324E] md:border-line'
                 }`}
               >
                 {tag === 'All' || tag === 'Pinned' ? tag : `#${tag}`}
@@ -634,7 +634,7 @@ const Notes = () => {
                     )}
                   </div>
                   {note.content && (
-                    <p className="text-[12.5px] md:text-[13px] text-[#6B7280] dark:text-[#9CA3B8] md:text-ink-secondary line-clamp-1 md:line-clamp-2 leading-relaxed">
+                    <p className="text-[12.5px] md:text-[13px] text-[#6B7280] dark:text-ink-muted md:text-ink-secondary line-clamp-1 md:line-clamp-2 leading-relaxed">
                       {note.content}
                     </p>
                   )}
@@ -646,7 +646,7 @@ const Notes = () => {
                         </span>
                       ))}
                     </div>
-                    <span className="num text-[11px] font-medium text-[#8E95A9] shrink-0">
+                    <span className="num text-[11px] font-medium text-ink-muted shrink-0">
                       {formatRelativeDate(note.updatedAt || note.createdAt)}
                     </span>
                   </div>

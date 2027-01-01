@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, TrendingUp, Briefcase, CalendarCheck,
   ClipboardList, Target, Activity, StickyNote, FolderKanban,
-  Settings, Search, Sun, Moon, Bell, Plus, Eye, EyeOff,
+  Settings, Search, Sun, Moon, Bell, Plus, Eye, EyeOff, Mic,
   LayoutGrid, Grid3x3, BarChart3, Receipt, BookOpen, Repeat, Coins, CheckSquare,
   User, LogOut, Sparkles
 } from 'lucide-react';
@@ -61,6 +61,7 @@ const TOPBAR_SUBTABS = [
       { id: 'sips', label: 'SIPs', icon: Repeat, to: '/assets?tab=sips' },
       { id: 'metals', label: 'Metals', icon: Coins, to: '/assets?tab=metals' },
       { id: 'ipos', label: 'IPOs', icon: TrendingUp, to: '/assets?tab=ipos' },
+      { id: 'simulator', label: 'Simulator', icon: Sparkles, to: '/assets?tab=simulator' },
     ],
   },
   {
@@ -247,8 +248,8 @@ const DesktopShell = ({ onQuickAdd }) => {
       <header
         className={`hidden lg:flex items-center justify-between gap-4 fixed top-0 left-0 right-0 z-40 h-16 px-5 xl:px-7 backdrop-blur-2xl border-b transition-[background-color,border-color,box-shadow] duration-200 print:hidden ${
           scrolled
-            ? 'bg-white/75 dark:bg-[#0D1321]/78 border-white/80 dark:border-white/[0.08] shadow-[0_10px_30px_-14px_rgba(30,58,138,0.18)]'
-            : 'bg-white/55 dark:bg-[#0D1321]/55 border-white/55 dark:border-white/[0.05]'
+            ? 'bg-white/85 dark:bg-[#0B0F19]/85 border-slate-200/80 dark:border-white/10 shadow-[0_10px_30px_-14px_rgba(30,58,138,0.18)] dark:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.65)]'
+            : 'bg-white/65 dark:bg-[#0B0F19]/70 border-slate-200/50 dark:border-white/[0.06]'
         }`}
       >
         {/* Left Zone: Brand Logo + Inline Module Sub-Tabs / Workspace Links */}
@@ -285,7 +286,7 @@ const DesktopShell = ({ onQuickAdd }) => {
                     aria-current={active ? 'page' : undefined}
                     className={`relative h-8 px-2.5 xl:px-3 rounded-xl inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${active
                       ? 'text-ink font-semibold bg-surface border border-line/80 shadow-xs'
-                      : 'text-ink-muted font-medium hover:text-ink hover:bg-subtle/70'
+                      : 'text-ink-secondary font-medium hover:text-ink hover:bg-subtle/80'
                       }`}
                   >
                     <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-accent' : ''}`} />
@@ -308,7 +309,7 @@ const DesktopShell = ({ onQuickAdd }) => {
                     aria-current={active ? 'page' : undefined}
                     className={`h-8 px-2.5 xl:px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${active
                       ? 'text-ink font-semibold bg-surface/90 border border-line/70 shadow-xs'
-                      : 'text-ink-muted font-medium hover:text-ink hover:bg-subtle/70'
+                      : 'text-ink-secondary font-medium hover:text-ink hover:bg-subtle/80'
                       }`}
                   >
                     <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-accent' : ''}`} />
@@ -387,6 +388,17 @@ const DesktopShell = ({ onQuickAdd }) => {
           </div>
 
           <OfflineSyncPill variant="inline" />
+
+          {/* Jarvis Hands-Free Voice Orb Trigger (Alt+J) */}
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('lifeos-open-jarvis'))}
+            aria-label="Open Jarvis Hands-Free Voice Mode"
+            title="Jarvis Voice Mode (Alt+J)"
+            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#5B67F1] to-[#0EA5E9] text-white inline-flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(91,103,241,0.55)] hover:opacity-95 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Mic className="w-4 h-4" strokeWidth={2.2} />
+          </button>
 
           {/* Reminders / Bell */}
           {/* Global Hide/Show Amounts Privacy Toggle (Laptop & Desktop) */}
@@ -604,7 +616,7 @@ const DesktopShell = ({ onQuickAdd }) => {
                   </Link>
 
                   {/* Hover Tooltip with Keyboard Chord */}
-                  <div className="pointer-events-none opacity-0 group-hover/item:opacity-100 translate-x-1 group-hover/item:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-50 flex items-center gap-2 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-[#141522] text-white text-[11.5px] font-medium shadow-popover">
+                  <div className="pointer-events-none opacity-0 group-hover/item:opacity-100 translate-x-1 group-hover/item:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-50 flex items-center gap-2 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-[#141522] border border-white/10 text-white text-[11.5px] font-medium shadow-popover">
                     <span>{item.label}</span>
                     <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-[9.5px] font-semibold text-white/90 tracking-wide">
                       {item.shortcut}

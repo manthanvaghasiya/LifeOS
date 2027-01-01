@@ -79,7 +79,8 @@ const RecurringItemSchema = new mongoose.Schema({
   // Tracks which month ("YYYY-MM") was most recently confirmed & logged to Finance
   lastLoggedMonth: {
     type: String,
-    default: ''
+    default: '',
+    match: /^(\d{4}-(0[1-9]|1[0-2]))?$/
   },
   notes: {
     type: String,
@@ -87,8 +88,9 @@ const RecurringItemSchema = new mongoose.Schema({
     trim: true,
     maxlength: 300
   }
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 
 RecurringItemSchema.index({ user: 1, kind: 1, isActive: 1, dayOfMonth: 1 });
+RecurringItemSchema.index({ user: 1, linkedAssetId: 1 }, { partialFilterExpression: { linkedAssetId: { $type: 'objectId' } } });
 
 module.exports = mongoose.model('RecurringItem', RecurringItemSchema);

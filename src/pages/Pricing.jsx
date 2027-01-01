@@ -79,7 +79,7 @@ const Pricing = () => {
   const [openFaq, setOpenFaq] = useState(0);
 
   return (
-    <div className="min-h-screen bg-canvas text-ink transition-colors duration-200">
+    <div className="min-h-[100dvh] bg-canvas text-ink transition-colors duration-200">
       <PublicNavbar />
 
       <main className="pt-32 pb-24 px-5 sm:px-6 lg:px-8">

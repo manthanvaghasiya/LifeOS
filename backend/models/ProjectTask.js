@@ -64,5 +64,8 @@ const ProjectTaskSchema = new mongoose.Schema(
 );
 
 ProjectTaskSchema.index({ user: 1, project: 1, isCompleted: 1, dueDate: 1 });
+ProjectTaskSchema.index({ user: 1, phase: 1 }, { partialFilterExpression: { phase: { $type: 'objectId' } } });
+ProjectTaskSchema.index({ user: 1, vendor: 1 }, { partialFilterExpression: { vendor: { $type: 'objectId' } } });
+ProjectTaskSchema.index({ user: 1, linkedTaskId: 1 }, { partialFilterExpression: { linkedTaskId: { $type: 'objectId' } } });
 
 module.exports = mongoose.model('ProjectTask', ProjectTaskSchema);

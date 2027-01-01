@@ -707,19 +707,22 @@ router.post('/recategorize-other', protect, async (req, res) => {
       if (updates.length === 0) {
         return res.status(400).json({ message: 'No updates selected.' });
       }
-      let updatedCount = 0;
+      const ops = [];
       for (const u of updates.slice(0, 100)) {
         const id = String(u?.id || '');
         const category = String(u?.category || '').trim().slice(0, 60);
         const scope = u?.scope === 'business' ? 'business' : 'personal';
         if (!id || !category) continue;
-        const r = await Transaction.updateOne(
-          { _id: id, user: req.user.id },
-          { $set: { category, scope } }
-        );
-        if (r.modifiedCount > 0) updatedCount += 1;
+        ops.push({
+          updateOne: {
+            filter: { _id: id, user: req.user.id },
+            update: { $set: { category, scope } },
+          },
+        });
       }
-      const transactions = await Transaction.find({ user: req.user.id }).sort({ date: -1 });
+      const bulkRes = ops.length > 0 ? await Transaction.bulkWrite(ops, { ordered: false }) : { modifiedCount: 0 };
+      const updatedCount = bulkRes.modifiedCount || 0;
+      const transactions = await Transaction.find({ user: req.user.id, deletedAt: null }).sort({ date: -1 });
       return res.json({ updatedCount, transactions });
     }
 

@@ -10,7 +10,7 @@ export const BENTO_CHART_COLORS = [
 ];
 
 export const CHART_AXIS_TICK = {
-  fill: '#8E94A8',
+  fill: 'var(--text-muted)',
   fontSize: 11,
   fontWeight: 500,
 };

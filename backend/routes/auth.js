@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { protect } = require('../middleware/authMiddleware');
 const { sendAccessRequestEmail } = require('../services/emailService');
+const { escapeHtml, getTrustedBaseUrl } = require('../utils/security');
 
 const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'manthanvaghasiya07@gmail.com').toLowerCase().trim();
 const MAX_PIN_ATTEMPTS = 5;
@@ -99,10 +100,8 @@ router.post('/register', async (req, res) => {
       return res.status(201).json(buildUserResponse(user, generateToken(user._id)));
     }
 
-    // Build signed 1-click email Approve/Decline URLs pointing to this backend
-    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
-    const host = req.headers['x-forwarded-host'] || req.get('host');
-    const baseUrl = `${proto}://${host}`;
+    // Build signed 1-click email Approve/Decline URLs strictly from trusted base URL (blocks Host-Header poisoning)
+    const baseUrl = getTrustedBaseUrl(req);
     const approveToken = generateApprovalToken(user._id, 'approve');
     const rejectToken = generateApprovalToken(user._id, 'reject');
 
@@ -154,8 +153,8 @@ router.get('/approve-request', async (req, res) => {
       <html><body style="font-family:system-ui,sans-serif;background:#f5f6fa;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
         <div style="background:#fff;padding:32px;border-radius:18px;max-width:420px;text-align:center;box-shadow:0 12px 30px rgba(15,23,42,.08);">
           <div style="width:52px;height:52px;border-radius:999px;background:${color}1f;color:${color};display:inline-flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;">${payload.action === 'approve' ? '✓' : '✕'}</div>
-          <h2 style="margin:14px 0 6px;color:#0f172a;">Access ${label}</h2>
-          <p style="margin:0;color:#475569;font-size:14px;"><strong>${user.name}</strong> (${user.email}) has been marked as <strong>${label}</strong>.</p>
+          <h2 style="margin:14px 0 6px;color:#0f172a;">Access ${escapeHtml(label)}</h2>
+          <p style="margin:0;color:#475569;font-size:14px;"><strong>${escapeHtml(user.name)}</strong> (${escapeHtml(user.email)}) has been marked as <strong>${escapeHtml(label)}</strong>.</p>
         </div>
       </body></html>
     `);
@@ -309,7 +308,7 @@ router.put('/pin/preferences', protect, async (req, res) => {
   }
 });
 
-// @desc    Disable personal App Lock PIN
+// @desc    Disable personal App Lock PIN (rate-limited by appPinFailedAttempts to block brute-force)
 // @route   POST /api/auth/pin/disable
 router.post('/pin/disable', protect, async (req, res) => {
   try {
@@ -318,10 +317,27 @@ router.post('/pin/disable', protect, async (req, res) => {
     if (!user) return res.status(404).json({ message: 'User not found' });
 
     let verified = false;
-    if (currentPin && user.appPinHash) {
-      verified = await bcrypt.compare(String(currentPin), user.appPinHash);
-    } else if (password && user.password) {
+    if (password && user.password) {
       verified = await bcrypt.compare(String(password), user.password);
+    } else if (currentPin && user.appPinHash) {
+      if ((user.appPinFailedAttempts || 0) >= MAX_PIN_ATTEMPTS) {
+        return res.status(423).json({
+          forcePasswordLogin: true,
+          message: 'Too many wrong PIN attempts. Disable using your account password.',
+        });
+      }
+      verified = await bcrypt.compare(String(currentPin), user.appPinHash);
+      if (!verified) {
+        user.appPinFailedAttempts = (user.appPinFailedAttempts || 0) + 1;
+        await user.save();
+        const remaining = Math.max(0, MAX_PIN_ATTEMPTS - user.appPinFailedAttempts);
+        return res.status(remaining === 0 ? 423 : 400).json({
+          remainingAttempts: remaining,
+          message: remaining === 0
+            ? 'PIN locked after too many wrong attempts. Use your password.'
+            : `Incorrect PIN. ${remaining} attempt${remaining === 1 ? '' : 's'} left.`,
+        });
+      }
     }
     if (!verified) {
       return res.status(400).json({ message: 'Incorrect PIN or password.' });
@@ -330,6 +346,7 @@ router.post('/pin/disable', protect, async (req, res) => {
     user.appPinHash = '';
     user.appPinEnabled = false;
     user.appPinFailedAttempts = 0;
+    user.appPinLockedUntil = null;
     await user.save();
 
     res.json({ hasPin: false, message: 'App Lock PIN disabled.' });

@@ -263,7 +263,7 @@ const MobileHealthView = ({
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
       >
         <div className="min-w-0">
-          <div className="num text-[11px] font-semibold tracking-[0.09em] uppercase text-[#7C859B]">
+          <div className="num text-[11px] font-semibold tracking-[0.09em] uppercase text-ink-muted">
             {formatShortLabel(selectedDate, todayKey)} · Health
           </div>
           <h1 className="text-[23px] font-bold tracking-[-0.035em] text-[#0B0F19] dark:text-white leading-tight">
@@ -375,7 +375,7 @@ const MobileHealthView = ({
                 type="button"
                 onClick={() => { Haptics.selection(); setTab(t.id); }}
                 className={`relative h-9 rounded-full text-[12px] font-semibold transition-colors ${
-                  active ? 'text-white dark:text-[#0B0F19]' : 'text-[#7C859B]'
+                  active ? 'text-white dark:text-[#0B0F19]' : 'text-ink-muted'
                 }`}
               >
                 {active && (
@@ -403,13 +403,13 @@ const MobileHealthView = ({
                   <span className="w-8 h-8 rounded-xl bg-[#F1F3F7] dark:bg-white/[0.08] text-sky-500 inline-flex items-center justify-center">
                     <Droplets className="w-4 h-4" />
                   </span>
-                  <span className="num text-[11px] font-bold text-[#7C859B]">{waterPct}%</span>
+                  <span className="num text-[11px] font-bold text-ink-muted">{waterPct}%</span>
                 </div>
                 <div>
                   <div className="num text-[21px] font-extrabold tracking-[-0.03em] text-[#0B0F19] dark:text-white leading-none">
                     {formatLiters(waterMl)}
                   </div>
-                  <div className="num text-[11px] text-[#7C859B] mt-1">
+                  <div className="num text-[11px] text-ink-muted mt-1">
                     {Math.round(waterMl / 250)} glasses · {formatLiters(waterGoalMl)}
                   </div>
                 </div>
@@ -429,7 +429,7 @@ const MobileHealthView = ({
                       type="button"
                       onClick={() => bump('waterMl', -250)}
                       aria-label="Undo 250ml"
-                      className="w-8 h-8 rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-[#7C859B] inline-flex items-center justify-center tap-scale"
+                      className="w-8 h-8 rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-ink-muted inline-flex items-center justify-center tap-scale"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
@@ -443,13 +443,13 @@ const MobileHealthView = ({
                   <span className="w-8 h-8 rounded-xl bg-[#F1F3F7] dark:bg-white/[0.08] text-violet-500 inline-flex items-center justify-center">
                     <Moon className="w-4 h-4" />
                   </span>
-                  <span className="num text-[11px] font-bold text-[#7C859B]">{sleepPct}%</span>
+                  <span className="num text-[11px] font-bold text-ink-muted">{sleepPct}%</span>
                 </div>
                 <button type="button" onClick={() => onOpenModal('sleep')} className="text-left">
                   <div className="num text-[21px] font-extrabold tracking-[-0.03em] text-[#0B0F19] dark:text-white leading-none">
                     {sleepHours > 0 ? `${sleepHours}h` : '—'}
                   </div>
-                  <div className="num text-[11px] text-[#7C859B] mt-1 truncate">
+                  <div className="num text-[11px] text-ink-muted mt-1 truncate">
                     {todayData.bedTime && todayData.wakeTime
                       ? `${todayData.bedTime}–${todayData.wakeTime}`
                       : `Goal ${sleepGoalHours}h`}
@@ -473,7 +473,7 @@ const MobileHealthView = ({
                   <span className="w-8 h-8 rounded-xl bg-[#F1F3F7] dark:bg-white/[0.08] text-emerald-500 inline-flex items-center justify-center">
                     <Footprints className="w-4 h-4" />
                   </span>
-                  <span className="num text-[11px] font-bold text-[#7C859B]">
+                  <span className="num text-[11px] font-bold text-ink-muted">
                     {todayData.distanceKm != null ? Number(todayData.distanceKm).toFixed(2) : stepsToKm(totalSteps)} km
                   </span>
                 </div>
@@ -481,7 +481,7 @@ const MobileHealthView = ({
                   <div className="num text-[21px] font-extrabold tracking-[-0.03em] text-[#0B0F19] dark:text-white leading-none">
                     {totalSteps.toLocaleString('en-IN')}
                   </div>
-                  <div className="num text-[11px] text-[#7C859B] mt-1">
+                  <div className="num text-[11px] text-ink-muted mt-1">
                     Goal {(dailyStepGoal / 1000).toFixed(0)}k steps
                   </div>
                 </div>
@@ -506,7 +506,7 @@ const MobileHealthView = ({
                   <button
                     type="button"
                     onClick={() => onOpenModal('weight')}
-                    className="num inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7C859B]"
+                    className="num inline-flex items-center gap-0.5 text-[11px] font-bold text-ink-muted"
                   >
                     <Scale className="w-3 h-3" />
                     {weightVal ? `${weightVal}kg` : 'Wt'}
@@ -516,7 +516,7 @@ const MobileHealthView = ({
                   <div className="num text-[21px] font-extrabold tracking-[-0.03em] text-[#0B0F19] dark:text-white leading-none">
                     {workoutDuration}m
                   </div>
-                  <div className="num text-[11px] text-[#7C859B] mt-1">
+                  <div className="num text-[11px] text-ink-muted mt-1">
                     {workouts.length} session{workouts.length === 1 ? '' : 's'} · {workoutGoalMin}m
                   </div>
                 </div>
@@ -536,7 +536,7 @@ const MobileHealthView = ({
             {/* 1-Tap Mood Strip */}
             <div className={`${CARD_CLS} p-4 space-y-2.5`}>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7C859B]">
+                <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-ink-muted">
                   How are you feeling?
                 </span>
                 <button
@@ -559,7 +559,7 @@ const MobileHealthView = ({
                       className={`py-2 rounded-2xl flex flex-col items-center gap-0.5 border transition-all tap-scale ${
                         active
                           ? 'bg-[#0B0F19] dark:bg-white text-white dark:text-[#0B0F19] border-[#0B0F19] dark:border-white'
-                          : 'bg-[#F4F5F8] dark:bg-white/[0.05] text-[#5B6278] dark:text-[#9CA3B8] border-transparent'
+                          : 'bg-[#F4F5F8] dark:bg-white/[0.05] text-[#5B6278] dark:text-ink-muted border-transparent'
                       }`}
                     >
                       <span className="text-[19px] leading-none">{m.emoji}</span>
@@ -584,12 +584,12 @@ const MobileHealthView = ({
                   <div className="text-[13.5px] font-bold text-[#0B0F19] dark:text-white truncate">
                     Supplements &amp; Medicine
                   </div>
-                  <div className="num text-[11.5px] text-[#7C859B]">
+                  <div className="num text-[11.5px] text-ink-muted">
                     {supplements.length > 0 ? `${takenCount} of ${supplements.length} taken today` : 'Tap to add your daily checklist'}
                   </div>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
+              <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
             </button>
           </div>
         )}
@@ -618,9 +618,9 @@ const MobileHealthView = ({
             <div className={`${CARD_CLS} overflow-hidden divide-y divide-[#0B0F19]/[0.05] dark:divide-white/[0.06]`}>
               {workouts.length === 0 ? (
                 <div className="p-7 text-center">
-                  <Dumbbell className="w-7 h-7 text-[#7C859B] mx-auto mb-2 opacity-60" />
+                  <Dumbbell className="w-7 h-7 text-ink-muted mx-auto mb-2 opacity-60" />
                   <p className="text-[13.5px] font-bold text-[#0B0F19] dark:text-white">No workouts today</p>
-                  <p className="text-[12px] text-[#7C859B] mt-0.5">Tap a quick preset above or log a custom session.</p>
+                  <p className="text-[12px] text-ink-muted mt-0.5">Tap a quick preset above or log a custom session.</p>
                 </div>
               ) : (
                 workouts.map((w, idx) => (
@@ -629,7 +629,7 @@ const MobileHealthView = ({
                       <div className="text-[14px] font-semibold text-[#0B0F19] dark:text-white truncate">
                         {w.title || w.type}
                       </div>
-                      <div className="num text-[11.5px] text-[#7C859B] inline-flex items-center gap-1 mt-0.5">
+                      <div className="num text-[11.5px] text-ink-muted inline-flex items-center gap-1 mt-0.5">
                         <Clock className="w-3 h-3" />
                         {w.durationMin} min · {w.type} · {w.intensity}
                       </div>
@@ -638,7 +638,7 @@ const MobileHealthView = ({
                       type="button"
                       onClick={() => onSave({ workouts: workouts.filter((_, i) => i !== idx) })}
                       aria-label="Remove workout"
-                      className="w-8 h-8 rounded-full text-[#7C859B] hover:text-rose-500 inline-flex items-center justify-center tap-scale"
+                      className="w-8 h-8 rounded-full text-ink-muted hover:text-rose-500 inline-flex items-center justify-center tap-scale"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -655,7 +655,7 @@ const MobileHealthView = ({
               <Plus className="w-4 h-4" /> Log Custom Workout
             </button>
 
-            <div className="px-4 py-3 rounded-2xl bg-white/70 dark:bg-[#141926] border border-[#0B0F19]/[0.05] dark:border-white/[0.06] flex items-center gap-2.5 text-[11.5px] text-[#7C859B]">
+            <div className="px-4 py-3 rounded-2xl bg-white/70 dark:bg-[#141926] border border-[#0B0F19]/[0.05] dark:border-white/[0.06] flex items-center gap-2.5 text-[11.5px] text-ink-muted">
               <Smartphone className="w-4 h-4 text-[#0B0F19] dark:text-white shrink-0" />
               <span><strong>Health Connect Ready</strong> — Android steps &amp; sleep auto-sync coming soon.</span>
             </div>
@@ -666,7 +666,7 @@ const MobileHealthView = ({
         {tab === 'recovery' && (
           <div className="space-y-3.5">
             <div className={`${CARD_CLS} p-4 space-y-3.5`}>
-              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7C859B]">
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-ink-muted">
                 Energy &amp; Stress (1–5)
               </div>
               {[
@@ -684,7 +684,7 @@ const MobileHealthView = ({
                         className={`num w-8 h-8 rounded-xl text-[12px] font-bold border tap-scale ${
                           s.val === n
                             ? s.activeCls
-                            : 'bg-[#F4F5F8] dark:bg-white/[0.06] border-transparent text-[#7C859B]'
+                            : 'bg-[#F4F5F8] dark:bg-white/[0.06] border-transparent text-ink-muted'
                         }`}
                       >
                         {n}
@@ -700,7 +700,7 @@ const MobileHealthView = ({
                   placeholder="Body note (headache, stiffness...)"
                   value={noteDraft}
                   onChange={(e) => setNoteDraft(e.target.value)}
-                  className="flex-1 min-w-0 h-10 px-3.5 rounded-2xl bg-[#F4F5F8] dark:bg-white/[0.06] text-[13.5px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none"
+                  className="flex-1 min-w-0 h-10 px-3.5 rounded-2xl bg-[#F4F5F8] dark:bg-white/[0.06] text-[13.5px] text-[#0B0F19] dark:text-white placeholder:text-ink-muted outline-none"
                 />
                 <button
                   type="button"
@@ -715,7 +715,7 @@ const MobileHealthView = ({
             <div className={`${CARD_CLS} overflow-hidden`}>
               <div className="px-4 py-3 border-b border-[#0B0F19]/[0.05] dark:border-white/[0.06] flex items-center justify-between">
                 <span className="text-[13.5px] font-bold text-[#0B0F19] dark:text-white">Supplements</span>
-                <span className="num text-[11.5px] font-semibold text-[#7C859B]">{takenCount}/{supplements.length}</span>
+                <span className="num text-[11.5px] font-semibold text-ink-muted">{takenCount}/{supplements.length}</span>
               </div>
               <div className="divide-y divide-[#0B0F19]/[0.05] dark:divide-white/[0.06]">
                 {supplements.map((s, idx) => (
@@ -735,15 +735,15 @@ const MobileHealthView = ({
                       >
                         {s.taken && <Check className="w-3 h-3" strokeWidth={3} />}
                       </span>
-                      <span className={`text-[14px] font-semibold truncate ${s.taken ? 'line-through text-[#7C859B]' : 'text-[#0B0F19] dark:text-white'}`}>
+                      <span className={`text-[14px] font-semibold truncate ${s.taken ? 'line-through text-ink-muted' : 'text-[#0B0F19] dark:text-white'}`}>
                         {s.name}
                       </span>
-                      {s.time && <span className="num text-[11px] text-[#7C859B] shrink-0">{s.time}</span>}
+                      {s.time && <span className="num text-[11px] text-ink-muted shrink-0">{s.time}</span>}
                     </button>
                     <button
                       type="button"
                       onClick={() => onSave({ supplements: supplements.filter((_, i) => i !== idx) })}
-                      className="w-7 h-7 rounded-full text-[#7C859B] inline-flex items-center justify-center"
+                      className="w-7 h-7 rounded-full text-ink-muted inline-flex items-center justify-center"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -756,14 +756,14 @@ const MobileHealthView = ({
                   placeholder="Vitamin D3, Creatine..."
                   value={suppName}
                   onChange={(e) => setSuppName(e.target.value)}
-                  className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#F4F5F8] dark:bg-white/[0.06] text-[13px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none"
+                  className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#F4F5F8] dark:bg-white/[0.06] text-[13px] text-[#0B0F19] dark:text-white placeholder:text-ink-muted outline-none"
                 />
                 <input
                   type="text"
                   placeholder="9 AM"
                   value={suppTime}
                   onChange={(e) => setSuppTime(e.target.value)}
-                  className="num w-16 h-10 px-2 rounded-xl bg-[#F4F5F8] dark:bg-white/[0.06] text-[12px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none"
+                  className="num w-16 h-10 px-2 rounded-xl bg-[#F4F5F8] dark:bg-white/[0.06] text-[12px] text-[#0B0F19] dark:text-white placeholder:text-ink-muted outline-none"
                 />
                 <button
                   type="submit"
@@ -776,7 +776,7 @@ const MobileHealthView = ({
 
             <HealthAutomationCard compact todayData={todayData} onRefresh={onRefresh} />
 
-            <div className="px-4 py-3 rounded-2xl bg-white/70 dark:bg-[#141926] border border-[#0B0F19]/[0.05] dark:border-white/[0.06] flex items-center gap-2 text-[11.5px] text-[#7C859B]">
+            <div className="px-4 py-3 rounded-2xl bg-white/70 dark:bg-[#141926] border border-[#0B0F19]/[0.05] dark:border-white/[0.06] flex items-center gap-2 text-[11.5px] text-ink-muted">
               <Sparkles className="w-3.5 h-3.5 text-[#5B67F1] shrink-0" />
               <span>AI Food &amp; Nutrition Checker coming in a future update.</span>
             </div>
@@ -797,7 +797,7 @@ const MobileHealthView = ({
                       className={`h-7 px-2.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap ${
                         chartMetric === m.id
                           ? 'bg-[#0B0F19] dark:bg-white text-white dark:text-[#0B0F19]'
-                          : 'bg-[#F4F5F8] dark:bg-white/[0.06] text-[#7C859B]'
+                          : 'bg-[#F4F5F8] dark:bg-white/[0.06] text-ink-muted'
                       }`}
                     >
                       {m.label}
@@ -811,7 +811,7 @@ const MobileHealthView = ({
                       type="button"
                       onClick={() => { Haptics.selection(); setHistoryDays(d); }}
                       className={`num h-6 px-1.5 rounded-md text-[10.5px] font-bold ${
-                        historyDays === d ? 'bg-white dark:bg-[#1E2538] text-[#0B0F19] dark:text-white shadow-xs' : 'text-[#7C859B]'
+                        historyDays === d ? 'bg-white dark:bg-[#1E2538] text-[#0B0F19] dark:text-white shadow-xs' : 'text-ink-muted'
                       }`}
                     >
                       {d}d
@@ -830,8 +830,8 @@ const MobileHealthView = ({
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="rgba(124,133,155,0.18)" />
-                    <XAxis dataKey="displayDate" axisLine={false} tickLine={false} tick={{ fill: '#7C859B', fontSize: 10 }} minTickGap={16} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#7C859B', fontSize: 10 }} />
+                    <XAxis dataKey="displayDate" axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 10 }} minTickGap={16} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
                     <Tooltip content={<DarkChartTooltip fmt={activeMetric.fmt} />} />
                     {refGoal && <ReferenceLine y={refGoal} stroke={activeMetric.color} strokeDasharray="4 4" strokeOpacity={0.5} />}
                     <Area
@@ -857,7 +857,7 @@ const MobileHealthView = ({
                 { label: 'Hydrated Days', value: `${prs.hydratedDays}/${prs.loggedDays || 0}` },
               ].map((pr) => (
                 <div key={pr.label} className={`${CARD_CLS} px-4 py-3`}>
-                  <div className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#7C859B]">
+                  <div className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-ink-muted">
                     <Trophy className="w-3 h-3 text-amber-500" /> {pr.label}
                   </div>
                   <div className="num text-[17px] font-extrabold text-[#0B0F19] dark:text-white mt-0.5">{pr.value}</div>
@@ -882,11 +882,11 @@ const MobileHealthView = ({
                         <div className="text-[13.5px] font-bold text-[#0B0F19] dark:text-white">
                           {formatShortLabel(rowKey, todayKey)} {mood ? mood.emoji : ''}
                         </div>
-                        <div className="num text-[11px] text-[#7C859B] mt-0.5">
+                        <div className="num text-[11px] text-ink-muted mt-0.5">
                           {row.waterMl ? formatLiters(row.waterMl) : '—'} · {row.sleepHours ? `${row.sleepHours}h` : '—'} · {row.totalSteps ? Number(row.totalSteps).toLocaleString('en-IN') : '—'} steps
                         </div>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
+                      <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
                     </button>
                   );
                 })}
@@ -913,7 +913,7 @@ const MobileHealthView = ({
                 className={`h-9 px-3.5 rounded-full text-[12.5px] font-semibold ${
                   wType === t
                     ? 'bg-[#0B0F19] dark:bg-white text-white dark:text-[#0B0F19]'
-                    : 'bg-[#F4F5F8] dark:bg-white/[0.06] text-[#5B6278] dark:text-[#9CA3B8]'
+                    : 'bg-[#F4F5F8] dark:bg-white/[0.06] text-[#5B6278] dark:text-ink-muted'
                 }`}
               >
                 {t}
@@ -926,7 +926,7 @@ const MobileHealthView = ({
             placeholder="Session title (e.g. Morning Walk)"
             value={wTitle}
             onChange={(e) => setWTitle(e.target.value)}
-            className="w-full h-12 px-4 rounded-2xl bg-[#F4F5F8] dark:bg-white/[0.06] text-[14.5px] text-[#0B0F19] dark:text-white placeholder:text-[#7C859B] outline-none"
+            className="w-full h-12 px-4 rounded-2xl bg-[#F4F5F8] dark:bg-white/[0.06] text-[14.5px] text-[#0B0F19] dark:text-white placeholder:text-ink-muted outline-none"
           />
 
           <div className="grid grid-cols-2 gap-3">

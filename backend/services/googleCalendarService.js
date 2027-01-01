@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 
+const { fetchWithTimeout } = require('../utils/httpClient');
+
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const GOOGLE_REVOKE_ENDPOINT = 'https://oauth2.googleapis.com/revoke';
@@ -122,17 +124,21 @@ const buildAuthUrl = ({ redirectUri, state }) => {
 // 3. Token exchange, refresh, userinfo & revoke
 // -----------------------------------------------------------------------------
 const exchangeCodeForTokens = async ({ code, redirectUri }) => {
-  const res = await fetch(GOOGLE_TOKEN_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      code,
-      client_id: process.env.GOOGLE_CLIENT_ID,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET,
-      redirect_uri: redirectUri,
-      grant_type: 'authorization_code',
-    }),
-  });
+  const res = await fetchWithTimeout(
+    GOOGLE_TOKEN_ENDPOINT,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+      }),
+    },
+    { timeoutMs: 10000, retries: 1 }
+  );
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.error_description || data.error || 'Failed to exchange authorization code');
@@ -141,9 +147,11 @@ const exchangeCodeForTokens = async ({ code, redirectUri }) => {
 };
 
 const fetchGoogleUserInfo = async (accessToken) => {
-  const res = await fetch(GOOGLE_USERINFO_ENDPOINT, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await fetchWithTimeout(
+    GOOGLE_USERINFO_ENDPOINT,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { timeoutMs: 6000, retries: 1 }
+  );
   if (!res.ok) return {};
   return res.json();
 };
@@ -151,7 +159,11 @@ const fetchGoogleUserInfo = async (accessToken) => {
 const revokeGoogleToken = async (token) => {
   if (!token) return;
   try {
-    await fetch(`${GOOGLE_REVOKE_ENDPOINT}?token=${encodeURIComponent(token)}`, { method: 'POST' });
+    await fetchWithTimeout(
+      `${GOOGLE_REVOKE_ENDPOINT}?token=${encodeURIComponent(token)}`,
+      { method: 'POST' },
+      { timeoutMs: 5000, retries: 0 }
+    );
   } catch {
     // Non-blocking on disconnect
   }
@@ -169,16 +181,20 @@ const getValidAccessToken = async (connection) => {
     throw new Error('Google Calendar session expired. Please reconnect your Google account.');
   }
 
-  const res = await fetch(GOOGLE_TOKEN_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET,
-      refresh_token: refreshToken,
-      grant_type: 'refresh_token',
-    }),
-  });
+  const res = await fetchWithTimeout(
+    GOOGLE_TOKEN_ENDPOINT,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        refresh_token: refreshToken,
+        grant_type: 'refresh_token',
+      }),
+    },
+    { timeoutMs: 10000, retries: 1 }
+  );
   const data = await res.json();
   if (!res.ok || !data.access_token) {
     connection.lastSyncError = data.error_description || 'Token refresh failed. Please reconnect.';
@@ -198,14 +214,18 @@ const getValidAccessToken = async (connection) => {
 
 const googleFetch = async (connection, pathAndQuery, options = {}) => {
   const accessToken = await getValidAccessToken(connection);
-  const res = await fetch(`${GOOGLE_CALENDAR_BASE}${pathAndQuery}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
+  const res = await fetchWithTimeout(
+    `${GOOGLE_CALENDAR_BASE}${pathAndQuery}`,
+    {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
     },
-  });
+    { timeoutMs: 9000, retries: options.method && options.method !== 'GET' ? 0 : 1 }
+  );
 
   if (res.status === 204) return null;
   const text = await res.text();

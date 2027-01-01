@@ -12,8 +12,11 @@ import { ToastProvider, useToast } from './context/ToastContext';
 import NativePageTransition from './components/navigation/NativePageTransition';
 import CommandPalette from './components/ui/CommandPalette';
 import QuickAddModal from './components/ui/QuickAddModal';
-import HealthAutoBridge from './components/health/HealthAutoBridge';
+import NotificationBridge from './components/notifications/NotificationBridge';
+import JarvisVoiceOverlay from './components/voice/JarvisVoiceOverlay';
+import AndroidSuperpowersBridge from './components/android/AndroidSuperpowersBridge';
 import AppLockGate from './components/auth/AppLockGate';
+import ErrorBoundary from './components/ui/ErrorBoundary';
 import { syncStatusBar, hideSplashScreen, registerHardwareBackButton } from './utils/native';
 import { initOfflineSync, SYNC_DONE_EVENT } from './utils/offlineQueue';
 import { getConfiguredApiBase } from './services/api';
@@ -117,6 +120,12 @@ const ShellContainer = ({ isAuthenticated, children }) => (
         : ''
     }`}
   >
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[120] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-accent focus:text-white focus:text-[13.5px] focus:font-bold focus:shadow-xl"
+    >
+      Skip to main content
+    </a>
     {children}
   </div>
 );
@@ -129,6 +138,7 @@ const App = () => {
   // Unified Command Palette (Ctrl+K) + Single Tabbed Quick Add Modal
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteMode, setPaletteMode] = useState('search');
+  const [jarvisOpen, setJarvisOpen] = useState(false);
   const [quickAddState, setQuickAddState] = useState({ open: false, tab: 'expense' });
 
   const openQuickAdd = (tab = 'expense') => {
@@ -142,6 +152,9 @@ const App = () => {
         e.preventDefault();
         setPaletteMode('search');
         setPaletteOpen((prev) => !prev);
+      } else if (e.altKey && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setJarvisOpen((prev) => !prev);
       }
     };
     const handleOpenPalette = () => {
@@ -152,16 +165,19 @@ const App = () => {
       setPaletteMode('ask');
       setPaletteOpen(true);
     };
+    const handleOpenJarvis = () => setJarvisOpen(true);
     const handleOpenQuickAdd = (e) => openQuickAdd(e?.detail?.tab || 'expense');
 
     window.addEventListener('keydown', handleGlobalKeys);
     window.addEventListener('lifeos-open-command-palette', handleOpenPalette);
     window.addEventListener('lifeos-open-ask-ai', handleOpenAskAi);
+    window.addEventListener('lifeos-open-jarvis', handleOpenJarvis);
     window.addEventListener('lifeos-open-quick-add', handleOpenQuickAdd);
     return () => {
       window.removeEventListener('keydown', handleGlobalKeys);
       window.removeEventListener('lifeos-open-command-palette', handleOpenPalette);
       window.removeEventListener('lifeos-open-ask-ai', handleOpenAskAi);
+      window.removeEventListener('lifeos-open-jarvis', handleOpenJarvis);
       window.removeEventListener('lifeos-open-quick-add', handleOpenQuickAdd);
     };
   }, [isAuthenticated]);
@@ -209,7 +225,16 @@ const App = () => {
                   />
                 )}
 
-                {isAuthenticated && <HealthAutoBridge />}
+                {isAuthenticated && <NotificationBridge />}
+
+                {isAuthenticated && <AndroidSuperpowersBridge />}
+
+                {isAuthenticated && (
+                  <JarvisVoiceOverlay
+                    isOpen={jarvisOpen}
+                    onClose={() => setJarvisOpen(false)}
+                  />
+                )}
 
                 {isAuthenticated && quickAddState.open && (
                   <QuickAddModal
@@ -219,10 +244,12 @@ const App = () => {
                   />
                 )}
 
-                <main className="flex-grow">
-                  <Suspense fallback={<PageLoader />}>
-                    <AnimatedRoutes isAuthenticated={isAuthenticated} />
-                  </Suspense>
+                <main id="main-content" tabIndex={-1} className="flex-grow focus:outline-none">
+                  <ErrorBoundary>
+                    <Suspense fallback={<PageLoader />}>
+                      <AnimatedRoutes isAuthenticated={isAuthenticated} />
+                    </Suspense>
+                  </ErrorBoundary>
                 </main>
               </ShellContainer>
               </AppLockGate>

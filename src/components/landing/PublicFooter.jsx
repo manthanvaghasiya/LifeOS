@@ -53,7 +53,7 @@ const PublicFooter = () => {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="max-w-md">
             <h3 className="text-[20px] font-bold tracking-tight text-white mb-1.5">Stay updated</h3>
-            <p className="text-[13.5px] text-[#9CA3B8] leading-relaxed">
+            <p className="text-[13.5px] text-ink-muted leading-relaxed">
               Release notes, workflow tips, and product updates. Zero spam.
             </p>
           </div>
@@ -89,7 +89,7 @@ const PublicFooter = () => {
               <img src="/logo-white.webp" alt="LifeOS" className="w-8 h-8 object-contain" />
               <span className="text-[17px] font-bold tracking-[-0.02em] text-white">LifeOS</span>
             </Link>
-            <p className="text-[13px] text-[#9CA3B8] leading-relaxed max-w-xs">
+            <p className="text-[13px] text-ink-muted leading-relaxed max-w-xs">
               Your all-in-one personal and business command center for finance, khata, habits, routines, and investments.
             </p>
           </div>
@@ -104,7 +104,7 @@ const PublicFooter = () => {
                   <li key={item.name}>
                     <Link
                       to={item.to}
-                      className="text-[13.5px] text-[#9CA3B8] hover:text-white transition-colors"
+                      className="text-[13.5px] text-ink-muted hover:text-white transition-colors"
                     >
                       {item.name}
                     </Link>
