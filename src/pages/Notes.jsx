@@ -1,16 +1,19 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Plus, Pin, Trash2, StickyNote, Hash, X, Check, Loader2, Save, ArrowLeft, Search,
-  Bold, Italic, List, ListChecks
+  Bold, Italic, List, ListChecks, Sparkles
 } from 'lucide-react';
 import API from '../services/api';
+import { queryClient } from '../lib/queryClient';
 import { useToast } from '../context/ToastContext';
 import { Haptics } from '../utils/haptics';
 import { useKeyboardViewport } from '../hooks/useKeyboardViewport';
 import InkWell from '../components/ui/InkWell';
+import QuickCaptureBar from '../components/ui/QuickCaptureBar';
 import {
-  PageContainer, PageHeader, Card, SearchInput, Button, Badge, EmptyState
+  PageContainer, PageHeader, Card, SearchInput, Button, Badge, EmptyState, ResponsiveModal
 } from '../components/ui/ds';
 
 const NOTE_PASTEL_TILES = [
@@ -64,8 +67,11 @@ const Notes = () => {
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [tagInput, setTagInput] = useState('');
   const [saving, setSaving] = useState(false);
+  const [extractOpen, setExtractOpen] = useState(false);
   const saveLock = useRef(false);
   const mobileContentRef = useRef(null);
+
+  const noteExtractText = `${draft.title ? `${draft.title}: ` : ''}${draft.content || ''}`.trim().slice(0, 3800);
 
   const insertFormat = (prefix, suffix = '') => {
     Haptics.selection();
@@ -171,9 +177,18 @@ const Notes = () => {
     if (openMobile) setMobileEditorOpen(true);
   };
 
-  const handleSave = async (e) => {
+  const handleSave = async (e, { closeAfter = true } = {}) => {
     e?.preventDefault?.();
-    if ((!draft.title.trim() && !draft.content.trim()) || saveLock.current) return;
+    const pendingTag = tagInput.trim().replace(/^#/, '');
+    const mergedTags = pendingTag && !draft.tags.includes(pendingTag)
+      ? [...draft.tags, pendingTag]
+      : draft.tags;
+
+    if (!draft.title.trim() && !draft.content.trim()) {
+      toast.info('Write a title or note before saving.');
+      return false;
+    }
+    if (saveLock.current) return false;
     saveLock.current = true;
     setSaving(true);
     try {
@@ -181,8 +196,12 @@ const Notes = () => {
         title: draft.title.trim() || 'Untitled',
         content: draft.content,
         isPinned: draft.isPinned,
-        tags: draft.tags,
+        tags: mergedTags,
       };
+      if (pendingTag) {
+        setDraft((prev) => ({ ...prev, tags: mergedTags }));
+        setTagInput('');
+      }
       if (selectedId && selectedId !== 'new') {
         const res = await API.put(`/notes/${selectedId}`, payload);
         setNotes((prev) => prev.map((n) => (n._id === selectedId ? res.data : n)));
@@ -195,14 +214,26 @@ const Notes = () => {
         setLastSavedAt(res.data.createdAt || new Date().toISOString());
         toast.success('Note created.');
       }
+      Haptics.success();
       setIsDirty(false);
-      setMobileEditorOpen(false);
-    } catch {
-      toast.error('Error saving note.');
+      if (closeAfter) setMobileEditorOpen(false);
+      return true;
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Error saving note.');
+      return false;
     } finally {
       saveLock.current = false;
       setSaving(false);
     }
+  };
+
+  const handleMobileBack = async () => {
+    Haptics.light();
+    if (isDirty && (draft.title.trim() || draft.content.trim())) {
+      await handleSave(null, { closeAfter: true });
+      return;
+    }
+    setMobileEditorOpen(false);
   };
 
   const handleTogglePin = async (note) => {
@@ -284,6 +315,20 @@ const Notes = () => {
         {renderSaveState()}
 
         <div className="flex items-center gap-1.5">
+          {noteExtractText.length >= 6 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={Sparkles}
+              onClick={() => {
+                Haptics.light();
+                setExtractOpen(true);
+              }}
+              className="text-[#5B67F1] hover:bg-[#EEF2FF] dark:hover:bg-[#5B67F1]/18"
+            >
+              Extract
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -515,7 +560,7 @@ const Notes = () => {
           <button
             type="button"
             onClick={() => { Haptics.light(); startNewNote(true); }}
-            className="hidden md:inline-flex min-h-[42px] px-4 rounded-full bg-accent text-white text-[13px] font-semibold items-center gap-1.5 shadow-xs active:scale-95 transition-transform shrink-0"
+            className="inline-flex min-h-[40px] px-4 rounded-full bg-[#5B67F1] md:bg-accent text-white text-[13px] font-semibold items-center gap-1.5 shadow-[0_8px_20px_-6px_rgba(91,103,241,0.48)] active:scale-95 transition-transform shrink-0"
           >
             <Plus className="w-4 h-4" strokeWidth={2.5} />
             <span>New Note</span>
@@ -523,7 +568,7 @@ const Notes = () => {
         </div>
 
         {/* Sticky Compact Search Pill + Snap-Scroll Tag Chips */}
-        <div className="sticky top-[52px] z-20 -mx-4 px-4 py-2 bg-[#F5F6FA]/95 dark:bg-[#0F1423]/95 md:bg-canvas/90 backdrop-blur-md space-y-2.5">
+        <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] md:top-[56px] z-20 -mx-4 px-4 py-2 bg-[#F5F6FA]/95 dark:bg-[#0F1423]/95 md:bg-canvas/90 backdrop-blur-md space-y-2.5">
           <div className="h-[46px] md:h-11 px-4 rounded-[16px] md:rounded-full bg-white dark:bg-[#1A2138] md:bg-surface border border-[#EEF0F6] dark:border-[#28324E] md:border-line focus-within:border-[#5B67F1] flex items-center gap-2 shadow-[0_6px_18px_-8px_rgba(26,33,56,0.08)] md:shadow-xs transition-all">
             <Search className="w-4 h-4 text-[#8E95A9] shrink-0" />
             <input
@@ -620,182 +665,222 @@ const Notes = () => {
           </Card>
         )}
 
-        {/* Mobile Floating Circular Indigo + FAB */}
-        <button
-          type="button"
-          onClick={() => { Haptics.medium(); startNewNote(true); }}
-          aria-label="New quick note"
-          className="md:hidden fixed right-5 z-30 w-[52px] h-[52px] rounded-full bg-[#5B67F1] text-white inline-flex items-center justify-center shadow-[0_12px_26px_-6px_rgba(91,103,241,0.52)] tap-scale print:hidden"
-          style={{ bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' }}
-        >
-          <Plus className="w-6 h-6" strokeWidth={2.5} />
-        </button>
       </div>
 
-      {/* FULL-SCREEN DISTRACTION-FREE MOBILE EDITOR (< lg) */}
-      <AnimatePresence>
-        {mobileEditorOpen && (
-          <Motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={selectedId === 'new' ? 'New Note' : 'Edit Note'}
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 360, damping: 36, mass: 0.85 }}
-            style={{ paddingBottom: isKeyboardOpen ? `${keyboardHeight}px` : undefined }}
-            className="lg:hidden fixed inset-0 z-[70] bg-surface flex flex-col will-change-transform"
-          >
-            {/* Native Top Bar */}
-            <header
-              className="shrink-0 px-3 pb-2.5 border-b border-line flex items-center justify-between gap-2 bg-surface"
-              style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}
+      {/* FULL-SCREEN DISTRACTION-FREE MOBILE EDITOR (< lg) — Portaled to body so parent transforms never trap fixed/keyboard layout! */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {mobileEditorOpen && (
+            <Motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={selectedId === 'new' ? 'New Note' : 'Edit Note'}
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 36, mass: 0.85 }}
+              style={{
+                height: '100dvh',
+                paddingBottom: isKeyboardOpen ? `${keyboardHeight}px` : undefined,
+              }}
+              className="lg:hidden fixed inset-x-0 top-0 z-[9990] bg-surface flex flex-col will-change-transform"
             >
-              <button
-                type="button"
-                onClick={() => { Haptics.light(); setMobileEditorOpen(false); }}
-                className="min-h-[40px] pl-1 pr-3 rounded-full inline-flex items-center gap-1 text-[14px] font-semibold text-ink active:bg-subtle"
+              {/* Native Top Bar */}
+              <header
+                className="shrink-0 px-3 pb-2.5 border-b border-line flex items-center justify-between gap-2 bg-surface/95 backdrop-blur-md"
+                style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }}
               >
-                <ArrowLeft className="w-5 h-5" />
-                <span>Notes</span>
-              </button>
-
-              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => { Haptics.selection(); updateDraft((prev) => ({ ...prev, isPinned: !prev.isPinned })); }}
-                  aria-label="Pin note"
-                  className={`w-10 h-10 rounded-full inline-flex items-center justify-center active:scale-90 ${
-                    draft.isPinned ? 'bg-warning-soft text-warning' : 'text-ink-muted'
-                  }`}
+                  onClick={handleMobileBack}
+                  className="min-h-[42px] pl-1 pr-3 rounded-full inline-flex items-center gap-1 text-[14.5px] font-semibold text-ink active:bg-subtle"
                 >
-                  <Pin className={`w-[18px] h-[18px] ${draft.isPinned ? 'fill-current' : ''}`} />
+                  <ArrowLeft className="w-5 h-5" />
+                  <span>{isDirty ? 'Done' : 'Notes'}</span>
                 </button>
-                {selectedId && selectedId !== 'new' && (
+
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => handleDelete(selectedId)}
-                    aria-label="Delete note"
-                    className="w-10 h-10 rounded-full text-negative inline-flex items-center justify-center active:scale-90"
+                    onClick={() => { Haptics.selection(); updateDraft((prev) => ({ ...prev, isPinned: !prev.isPinned })); }}
+                    aria-label="Pin note"
+                    className={`w-10 h-10 rounded-full inline-flex items-center justify-center active:scale-90 ${
+                      draft.isPinned ? 'bg-warning-soft text-warning' : 'text-ink-muted'
+                    }`}
                   >
-                    <Trash2 className="w-[18px] h-[18px]" />
+                    <Pin className={`w-[18px] h-[18px] ${draft.isPinned ? 'fill-current' : ''}`} />
                   </button>
-                )}
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleSave}
-                  className="min-h-[40px] px-4 rounded-full bg-accent text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 active:scale-95"
-                >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" strokeWidth={2.5} />}
-                  <span>Save</span>
-                </button>
-              </div>
-            </header>
-
-            {/* Borderless Distraction-Free Canvas */}
-            <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3 [-webkit-overflow-scrolling:touch]">
-              <input
-                type="text"
-                placeholder="Title"
-                value={draft.title}
-                onChange={(e) => updateDraft((prev) => ({ ...prev, title: e.target.value }))}
-                className="w-full text-[24px] font-bold tracking-[-0.025em] bg-transparent text-ink placeholder:text-ink-muted outline-none"
-              />
-
-              <div className="flex flex-wrap items-center gap-1.5 pb-2.5 border-b border-line/70">
-                {draft.tags.map((tag) => (
-                  <Badge key={tag} tone="accent" className="gap-1 min-h-[28px]">
-                    #{tag}
+                  {selectedId && selectedId !== 'new' && (
                     <button
                       type="button"
-                      onClick={() => updateDraft((prev) => ({ ...prev, tags: prev.tags.filter((t) => t !== tag) }))}
-                      aria-label={`Remove ${tag}`}
+                      onClick={() => handleDelete(selectedId)}
+                      aria-label="Delete note"
+                      className="w-10 h-10 rounded-full text-negative inline-flex items-center justify-center active:scale-90"
                     >
-                      <X className="w-3 h-3" />
+                      <Trash2 className="w-[18px] h-[18px]" />
                     </button>
-                  </Badge>
-                ))}
-                <div className="inline-flex items-center gap-1 text-ink-muted min-w-[130px] flex-1">
-                  <Hash className="w-3.5 h-3.5 shrink-0" />
-                  <input
-                    type="text"
-                    placeholder="Add tag..."
-                    value={tagInput}
-                    onChange={(e) => setTagInput(e.target.value)}
-                    onKeyDown={addTag}
-                    className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-muted outline-none"
-                  />
+                  )}
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={(e) => handleSave(e, { closeAfter: true })}
+                    className="min-h-[40px] px-4 rounded-full bg-[#5B67F1] text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 active:scale-95 shadow-sm"
+                  >
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" strokeWidth={2.5} />}
+                    <span>Save</span>
+                  </button>
+                </div>
+              </header>
+
+              {/* Borderless Distraction-Free Canvas */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-3 [-webkit-overflow-scrolling:touch]">
+                <input
+                  type="text"
+                  placeholder="Title"
+                  value={draft.title}
+                  onChange={(e) => updateDraft((prev) => ({ ...prev, title: e.target.value }))}
+                  className="w-full text-[24px] font-bold tracking-[-0.025em] bg-transparent text-ink placeholder:text-ink-muted outline-none"
+                />
+
+                <div className="flex flex-wrap items-center gap-1.5 pb-2.5 border-b border-line/70">
+                  {draft.tags.map((tag) => (
+                    <Badge key={tag} tone="accent" className="gap-1 min-h-[28px]">
+                      #{tag}
+                      <button
+                        type="button"
+                        onClick={() => updateDraft((prev) => ({ ...prev, tags: prev.tags.filter((t) => t !== tag) }))}
+                        aria-label={`Remove ${tag}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                  <div className="inline-flex items-center gap-1 text-ink-muted min-w-[130px] flex-1">
+                    <Hash className="w-3.5 h-3.5 shrink-0" />
+                    <input
+                      type="text"
+                      placeholder="Add tag..."
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      onKeyDown={addTag}
+                      className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-muted outline-none"
+                    />
+                  </div>
+                </div>
+
+                <textarea
+                  ref={mobileContentRef}
+                  placeholder="Start typing..."
+                  value={draft.content}
+                  onChange={(e) => updateDraft((prev) => ({ ...prev, content: e.target.value }))}
+                  className="flex-1 w-full min-h-[180px] bg-transparent text-[15.5px] leading-[1.7] text-ink placeholder:text-ink-muted outline-none resize-none"
+                />
+              </div>
+
+              {/* Floating Formatting + Pastel Color-Dot Toolbar (Keyboard-Safe) */}
+              <div className="shrink-0 px-4 py-2 bg-[#F5F6FA] dark:bg-[#0F1423] border-t border-line flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+                <div className="inline-flex items-center gap-1 bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] rounded-full p-1 shrink-0">
+                  <button type="button" onClick={() => insertFormat('**', '**')} aria-label="Bold" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
+                    <Bold className="w-4 h-4" />
+                  </button>
+                  <button type="button" onClick={() => insertFormat('_', '_')} aria-label="Italic" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
+                    <Italic className="w-4 h-4" />
+                  </button>
+                  <button type="button" onClick={() => insertFormat('- ')} aria-label="Bullet list" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
+                    <List className="w-4 h-4" />
+                  </button>
+                  <button type="button" onClick={() => insertFormat('[ ] ')} aria-label="Checklist" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
+                    <ListChecks className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 shrink-0">
+                  {NOTE_COLOR_DOTS.map((c) => {
+                    const active = draft.tags.includes(c.tag);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-label={`Tag ${c.tag}`}
+                        onClick={() => {
+                          Haptics.selection();
+                          updateDraft((prev) => ({
+                            ...prev,
+                            tags: prev.tags.includes(c.tag)
+                              ? prev.tags.filter((t) => t !== c.tag)
+                              : [...prev.tags, c.tag],
+                          }));
+                        }}
+                        className={`w-6 h-6 rounded-full ${c.swatch} tap-scale ${active ? 'ring-2 ring-offset-2 ring-[#5B67F1]' : 'opacity-80'}`}
+                      />
+                    );
+                  })}
                 </div>
               </div>
 
-              <textarea
-                ref={mobileContentRef}
-                placeholder="Start typing..."
-                value={draft.content}
-                onChange={(e) => updateDraft((prev) => ({ ...prev, content: e.target.value }))}
-                className="flex-1 w-full min-h-[240px] bg-transparent text-[15.5px] leading-[1.7] text-ink placeholder:text-ink-muted outline-none resize-none"
-              />
-            </div>
-
-            {/* Floating Formatting + Pastel Color-Dot Toolbar (Keyboard-Safe) */}
-            <div className="shrink-0 px-4 py-2.5 bg-[#F5F6FA] dark:bg-[#0F1423] border-t border-line flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-              <div className="inline-flex items-center gap-1 bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] rounded-full p-1 shrink-0">
-                <button type="button" onClick={() => insertFormat('**', '**')} aria-label="Bold" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
-                  <Bold className="w-4 h-4" />
-                </button>
-                <button type="button" onClick={() => insertFormat('_', '_')} aria-label="Italic" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
-                  <Italic className="w-4 h-4" />
-                </button>
-                <button type="button" onClick={() => insertFormat('- ')} aria-label="Bullet list" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
-                  <List className="w-4 h-4" />
-                </button>
-                <button type="button" onClick={() => insertFormat('[ ] ')} aria-label="Checklist" className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-[#1A2138] dark:text-white tap-scale">
-                  <ListChecks className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="inline-flex items-center gap-1.5 shrink-0">
-                {NOTE_COLOR_DOTS.map((c) => {
-                  const active = draft.tags.includes(c.tag);
-                  return (
+              {/* Keyboard-Safe Bottom Status + Thumb Save Footer */}
+              <footer
+                className="shrink-0 px-5 py-2.5 border-t border-line bg-surface flex items-center justify-between gap-3 text-[12px] text-ink-muted"
+                style={{
+                  paddingBottom: isKeyboardOpen
+                    ? '0.6rem'
+                    : 'max(env(safe-area-inset-bottom, 0px), 0.75rem)',
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="num shrink-0">
+                    {draft.content.trim() ? `${draft.content.trim().split(/\s+/).length} words` : '0 words'}
+                  </span>
+                  {renderSaveState()}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {noteExtractText.length >= 6 && (
                     <button
-                      key={c.id}
                       type="button"
-                      aria-label={`Tag ${c.tag}`}
                       onClick={() => {
-                        Haptics.selection();
-                        updateDraft((prev) => ({
-                          ...prev,
-                          tags: prev.tags.includes(c.tag)
-                            ? prev.tags.filter((t) => t !== c.tag)
-                            : [...prev.tags, c.tag],
-                        }));
+                        Haptics.light();
+                        setExtractOpen(true);
                       }}
-                      className={`w-6 h-6 rounded-full ${c.swatch} tap-scale ${active ? 'ring-2 ring-offset-2 ring-[#5B67F1]' : 'opacity-80'}`}
-                    />
-                  );
-                })}
-              </div>
-            </div>
+                      className="h-8 px-3 rounded-full bg-[#EEF2FF] dark:bg-[#5B67F1]/22 text-[#4B56EC] dark:text-[#A5B4FC] text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 active:scale-95"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Extract</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={(e) => handleSave(e, { closeAfter: false })}
+                    className="h-8 px-3.5 rounded-full bg-[#1A2138] dark:bg-[#5B67F1] text-white text-[12px] font-semibold shrink-0 disabled:opacity-50 active:scale-95"
+                  >
+                    {saving ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </footer>
+            </Motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
-            {/* Keyboard-Safe Bottom Toolbar */}
-            <footer
-              className="shrink-0 px-5 py-2.5 border-t border-line bg-subtle/40 flex items-center justify-between text-[12px] text-ink-muted"
-              style={{
-                paddingBottom: isKeyboardOpen
-                  ? '0.6rem'
-                  : 'max(env(safe-area-inset-bottom, 0px), 0.75rem)',
-              }}
-            >
-              <span className="num">
-                {draft.content.trim() ? `${draft.content.trim().split(/\s+/).length} words` : '0 words'}
-              </span>
-              {renderSaveState()}
-            </footer>
-          </Motion.div>
-        )}
-      </AnimatePresence>
+      {/* 1-Tap AI Note → Actions Extractor */}
+      <ResponsiveModal
+        isOpen={extractOpen}
+        onClose={() => setExtractOpen(false)}
+        title="Extract Actions from Note"
+        subtitle="AI detects Tasks, Expenses, Khata, Health & Goals"
+        size="md"
+      >
+        <QuickCaptureBar
+          key={extractOpen ? noteExtractText.slice(0, 60) : 'closed'}
+          compact
+          initialQuery={noteExtractText}
+          onSaved={() => {
+            queryClient.invalidateQueries();
+            setExtractOpen(false);
+          }}
+        />
+      </ResponsiveModal>
     </PageContainer>
   );
 };

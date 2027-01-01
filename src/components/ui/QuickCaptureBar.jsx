@@ -3,11 +3,13 @@ import {
   Sparkles, Mic, MicOff, Loader2, Check, X,
   Wallet, BookOpen, CheckSquare, CalendarCheck, StickyNote,
   ArrowDownToLine, AlertCircle, FolderKanban,
+  Activity, ClipboardList, Target, Camera,
 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/helpers';
 import { Haptics } from '../../utils/haptics';
+import ReceiptScannerModal from './ReceiptScannerModal';
 
 const getLocalToday = () => {
   const d = new Date();
@@ -40,6 +42,21 @@ const ENTITY_META = {
     label: 'Habit Log',
     icon: CalendarCheck,
     badge: 'bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300',
+  },
+  health: {
+    label: 'Health',
+    icon: Activity,
+    badge: 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300',
+  },
+  routine: {
+    label: 'Routine',
+    icon: ClipboardList,
+    badge: 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300',
+  },
+  goal: {
+    label: 'Goal',
+    icon: Target,
+    badge: 'bg-fuchsia-100 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300',
   },
   note: {
     label: 'Note',
@@ -80,6 +97,7 @@ const QuickCaptureBar = ({
   const [parsedItems, setParsedItems] = useState([]);
   const [selectedIdx, setSelectedIdx] = useState(() => new Set());
   const [configError, setConfigError] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
   const recognitionRef = useRef(null);
   const inputRef = useRef(null);
   const lastAutoParsedRef = useRef('');
@@ -307,6 +325,60 @@ const QuickCaptureBar = ({
       return { entityType: 'habit', data: res.data, label: hb.habitTitle };
     }
 
+    if (type === 'health' && item.health) {
+      const hl = item.health;
+      const dateKey = hl.date || getLocalToday();
+      const currentRes = await API.get(`/health/today?date=${encodeURIComponent(dateKey)}`).catch(() => ({ data: {} }));
+      const cur = currentRes.data || {};
+      const payload = { date: dateKey };
+      if (hl.waterAddMl && hl.waterAddMl > 0) {
+        payload.waterMl = (Number(cur.waterMl) || 0) + Number(hl.waterAddMl);
+      }
+      if (hl.sleepHours != null && hl.sleepHours > 0) payload.sleepHours = Number(hl.sleepHours);
+      if (hl.steps != null && hl.steps > 0) payload.totalSteps = Number(hl.steps);
+      if (hl.weight != null && hl.weight > 0) payload.weight = Number(hl.weight);
+      if (hl.workoutMin && hl.workoutMin > 0) {
+        const existingWorkouts = Array.isArray(cur.workouts) ? cur.workouts : [];
+        payload.workouts = [
+          ...existingWorkouts,
+          {
+            type: hl.workoutType || 'Gym',
+            title: hl.note || `${hl.workoutType || 'Workout'} Session`,
+            durationMin: Number(hl.workoutMin),
+            intensity: 'Moderate',
+          },
+        ];
+      }
+      const res = await API.post('/health/today', payload);
+      return { entityType: 'health', data: res.data, label: item.summary || 'Health log' };
+    }
+
+    if (type === 'routine' && item.routine) {
+      const rt = item.routine;
+      if (!rt.routineId) {
+        const res = await API.post('/tasks', {
+          title: rt.routineTitle,
+          priority: 'Medium',
+          dueDate: rt.date || getLocalToday(),
+        });
+        return { entityType: 'task', data: res.data, label: rt.routineTitle };
+      }
+      const res = await API.put(`/routines/${rt.routineId}/toggle`, { date: rt.date || getLocalToday() });
+      return { entityType: 'routine', data: res.data, label: rt.routineTitle };
+    }
+
+    if (type === 'goal' && item.goal) {
+      const gl = item.goal;
+      const res = await API.post('/goals', {
+        title: gl.title,
+        type: gl.type || 'Short Term',
+        lifeArea: gl.lifeArea || 'General',
+        deadline: gl.type === 'Life Development' ? null : (gl.deadline || getLocalToday()),
+        notes: gl.notes || '',
+      });
+      return { entityType: 'goal', data: res.data, label: gl.title };
+    }
+
     if (type === 'note' && item.note) {
       const nt = item.note;
       const res = await API.post('/notes', {
@@ -386,12 +458,28 @@ const QuickCaptureBar = ({
           <span>AI Multi-Capture</span>
           {!mobileNative && (
             <span className="hidden sm:inline text-[9px] font-semibold text-ink-muted normal-case tracking-normal">
-              1 sentence → Finance, Khata, Tasks, Habits, Notes
+              Finance, Khata, Tasks, Health, Routine, Goals
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-0.5 bg-surface border border-line rounded-xl p-0.5">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              Haptics.light();
+              setScannerOpen(true);
+            }}
+            title="Scan bill or receipt photo with AI"
+            className={`inline-flex items-center gap-1 rounded-xl bg-surface border border-line text-ink-secondary hover:text-[#5B67F1] hover:border-[#5B67F1]/40 font-semibold transition-all tap-scale ${
+              mobileNative ? 'px-2.5 h-8 text-[11px]' : 'px-2 py-1 text-[10px]'
+            }`}
+          >
+            <Camera size={12} />
+            <span>Scan Bill</span>
+          </button>
+
+          <div className="flex items-center gap-0.5 bg-surface border border-line rounded-xl p-0.5">
           {VOICE_LANGS.map((l) => (
             <button
               key={l.code}
@@ -412,6 +500,7 @@ const QuickCaptureBar = ({
               {l.label}
             </button>
           ))}
+          </div>
         </div>
       </div>
 
@@ -613,6 +702,39 @@ const QuickCaptureBar = ({
                       </div>
                     )}
 
+                    {item.entityType === 'health' && item.health && (
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-ink">{item.summary}</div>
+                        <div className="text-[11px] text-ink-secondary">
+                          {[
+                            item.health.waterAddMl ? `+${item.health.waterAddMl}ml water` : null,
+                            item.health.sleepHours ? `${item.health.sleepHours}h sleep` : null,
+                            item.health.steps ? `${item.health.steps} steps` : null,
+                            item.health.workoutMin ? `${item.health.workoutMin}m ${item.health.workoutType || 'workout'}` : null,
+                            item.health.weight ? `${item.health.weight} kg` : null,
+                          ].filter(Boolean).join(' · ')} · {item.health.date}
+                        </div>
+                      </div>
+                    )}
+
+                    {item.entityType === 'routine' && item.routine && (
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-ink">{item.routine.routineTitle}</div>
+                        <div className="text-[11px] text-ink-secondary">
+                          {item.routine.routineId ? 'Toggle daily block' : 'Saves as task'} · {item.routine.date}
+                        </div>
+                      </div>
+                    )}
+
+                    {item.entityType === 'goal' && item.goal && (
+                      <div>
+                        <div className="text-[13.5px] font-semibold text-ink">{item.goal.title}</div>
+                        <div className="text-[11px] text-ink-secondary">
+                          {item.goal.type}{item.goal.lifeArea ? ` · ${item.goal.lifeArea}` : ''}{item.goal.deadline ? ` · Due ${item.goal.deadline}` : ''}
+                        </div>
+                      </div>
+                    )}
+
                     {item.entityType === 'note' && item.note && (
                       <div>
                         <div className="text-[13.5px] font-semibold text-ink">{item.note.title}</div>
@@ -667,6 +789,14 @@ const QuickCaptureBar = ({
           </div>
         </div>
       )}
+
+      <ReceiptScannerModal
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onSaved={(tx) => {
+          onSaved?.({ entityType: 'transaction', data: tx, label: tx?.title });
+        }}
+      />
     </div>
   );
 };

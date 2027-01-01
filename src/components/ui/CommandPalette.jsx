@@ -5,7 +5,7 @@ import {
   Search, X, ArrowRight, LayoutDashboard, ClipboardList,
   CalendarCheck, TrendingUp, BookOpen, Target, StickyNote,
   Activity, Briefcase, BarChart3, Bell, Settings, Plus,
-  Moon, Sun, Users, Wallet, Loader2, Sparkles
+  Moon, Sun, Users, Wallet, Loader2, Sparkles, MessageSquareText
 } from 'lucide-react';
 import API from '../../services/api';
 import { queryClient } from '../../lib/queryClient';
@@ -14,6 +14,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Haptics } from '../../utils/haptics';
 import { useKeyboardViewport } from '../../hooks/useKeyboardViewport';
 import QuickCaptureBar from './QuickCaptureBar';
+import AskLifeOsPanel from './AskLifeOsPanel';
 
 const MOBILE_AI_EXAMPLES = [
   '250 fuel UPI',
@@ -40,7 +41,8 @@ const STATIC_COMMANDS = [
   { id: 'act-task', group: 'Quick Actions', title: 'New Task', subtitle: 'Add action item or follow-up', icon: Target, action: 'quick-add', tab: 'task' },
   { id: 'act-note', group: 'Quick Actions', title: 'Quick Note', subtitle: 'Save idea or client chat snippet', icon: StickyNote, action: 'quick-add', tab: 'note' },
   { id: 'act-theme', group: 'Quick Actions', title: 'Toggle Dark / Light Theme', subtitle: 'Switch interface appearance', icon: Sun, action: 'toggle-theme' },
-  { id: 'act-ai', group: 'AI Natural Capture', title: 'AI Natural Capture', subtitle: 'Type or speak English, Hindi, Hinglish, or Gujarati', icon: Sparkles, action: 'toggle-ai' },
+  { id: 'act-ask-ai', group: 'AI Assistant', title: 'Ask LifeOS AI', subtitle: 'Ask about spend, Khata, Flat, habits, SIPs & health', icon: MessageSquareText, action: 'toggle-ask' },
+  { id: 'act-ai', group: 'AI Assistant', title: 'AI Natural Capture', subtitle: 'Type or speak English, Hindi, Hinglish, or Gujarati', icon: Sparkles, action: 'toggle-ai' },
   { id: 'nav-home', group: 'Jump To', title: 'Dashboard', subtitle: 'Daily overview & priorities', icon: LayoutDashboard, path: '/', shortcut: 'G D' },
   { id: 'nav-routine', group: 'Jump To', title: 'Routine & Focus', subtitle: 'Daily timeline, tasks & goals', icon: ClipboardList, path: '/routine', shortcut: 'G R' },
   { id: 'nav-habits', group: 'Jump To', title: 'Habits', subtitle: 'Targets, limits & streaks', icon: CalendarCheck, path: '/habits', shortcut: 'G H' },
@@ -68,7 +70,7 @@ const Keycap = ({ children }) => (
  * CommandPalette — Raycast-grade Spotlight modal (⌘K / Ctrl+K) unifying navigation,
  * live records search, Quick Actions, and AI Natural Capture.
  */
-const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
+const CommandPalette = ({ isOpen, onClose, onQuickAdd, initialMode = 'search' }) => {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const isDesktop = useIsDesktop();
@@ -78,8 +80,24 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
 
   const [query, setQuery] = useState('');
   const [aiMode, setAiMode] = useState(false);
+  const [askMode, setAskMode] = useState(false);
   const [aiInitialQuery, setAiInitialQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+
+  // Sync requested mode cleanly when palette opens
+  useEffect(() => {
+    if (!isOpen) return;
+    const t = setTimeout(() => {
+      if (initialMode === 'ask') {
+        setAskMode(true);
+        setAiMode(false);
+      } else if (initialMode === 'capture') {
+        setAiMode(true);
+        setAskMode(false);
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [isOpen, initialMode]);
   const [loadingData, setLoadingData] = useState(false);
   const [dataCache, setDataCache] = useState({
     loaded: false,
@@ -138,6 +156,7 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
   const closePalette = () => {
     setQuery('');
     setAiMode(false);
+    setAskMode(false);
     setAiInitialQuery('');
     setSelectedIndex(0);
     onClose?.();
@@ -231,8 +250,14 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
 
   const executeItem = (item) => {
     if (!item) return;
+    if (item.action === 'toggle-ask') {
+      setAskMode(true);
+      setAiMode(false);
+      return;
+    }
     if (item.action === 'toggle-ai') {
       setAiMode(true);
+      setAskMode(false);
       return;
     }
     if (item.action === 'quick-add') {
@@ -257,13 +282,13 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         closePalette();
-      } else if (!aiMode && e.key === 'ArrowDown') {
+      } else if (!aiMode && !askMode && e.key === 'ArrowDown') {
         e.preventDefault();
         setSelectedIndex((prev) => (results.length > 0 ? (prev + 1) % results.length : 0));
-      } else if (!aiMode && e.key === 'ArrowUp') {
+      } else if (!aiMode && !askMode && e.key === 'ArrowUp') {
         e.preventDefault();
         setSelectedIndex((prev) => (results.length > 0 ? (prev - 1 + results.length) % results.length : 0));
-      } else if (!aiMode && e.key === 'Enter' && results[safeIndex]) {
+      } else if (!aiMode && !askMode && e.key === 'Enter' && results[safeIndex]) {
         e.preventDefault();
         executeItem(results[safeIndex]);
       }
@@ -318,62 +343,49 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
                 <div className="w-10 h-1 rounded-full bg-line dark:bg-[#3A465F]" />
               </div>
 
-              {/* Instant-Focus Pill Search Header */}
-              <div className="px-4 pt-1 pb-3 border-b border-line space-y-3 shrink-0">
+              {/* Instant-Focus Pill Search Header + Mode Switcher */}
+              <div className="px-4 pt-1 pb-3 border-b border-line space-y-2.5 shrink-0">
                 <div className="flex items-center gap-2">
-                  {aiMode ? (
-                    <div className="flex-1 h-12 px-4 rounded-full bg-accent-soft border border-accent/30 flex items-center gap-2 min-w-0">
-                      <Sparkles className="w-[18px] h-[18px] text-accent shrink-0" />
-                      <span className="text-[15px] font-semibold text-accent truncate">AI Natural Capture</span>
-                    </div>
-                  ) : (
-                    <div className="flex-1 h-12 px-4 rounded-full bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 flex items-center gap-2.5 min-w-0 transition-all">
-                      <Search className="w-[18px] h-[18px] text-ink-muted shrink-0" />
-                      <input
-                        ref={inputRef}
-                        type="text"
-                        value={query}
-                        onChange={(e) => {
-                          setQuery(e.target.value);
-                          setSelectedIndex(0);
-                        }}
-                        placeholder="Search expenses, notes, pages..."
-                        className="flex-1 min-w-0 bg-transparent text-[15px] text-ink placeholder:text-ink-muted outline-none"
-                      />
-                      {loadingData && <Loader2 className="w-4 h-4 text-ink-muted animate-spin shrink-0" />}
-                      {query && (
+                  {/* 3-Way Segmented Mode Switcher: Search | Ask AI | Capture */}
+                  <div className="flex-1 grid grid-cols-3 p-1 rounded-full bg-subtle border border-line min-w-0">
+                    {[
+                      { id: 'search', label: 'Search', icon: Search },
+                      { id: 'ask', label: 'Ask AI', icon: MessageSquareText },
+                      { id: 'capture', label: 'Capture', icon: Sparkles },
+                    ].map((tab) => {
+                      const TabIcon = tab.icon;
+                      const active =
+                        (tab.id === 'ask' && askMode) ||
+                        (tab.id === 'capture' && aiMode && !askMode) ||
+                        (tab.id === 'search' && !aiMode && !askMode);
+                      return (
                         <button
+                          key={tab.id}
                           type="button"
                           onClick={() => {
-                            Haptics.light();
-                            setQuery('');
-                            inputRef.current?.focus();
+                            Haptics.selection();
+                            setAiInitialQuery('');
+                            setAskMode(tab.id === 'ask');
+                            setAiMode(tab.id === 'capture');
                           }}
-                          aria-label="Clear search"
-                          className="w-7 h-7 rounded-full bg-surface border border-line inline-flex items-center justify-center text-ink-muted shrink-0 active:scale-90"
+                          className={`relative h-9 rounded-full text-[12.5px] font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
+                            active ? 'text-white' : 'text-ink-secondary'
+                          }`}
                         >
-                          <X className="w-3.5 h-3.5" />
+                          {active && (
+                            <Motion.span
+                              layoutId="mobile-cmd-mode"
+                              transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                              className="absolute inset-0 rounded-full bg-[#5B67F1] shadow-xs"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <TabIcon className="relative z-10 w-3.5 h-3.5 shrink-0" />
+                          <span className="relative z-10 truncate">{tab.label}</span>
                         </button>
-                      )}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      Haptics.selection();
-                      setAiInitialQuery('');
-                      setAiMode((prev) => !prev);
-                    }}
-                    className={`min-h-[44px] px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-all active:scale-95 ${
-                      aiMode
-                        ? 'bg-subtle text-ink border border-line'
-                        : 'bg-accent text-white shadow-xs'
-                    }`}
-                  >
-                    {aiMode ? <Search className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
-                    <span>{aiMode ? 'Search' : 'AI'}</span>
-                  </button>
+                      );
+                    })}
+                  </div>
 
                   <button
                     type="button"
@@ -382,14 +394,46 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
                       closePalette();
                     }}
                     aria-label="Close search"
-                    className="w-11 h-11 rounded-full bg-subtle border border-line inline-flex items-center justify-center text-ink-muted shrink-0 active:scale-90"
+                    className="w-10 h-10 rounded-full bg-subtle border border-line inline-flex items-center justify-center text-ink-muted shrink-0 active:scale-90"
                   >
                     <X className="w-[18px] h-[18px]" />
                   </button>
                 </div>
 
+                {!aiMode && !askMode && (
+                  <div className="h-11 px-4 rounded-full bg-subtle border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 flex items-center gap-2.5 min-w-0 transition-all">
+                    <Search className="w-[17px] h-[17px] text-ink-muted shrink-0" />
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setSelectedIndex(0);
+                      }}
+                      placeholder="Search expenses, notes, pages..."
+                      className="flex-1 min-w-0 bg-transparent text-[14.5px] text-ink placeholder:text-ink-muted outline-none"
+                    />
+                    {loadingData && <Loader2 className="w-4 h-4 text-ink-muted animate-spin shrink-0" />}
+                    {query && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          Haptics.light();
+                          setQuery('');
+                          inputRef.current?.focus();
+                        }}
+                        aria-label="Clear search"
+                        className="w-7 h-7 rounded-full bg-surface border border-line inline-flex items-center justify-center text-ink-muted shrink-0 active:scale-90"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {/* Quick-Example AI Chips (empty query) */}
-                {!aiMode && !query.trim() && (
+                {!aiMode && !askMode && !query.trim() && (
                   <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
                     {MOBILE_AI_EXAMPLES.map((sample) => (
                       <button
@@ -419,7 +463,11 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
                     : 'max(env(safe-area-inset-bottom, 0px), 1.25rem)',
                 }}
               >
-                {aiMode ? (
+                {askMode ? (
+                  <div className="p-4">
+                    <AskLifeOsPanel mobile onNavigate={closePalette} />
+                  </div>
+                ) : aiMode ? (
                   <div className="p-4">
                     <QuickCaptureBar
                       key={aiInitialQuery || 'mobile-ai-empty'}
@@ -524,15 +572,24 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="relative w-full max-w-[620px] bg-white/92 dark:bg-[#141B2B]/92 backdrop-blur-2xl border border-white/80 dark:border-white/[0.1] rounded-3xl shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_32px_70px_-16px_rgba(15,23,42,0.34)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_32px_72px_-12px_rgba(0,0,0,0.78)] overflow-hidden z-10"
           >
-            {/* Top Search / AI Mode Input */}
-            <div className="flex items-center gap-3 px-4 h-14 border-b border-line">
-              {aiMode ? (
+            {/* Top Search / Ask AI / Capture Mode Input */}
+            <div className="flex items-center gap-2.5 px-4 h-14 border-b border-line">
+              {askMode ? (
+                <MessageSquareText className="w-4 h-4 text-[#5B67F1] shrink-0" />
+              ) : aiMode ? (
                 <Sparkles className="w-4 h-4 text-accent shrink-0" />
               ) : (
                 <Search className="w-4 h-4 text-accent shrink-0" />
               )}
 
-              {aiMode ? (
+              {askMode ? (
+                <div className="flex-1 min-w-0">
+                  <span className="text-[14px] font-semibold text-ink">Ask LifeOS</span>
+                  <span className="ml-2 text-[12px] text-ink-muted hidden sm:inline">
+                    Real answers from your data
+                  </span>
+                </div>
+              ) : aiMode ? (
                 <div className="flex-1 min-w-0">
                   <span className="text-[14px] font-semibold text-ink">AI Natural Capture</span>
                   <span className="ml-2 text-[12px] text-ink-muted hidden sm:inline">
@@ -553,13 +610,40 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
                 />
               )}
 
-              {loadingData && !aiMode && (
+              {loadingData && !aiMode && !askMode && (
                 <Loader2 className="w-4 h-4 text-ink-muted animate-spin shrink-0" />
               )}
 
               <button
                 type="button"
-                onClick={() => setAiMode((prev) => !prev)}
+                onClick={() => {
+                  if (askMode) {
+                    setAskMode(false);
+                  } else {
+                    setAskMode(true);
+                    setAiMode(false);
+                  }
+                }}
+                className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold transition-all shrink-0 ${
+                  askMode
+                    ? 'bg-[#5B67F1] text-white shadow-xs'
+                    : 'bg-[#EEF2FF] dark:bg-[#5B67F1]/18 text-[#4B56EC] dark:text-[#A5B4FC] hover:opacity-90'
+                }`}
+              >
+                <MessageSquareText className="w-3 h-3" />
+                <span>Ask AI</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (aiMode) {
+                    setAiMode(false);
+                  } else {
+                    setAiMode(true);
+                    setAskMode(false);
+                  }
+                }}
                 className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold transition-all shrink-0 ${
                   aiMode
                     ? 'bg-accent text-white shadow-xs'
@@ -567,7 +651,7 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
                 }`}
               >
                 <Sparkles className="w-3 h-3" />
-                <span>{aiMode ? 'Search' : 'AI'}</span>
+                <span>Capture</span>
               </button>
 
               <button
@@ -581,7 +665,11 @@ const CommandPalette = ({ isOpen, onClose, onQuickAdd }) => {
             </div>
 
             {/* Body */}
-            {aiMode ? (
+            {askMode ? (
+              <div className="p-4 max-h-[62vh] overflow-y-auto">
+                <AskLifeOsPanel onNavigate={closePalette} />
+              </div>
+            ) : aiMode ? (
               <div className="p-4">
                 <QuickCaptureBar
                   compact

@@ -14,6 +14,7 @@ import CashflowSparkCard from './CashflowSparkCard';
 import TodayTransactionsCard from './TodayTransactionsCard';
 import FlatProjectPulseCard from './FlatProjectPulseCard';
 import DailySpeedDock from '../../DailySpeedDock';
+import AiDailyBriefCard from '../../AiDailyBriefCard';
 import PendingUpiDraftsCard from '../../../financial/PendingUpiDraftsCard';
 import { formatCurrency, formatTime12h } from '../../../../utils/helpers';
 import { isHabitCompletedOnDate } from '../../../../utils/habitUtils';
@@ -139,7 +140,11 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
   }, [khataParties]);
 
   const activeGoals = useMemo(
-    () => (pendingShortTermGoals.length > 0 ? pendingShortTermGoals : goals.filter((g) => !g.isCompleted)).slice(0, 5),
+    () => (
+      pendingShortTermGoals.length > 0
+        ? pendingShortTermGoals
+        : goals.filter((g) => !g.isCompleted && g.type !== 'Life Development')
+    ).slice(0, 5),
     [pendingShortTermGoals, goals]
   );
 
@@ -176,7 +181,7 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
   };
 
   return (
-    <div className="md:hidden min-h-[100dvh] bg-[#F4F5F8] dark:bg-[#0B0F19] pb-10 overflow-x-clip animate-fade-in">
+    <div className="md:hidden min-h-[100dvh] bg-[#F4F5F8] dark:bg-[#0B0F19] pb-4 overflow-x-clip animate-fade-in">
       {/* 1. Executive Safe-Area Header */}
       <MobileHeader
         user={user}
@@ -210,6 +215,9 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
             if (tx && data.setTransactions) data.setTransactions((prev) => [tx, ...prev]);
           }}
         />
+
+        {/* 2c. Cached Daily Morning / Evening AI Brief + 1-Tap Ask LifeOS */}
+        <AiDailyBriefCard mobile />
 
         {/* 2c. On-device Android UPI Drafts (hidden automatically when empty) */}
         <PendingUpiDraftsCard

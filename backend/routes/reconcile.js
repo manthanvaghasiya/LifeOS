@@ -124,6 +124,91 @@ const safeJsonParse = (text) => {
   }
 };
 
+const BATCH_CAT_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          idx: { type: 'number' },
+          title: { type: 'string' },
+          category: { type: 'string' },
+          scope: { type: 'string', enum: ['personal', 'business'] },
+        },
+        required: ['idx', 'title', 'category', 'scope'],
+      },
+    },
+  },
+  required: ['items'],
+};
+
+// Best-effort AI batch categorization for CSV/Excel rows where regex fell back to "Other"
+const aiRefineOtherRows = async (userId, rows, expCats, incCats) => {
+  const candidates = rows
+    .map((r, idx) => ({ idx, r }))
+    .filter(({ r }) => r.suggestedCategory === 'Other')
+    .slice(0, 60);
+  if (candidates.length === 0) return { rows, modelUsed: null };
+
+  const compactInput = candidates.map(({ idx, r }) => ({
+    idx,
+    type: r.type,
+    amount: r.amount,
+    desc: String(r.description || '').slice(0, 100),
+  }));
+
+  const prompt = [
+    'Categorize these Indian bank statement transactions accurately into clean short titles, categories, and scope.',
+    `Expense categories: ${expCats.join(', ')}`,
+    `Income categories: ${incCats.join(', ')}`,
+    'Scope: "business" for clients, Upwork, hosting, domains, ads, invoices, SaaS; else "personal".',
+    'Keep idx unchanged for every entry.',
+    JSON.stringify(compactInput),
+  ].join('\n');
+
+  try {
+    const { result, model } = await executeWithFailover(
+      userId,
+      ({ ai, model: activeModel }) =>
+        ai.interactions.create({
+          model: activeModel,
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: BATCH_CAT_SCHEMA,
+          },
+          input: prompt,
+        }),
+      { timeoutMs: 20000 }
+    );
+    const parsed = safeJsonParse(result?.output_text);
+    const map = new Map();
+    if (Array.isArray(parsed?.items)) {
+      for (const it of parsed.items) {
+        if (typeof it?.idx === 'number') map.set(it.idx, it);
+      }
+    }
+    const nextRows = rows.map((r, idx) => {
+      const hit = map.get(idx);
+      if (!hit) return r;
+      const validCats = r.type === 'income' ? incCats : expCats;
+      const cat = validCats.includes(hit.category) ? hit.category : hit.category || r.suggestedCategory;
+      return {
+        ...r,
+        suggestedTitle: String(hit.title || r.suggestedTitle).trim().slice(0, 60) || r.suggestedTitle,
+        suggestedCategory: String(cat).trim().slice(0, 50) || r.suggestedCategory,
+        suggestedScope: hit.scope === 'business' ? 'business' : 'personal',
+      };
+    });
+    return { rows: nextRows, modelUsed: model };
+  } catch {
+    return { rows, modelUsed: null };
+  }
+};
+
 // Reconcile extracted bank statement lines against MongoDB Transaction records
 const runReconciliation = (statementTxns, lifeosTxns, bankName) => {
   const normalizedBank = String(bankName || '').trim().toLowerCase();
@@ -389,6 +474,10 @@ router.post('/analyze', protect, async (req, res) => {
             suggestedScope: g.scope,
           };
         });
+
+      const refined = await aiRefineOtherRows(req.user.id, extracted, expCats, incCats);
+      extracted = refined.rows;
+      if (refined.modelUsed) aiModelUsed = refined.modelUsed;
     } else {
       return res.status(400).json({ message: 'Please upload a PDF, CSV, or Excel bank statement.' });
     }
@@ -487,6 +576,208 @@ router.post('/import-missing', protect, async (req, res) => {
   } catch (err) {
     console.error('[RECONCILE] import-missing error:', err.message);
     res.status(500).json({ message: 'Failed to import selected transactions.' });
+  }
+});
+
+// @route   GET /api/reconcile/audit
+// @desc    Smart Finance Audit: duplicates, spend spikes vs 3-mo avg, recurring charges & "Other" count
+// @access  Private
+router.get('/audit', protect, async (req, res) => {
+  try {
+    const txns = await Transaction.find({ user: req.user.id }).sort({ date: -1 }).lean();
+    const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const thisMonth = istNow.toISOString().slice(0, 7);
+    const prevMonths = [1, 2, 3].map((offset) => {
+      const d = new Date(Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth() - offset, 1));
+      return d.toISOString().slice(0, 7);
+    });
+
+    const duplicates = [];
+    const seenPairs = new Set();
+    const recent = txns.slice(0, 400);
+    for (let i = 0; i < recent.length; i += 1) {
+      const a = recent[i];
+      if (a.type === 'transfer') continue;
+      const aKey = toDateKey(a.date);
+      if (!aKey) continue;
+      for (let j = i + 1; j < recent.length; j += 1) {
+        const b = recent[j];
+        if (b.type !== a.type) continue;
+        if (Math.abs((Number(a.amount) || 0) - (Number(b.amount) || 0)) > 0.01) continue;
+        const bKey = toDateKey(b.date);
+        if (!bKey) continue;
+        const dDiff = dayDiff(aKey, bKey);
+        if (dDiff > 1) break;
+        const na = normText(a.title);
+        const nb = normText(b.title);
+        if (na && nb && (na === nb || tokenOverlap(a.title, b.title) >= 1)) {
+          const pairId = `${a._id}_${b._id}`;
+          if (!seenPairs.has(pairId)) {
+            seenPairs.add(pairId);
+            duplicates.push({
+              id: pairId,
+              amount: a.amount,
+              type: a.type,
+              dateDiffDays: dDiff,
+              a: { _id: a._id, title: a.title, date: aKey, category: a.category, mode: a.bankAccountName || a.paymentMode },
+              b: { _id: b._id, title: b.title, date: bKey, category: b.category, mode: b.bankAccountName || b.paymentMode },
+            });
+          }
+        }
+      }
+    }
+
+    const invSet = new Set(['Investment', 'SIP', 'IPO', 'Stocks', 'Mutual Fund', 'Gold', 'FD', 'Liquid Fund', 'Crypto']);
+    const curCat = {};
+    const prevCat = {};
+    const recurringMap = new Map();
+
+    for (const t of txns) {
+      if (t.type !== 'expense' || t.excludeFromBalance || t.isCapex || t.projectId || invSet.has(t.category) || t.investmentType) continue;
+      const dk = toDateKey(t.date);
+      if (!dk) continue;
+      const mk = dk.slice(0, 7);
+      const amt = Number(t.amount) || 0;
+      const cat = t.category || 'Other';
+
+      if (mk === thisMonth) curCat[cat] = (curCat[cat] || 0) + amt;
+      else if (prevMonths.includes(mk)) prevCat[cat] = (prevCat[cat] || 0) + amt;
+
+      const normTitle = normText(t.title);
+      if (normTitle.length >= 3) {
+        const entry = recurringMap.get(normTitle) || { title: t.title, months: new Set(), amounts: [], category: cat };
+        entry.months.add(mk);
+        entry.amounts.push(amt);
+        recurringMap.set(normTitle, entry);
+      }
+    }
+
+    const spikes = [];
+    for (const [cat, curTotal] of Object.entries(curCat)) {
+      const avg3 = (prevCat[cat] || 0) / 3;
+      if (avg3 >= 200 && curTotal > avg3 * 1.35 && curTotal - avg3 >= 500) {
+        spikes.push({
+          category: cat,
+          thisMonth: Math.round(curTotal),
+          avg3Months: Math.round(avg3),
+          deltaPct: Math.round(((curTotal - avg3) / avg3) * 100),
+        });
+      }
+    }
+    spikes.sort((a, b) => b.deltaPct - a.deltaPct);
+
+    const recurring = [];
+    for (const entry of recurringMap.values()) {
+      if (entry.months.size >= 2) {
+        const avgAmt = entry.amounts.reduce((s, x) => s + x, 0) / entry.amounts.length;
+        recurring.push({
+          title: entry.title,
+          category: entry.category,
+          monthsCount: entry.months.size,
+          avgAmount: Math.round(avgAmt),
+        });
+      }
+    }
+    recurring.sort((a, b) => b.monthsCount - a.monthsCount || b.avgAmount - a.avgAmount);
+
+    const otherCount = txns.filter((t) => (t.category || 'Other') === 'Other' && t.type !== 'transfer').length;
+
+    res.json({
+      thisMonth,
+      otherCount,
+      duplicates: duplicates.slice(0, 12),
+      spikes: spikes.slice(0, 8),
+      recurring: recurring.slice(0, 10),
+    });
+  } catch (err) {
+    console.error('[RECONCILE] audit error:', err.message);
+    res.status(500).json({ message: 'Failed to run finance audit.' });
+  }
+});
+
+// @route   POST /api/reconcile/recategorize-other
+// @desc    Preview or apply AI category fixes for "Other" transactions
+// @access  Private
+router.post('/recategorize-other', protect, async (req, res) => {
+  try {
+    const action = req.body?.action === 'apply' ? 'apply' : 'preview';
+
+    if (action === 'apply') {
+      const updates = Array.isArray(req.body?.updates) ? req.body.updates : [];
+      if (updates.length === 0) {
+        return res.status(400).json({ message: 'No updates selected.' });
+      }
+      let updatedCount = 0;
+      for (const u of updates.slice(0, 100)) {
+        const id = String(u?.id || '');
+        const category = String(u?.category || '').trim().slice(0, 60);
+        const scope = u?.scope === 'business' ? 'business' : 'personal';
+        if (!id || !category) continue;
+        const r = await Transaction.updateOne(
+          { _id: id, user: req.user.id },
+          { $set: { category, scope } }
+        );
+        if (r.modifiedCount > 0) updatedCount += 1;
+      }
+      const transactions = await Transaction.find({ user: req.user.id }).sort({ date: -1 });
+      return res.json({ updatedCount, transactions });
+    }
+
+    const user = await User.findById(req.user.id).select('customCategories').lean();
+    const expCats = [...new Set([...DEFAULT_EXPENSE_CATS, ...(user?.customCategories?.expense || [])])];
+    const incCats = [...new Set([...DEFAULT_INCOME_CATS, ...(user?.customCategories?.income || [])])];
+
+    const others = await Transaction.find({
+      user: req.user.id,
+      category: 'Other',
+      type: { $in: ['expense', 'income'] },
+    })
+      .sort({ date: -1 })
+      .limit(40)
+      .lean();
+
+    if (others.length === 0) {
+      return res.json({ suggestions: [], modelUsed: null });
+    }
+
+    const rows = others.map((t) => {
+      const g = guessMeta(t.title, t.type);
+      return {
+        id: String(t._id),
+        title: t.title,
+        description: t.title,
+        type: t.type,
+        amount: t.amount,
+        date: toDateKey(t.date),
+        currentCategory: 'Other',
+        suggestedTitle: t.title,
+        suggestedCategory: g.category,
+        suggestedScope: g.scope,
+      };
+    });
+
+    const refined = await aiRefineOtherRows(req.user.id, rows, expCats, incCats);
+    const suggestions = refined.rows
+      .filter((r) => r.suggestedCategory && r.suggestedCategory !== 'Other')
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        type: r.type,
+        amount: r.amount,
+        date: r.date,
+        currentCategory: 'Other',
+        suggestedCategory: r.suggestedCategory,
+        suggestedScope: r.suggestedScope,
+      }));
+
+    res.json({
+      totalOtherScanned: others.length,
+      suggestions,
+      modelUsed: refined.modelUsed,
+    });
+  } catch (err) {
+    console.error('[RECONCILE] recategorize-other error:', err.message);
+    res.status(500).json({ message: 'Failed to categorize Other transactions.' });
   }
 });
 

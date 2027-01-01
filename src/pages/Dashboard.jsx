@@ -10,6 +10,7 @@ import MobileDashboard from '../components/dashboard/bento/MobileDashboard';
 import FlutterMobileDashboard from '../components/dashboard/bento/mobile/FlutterMobileDashboard';
 import BentoHeroRow from '../components/dashboard/bento/BentoHeroRow';
 import DailySpeedDock from '../components/dashboard/DailySpeedDock';
+import AiDailyBriefCard from '../components/dashboard/AiDailyBriefCard';
 import DailyCheckinModal from '../components/dashboard/DailyCheckinModal';
 import SmartAlertsCard from '../components/dashboard/bento/SmartAlertsCard';
 import PriorityFocusCard from '../components/dashboard/bento/PriorityFocusCard';
@@ -141,6 +142,9 @@ const Dashboard = () => {
             if (tx && data.setTransactions) data.setTransactions((prev) => [tx, ...prev]);
           }}
         />
+
+        {/* Cached Daily Morning / Evening AI Brief + Ask LifeOS */}
+        <AiDailyBriefCard />
 
         {/* Row 2: Smart Alerts + Priority Focus + Weekly Routine (equal height) */}
         <div className="grid grid-cols-12 gap-5 items-stretch">

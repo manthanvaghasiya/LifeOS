@@ -2,38 +2,21 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Custom hook to monitor dynamic mobile virtual keyboard geometry.
- * Prevents fixed navigation bars and footers from getting distorted or trapped behind the keyboard.
+ * Monitors mobile virtual keyboard height cleanly via VisualViewport API
+ * without forcing `overlaysContent = true` (which breaks native Android WebView resize & fixed modals).
  */
 export const useKeyboardViewport = () => {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   useEffect(() => {
-    // 1. Modern Chromium / Android Virtual Keyboard API
-    if (typeof navigator !== 'undefined' && 'virtualKeyboard' in navigator) {
-      navigator.virtualKeyboard.overlaysContent = true;
-      const onGeometryChange = () => {
-        const height = navigator.virtualKeyboard.boundingRect.height;
-        setKeyboardHeight(height);
-        setIsKeyboardOpen(height > 50);
-      };
+    if (typeof window === 'undefined' || !window.visualViewport) return undefined;
 
-      navigator.virtualKeyboard.addEventListener('geometrychange', onGeometryChange);
-      return () => {
-        navigator.virtualKeyboard.removeEventListener('geometrychange', onGeometryChange);
-      };
-    }
-
-    // 2. iOS Safari & Fallback: Visual Viewport API
     const handleResize = () => {
-      if (!window.visualViewport) return;
-      const visualHeight = window.visualViewport.height;
-      const windowHeight = window.innerHeight;
-      const diff = windowHeight - visualHeight;
-
+      const vv = window.visualViewport;
+      const diff = Math.max(0, window.innerHeight - (vv.height + (vv.offsetTop || 0)));
       if (diff > 120) {
-        setKeyboardHeight(diff);
+        setKeyboardHeight(Math.round(diff));
         setIsKeyboardOpen(true);
       } else {
         setKeyboardHeight(0);
@@ -41,8 +24,9 @@ export const useKeyboardViewport = () => {
       }
     };
 
-    window.visualViewport?.addEventListener('resize', handleResize);
-    window.visualViewport?.addEventListener('scroll', handleResize);
+    handleResize();
+    window.visualViewport.addEventListener('resize', handleResize);
+    window.visualViewport.addEventListener('scroll', handleResize);
 
     return () => {
       window.visualViewport?.removeEventListener('resize', handleResize);

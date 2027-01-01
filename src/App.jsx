@@ -113,7 +113,7 @@ const ShellContainer = ({ isAuthenticated, children }) => (
   <div
     className={`flex flex-col min-h-[100dvh] bg-canvas text-ink overflow-x-clip md:overflow-x-visible transition-[background-color] duration-200 ${
       isAuthenticated
-        ? 'lg:pl-[76px] pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0'
+        ? 'lg:pl-[76px] pb-[calc(6.25rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0'
         : ''
     }`}
   >
@@ -128,6 +128,7 @@ const App = () => {
 
   // Unified Command Palette (Ctrl+K) + Single Tabbed Quick Add Modal
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteMode, setPaletteMode] = useState('search');
   const [quickAddState, setQuickAddState] = useState({ open: false, tab: 'expense' });
 
   const openQuickAdd = (tab = 'expense') => {
@@ -139,18 +140,28 @@ const App = () => {
       if (!isAuthenticated) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setPaletteMode('search');
         setPaletteOpen((prev) => !prev);
       }
     };
-    const handleOpenPalette = () => setPaletteOpen(true);
+    const handleOpenPalette = () => {
+      setPaletteMode('search');
+      setPaletteOpen(true);
+    };
+    const handleOpenAskAi = () => {
+      setPaletteMode('ask');
+      setPaletteOpen(true);
+    };
     const handleOpenQuickAdd = (e) => openQuickAdd(e?.detail?.tab || 'expense');
 
     window.addEventListener('keydown', handleGlobalKeys);
     window.addEventListener('lifeos-open-command-palette', handleOpenPalette);
+    window.addEventListener('lifeos-open-ask-ai', handleOpenAskAi);
     window.addEventListener('lifeos-open-quick-add', handleOpenQuickAdd);
     return () => {
       window.removeEventListener('keydown', handleGlobalKeys);
       window.removeEventListener('lifeos-open-command-palette', handleOpenPalette);
+      window.removeEventListener('lifeos-open-ask-ai', handleOpenAskAi);
       window.removeEventListener('lifeos-open-quick-add', handleOpenQuickAdd);
     };
   }, [isAuthenticated]);
@@ -189,7 +200,11 @@ const App = () => {
                 {isAuthenticated && (
                   <CommandPalette
                     isOpen={paletteOpen}
-                    onClose={() => setPaletteOpen(false)}
+                    initialMode={paletteMode}
+                    onClose={() => {
+                      setPaletteOpen(false);
+                      setPaletteMode('search');
+                    }}
                     onQuickAdd={(tab) => openQuickAdd(tab)}
                   />
                 )}

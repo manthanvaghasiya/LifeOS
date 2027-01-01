@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
 const { z } = require('zod');
 const User = require('../models/User');
@@ -7,7 +8,11 @@ const Habit = require('../models/Habit');
 const Goal = require('../models/Goal');
 const KhataParty = require('../models/KhataParty');
 const Project = require('../models/Project');
+const BusinessRoutine = require('../models/BusinessRoutine');
+const Transaction = require('../models/Transaction');
+const AiBrief = require('../models/AiBrief');
 const { protect } = require('../middleware/authMiddleware');
+const { buildLifeOsAiContext, getIstNow } = require('../services/aiContextService');
 const {
   MODEL_CHAIN,
   fingerprintKey,
@@ -33,6 +38,38 @@ const aiLimiter = rateLimit({
 const getLocalToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// Lightweight DB-backed merchant memory injected into Gemini Quick/Multi-Capture prompts
+const getLearnedMerchantHints = async (userId) => {
+  try {
+    const uid = userId instanceof mongoose.Types.ObjectId ? userId : new mongoose.Types.ObjectId(String(userId));
+    const rows = await Transaction.aggregate([
+      { $match: { user: uid, type: { $in: ['expense', 'income'] } } },
+      { $sort: { date: -1 } },
+      { $limit: 300 },
+      {
+        $group: {
+          _id: { $toLower: { $trim: { input: '$title' } } },
+          title: { $first: '$title' },
+          category: { $first: '$category' },
+          paymentMode: { $first: '$paymentMode' },
+          bankAccountName: { $first: '$bankAccountName' },
+          scope: { $first: '$scope' },
+          count: { $sum: 1 },
+        },
+      },
+      { $match: { count: { $gte: 2 }, category: { $ne: 'Other' } } },
+      { $sort: { count: -1 } },
+      { $limit: 20 },
+    ]);
+    if (!rows.length) return '';
+    return rows
+      .map((r) => `"${r.title}" => cat=${r.category}, mode=${r.paymentMode}${r.bankAccountName ? `(${r.bankAccountName})` : ''}, scope=${r.scope || 'personal'}`)
+      .join('; ');
+  } catch {
+    return '';
+  }
 };
 
 // Strict Zod schema validating Gemini's JSON output before returning to the frontend
@@ -75,6 +112,32 @@ const QuickCaptureSchema = z.object({
   }).nullable().optional(),
 
   // Note payload fields
+  health: z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    waterAddMl: z.number().min(0).max(5000).nullable().optional(),
+    sleepHours: z.number().min(0).max(24).nullable().optional(),
+    steps: z.number().min(0).max(100000).nullable().optional(),
+    workoutMin: z.number().min(0).max(600).nullable().optional(),
+    workoutType: z.enum(['Gym', 'Walk', 'Run', 'Yoga', 'Sports', 'Cycle', 'Stretch', 'Other']).nullable().optional(),
+    weight: z.number().min(20).max(300).nullable().optional(),
+    note: z.string().max(240).optional(),
+  }).nullable().optional(),
+  routine: z.object({
+    routineId: z.string().nullable().optional(),
+    routineTitle: z.string().min(1).max(160),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    completed: z.boolean().default(true),
+  }).nullable().optional(),
+  goal: z.object({
+    title: z.string().min(1).max(180),
+    type: z.enum(['Short Term', 'Long Term', 'Life Development']).default('Short Term'),
+    lifeArea: z.enum([
+      'Career & Business', 'Health & Fitness', 'Wealth & Finance', 'Skills & Learning',
+      'Communication', 'Mindset & Habits', 'Relationships', 'General',
+    ]).optional(),
+    deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    notes: z.string().max(260).optional(),
+  }).nullable().optional(),
   note: z.object({
     title: z.string().min(1).max(160),
     content: z.string().min(1).max(2000),
@@ -346,10 +409,11 @@ router.post('/quick-capture', protect, aiLimiter, async (req, res) => {
       : 'any';
 
     // Pull user context so Gemini maps real bank accounts, categories, habits, and goals
-    const [user, habits, goals] = await Promise.all([
+    const [user, habits, goals, merchantHints] = await Promise.all([
       User.findById(req.user.id).select('customCategories').lean(),
       Habit.find({ user: req.user.id }).select('_id title trackingType dailyTarget unit').lean(),
       Goal.find({ user: req.user.id, isCompleted: false }).select('_id title type').lean(),
+      getLearnedMerchantHints(req.user.id),
     ]);
 
     const bankAccounts = user?.customCategories?.bankAccounts || [];
@@ -379,6 +443,7 @@ router.post('/quick-capture', protect, aiLimiter, async (req, res) => {
       `User bank accounts: ${bankAccounts.length ? bankAccounts.join(', ') : '(none configured)'}.`,
       `Expense categories: ${[...new Set(expenseCategories)].join(', ')}.`,
       `Income categories: ${[...new Set(incomeCategories)].join(', ')}.`,
+      merchantHints ? `User learned merchant patterns (prefer these exact mappings): ${merchantHints}.` : '',
       'Rules for habit:',
       '- Only match an existing habitId from the list below when the input clearly refers to logging a habit (water/paani/pani, instagram/screen time, workout, reading, etc.).',
       `User habits: ${habits.length ? habits.map((h) => `[id=${h._id}, title="${h.title}", type=${h.trackingType}, target=${h.dailyTarget ?? 'none'}, unit="${h.unit || ''}"]`).join('; ') : '(none)'}.`,
@@ -453,9 +518,9 @@ router.post('/quick-capture', protect, aiLimiter, async (req, res) => {
   }
 });
 
-// Multi-item Quick-Capture Zod schema (parses 1 sentence into 1–8 actions across LifeOS)
+// Multi-item Quick-Capture Zod schema (parses 1 sentence or note into 1–8 actions across LifeOS)
 const MultiItemSchema = z.object({
-  entityType: z.enum(['transaction', 'khata', 'task', 'habit', 'note']),
+  entityType: z.enum(['transaction', 'khata', 'task', 'habit', 'health', 'routine', 'goal', 'note']),
   detectedLanguage: z.enum(['en', 'hi', 'hinglish', 'gu', 'mixed']).default('en'),
   confidence: z.number().min(0).max(1).default(0.85),
   summary: z.string().min(1).max(160),
@@ -497,6 +562,32 @@ const MultiItemSchema = z.object({
     text: z.string().max(300).optional(),
     completed: z.boolean(),
   }).nullable().optional(),
+  health: z.object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    waterAddMl: z.number().min(0).max(5000).nullable().optional(),
+    sleepHours: z.number().min(0).max(24).nullable().optional(),
+    steps: z.number().min(0).max(100000).nullable().optional(),
+    workoutMin: z.number().min(0).max(600).nullable().optional(),
+    workoutType: z.enum(['Gym', 'Walk', 'Run', 'Yoga', 'Sports', 'Cycle', 'Stretch', 'Other']).nullable().optional(),
+    weight: z.number().min(20).max(300).nullable().optional(),
+    note: z.string().max(240).optional(),
+  }).nullable().optional(),
+  routine: z.object({
+    routineId: z.string().nullable().optional(),
+    routineTitle: z.string().min(1).max(160),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    completed: z.boolean().default(true),
+  }).nullable().optional(),
+  goal: z.object({
+    title: z.string().min(1).max(180),
+    type: z.enum(['Short Term', 'Long Term', 'Life Development']).default('Short Term'),
+    lifeArea: z.enum([
+      'Career & Business', 'Health & Fitness', 'Wealth & Finance', 'Skills & Learning',
+      'Communication', 'Mindset & Habits', 'Relationships', 'General',
+    ]).optional(),
+    deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    notes: z.string().max(260).optional(),
+  }).nullable().optional(),
   note: z.object({
     title: z.string().min(1).max(160),
     content: z.string().min(1).max(2000),
@@ -517,7 +608,7 @@ const MULTI_CAPTURE_JSON_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          entityType: { type: 'string', enum: ['transaction', 'khata', 'task', 'habit', 'note'] },
+          entityType: { type: 'string', enum: ['transaction', 'khata', 'task', 'habit', 'health', 'routine', 'goal', 'note'] },
           detectedLanguage: { type: 'string', enum: ['en', 'hi', 'hinglish', 'gu', 'mixed'] },
           confidence: { type: 'number' },
           summary: { type: 'string' },
@@ -575,6 +666,47 @@ const MULTI_CAPTURE_JSON_SCHEMA = {
             },
             required: ['habitTitle', 'date', 'completed'],
           },
+          health: {
+            type: ['object', 'null'],
+            properties: {
+              date: { type: 'string' },
+              waterAddMl: { type: ['number', 'null'] },
+              sleepHours: { type: ['number', 'null'] },
+              steps: { type: ['number', 'null'] },
+              workoutMin: { type: ['number', 'null'] },
+              workoutType: { type: ['string', 'null'], enum: ['Gym', 'Walk', 'Run', 'Yoga', 'Sports', 'Cycle', 'Stretch', 'Other', null] },
+              weight: { type: ['number', 'null'] },
+              note: { type: 'string' },
+            },
+            required: ['date'],
+          },
+          routine: {
+            type: ['object', 'null'],
+            properties: {
+              routineId: { type: ['string', 'null'] },
+              routineTitle: { type: 'string' },
+              date: { type: 'string' },
+              completed: { type: 'boolean' },
+            },
+            required: ['routineTitle', 'date', 'completed'],
+          },
+          goal: {
+            type: ['object', 'null'],
+            properties: {
+              title: { type: 'string' },
+              type: { type: 'string', enum: ['Short Term', 'Long Term', 'Life Development'] },
+              lifeArea: {
+                type: ['string', 'null'],
+                enum: [
+                  'Career & Business', 'Health & Fitness', 'Wealth & Finance', 'Skills & Learning',
+                  'Communication', 'Mindset & Habits', 'Relationships', 'General', null,
+                ],
+              },
+              deadline: { type: ['string', 'null'] },
+              notes: { type: 'string' },
+            },
+            required: ['title', 'type'],
+          },
           note: {
             type: ['object', 'null'],
             properties: {
@@ -607,8 +739,8 @@ router.post('/multi-capture', protect, aiLimiter, async (req, res) => {
     if (!rawText) {
       return res.status(400).json({ message: 'Please enter or speak at least one item.' });
     }
-    if (rawText.length > 1000) {
-      return res.status(400).json({ message: 'Input is too long (max 1000 characters).' });
+    if (rawText.length > 4000) {
+      return res.status(400).json({ message: 'Input is too long (max 4000 characters).' });
     }
 
     const todayStr = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.contextDate) ? req.body.contextDate : getLocalToday();
@@ -616,12 +748,14 @@ router.post('/multi-capture', protect, aiLimiter, async (req, res) => {
       ? req.body.preferredMode
       : 'any';
 
-    const [user, habits, goals, parties, projects] = await Promise.all([
+    const [user, habits, goals, parties, projects, routines, merchantHints] = await Promise.all([
       User.findById(req.user.id).select('customCategories').lean(),
       Habit.find({ user: req.user.id }).select('_id title trackingType dailyTarget unit').lean(),
       Goal.find({ user: req.user.id, isCompleted: false }).select('_id title').lean(),
       KhataParty.find({ user: req.user.id }).select('_id name partyType').lean(),
       Project.find({ user: req.user.id, status: { $ne: 'completed' } }).select('_id name type').lean(),
+      BusinessRoutine.find({ user: req.user.id, kind: 'daily' }).select('_id title category').lean(),
+      getLearnedMerchantHints(req.user.id),
     ]);
 
     const bankAccounts = user?.customCategories?.bankAccounts || [];
@@ -639,7 +773,7 @@ router.post('/multi-capture', protect, aiLimiter, async (req, res) => {
       'You are the ultra-fast multilingual Multi-Item Quick-Capture engine for LifeOS (an Indian personal & business OS).',
       'Understand English, Hindi (Devanagari), Hinglish, Gujarati (script & Romanized), and mixed voice transcripts.',
       `Today's local date (IST) is ${todayStr}. Resolve relative dates ("today", "tomorrow", "kal", "aaj", "aavti kale") accurately to YYYY-MM-DD.`,
-      'Split the input into 1 to 8 separate actionable items inside `items[]`. Each item must have exactly ONE matching sub-object populated (set the other 4 to null).',
+      'Split the input into 1 to 8 separate actionable items inside `items[]`. Each item must have exactly ONE matching sub-object populated (set the other 7 to null).',
       preferredMode !== 'any'
         ? `Hint: user opened from ${preferredMode} view; prefer "${preferredMode}" when genuinely ambiguous.`
         : '',
@@ -650,6 +784,7 @@ router.post('/multi-capture', protect, aiLimiter, async (req, res) => {
       `User bank accounts: ${bankAccounts.length ? bankAccounts.join(', ') : '(none)'}.`,
       `Expense categories: ${[...new Set(expenseCategories)].join(', ')}.`,
       `Income categories: ${[...new Set(incomeCategories)].join(', ')}.`,
+      merchantHints ? `User learned merchant patterns (prefer these exact mappings): ${merchantHints}.` : '',
       `Active projects: ${projects.length ? projects.map((p) => `[id=${p._id}, name="${p.name}", type=${p.type}]`).join('; ') : '(none)'}.`,
       'Rules for khata (use when user says khata/udhar/baki/gave to <person>/got from <person>/paid <party>):',
       '- "gave 2000 to Ramesh khata" (udhar/receivable) => entryType: "receivable", recordInFinance: false unless "cash/icici/bank/paid" clearly happened.',
@@ -664,6 +799,13 @@ router.post('/multi-capture', protect, aiLimiter, async (req, res) => {
       `Active goals: ${goals.length ? goals.map((g) => `[id=${g._id}, title="${g.title}"]`).join('; ') : '(none)'}.`,
       'Rules for habit:',
       `User habits: ${habits.length ? habits.map((h) => `[id=${h._id}, title="${h.title}", type=${h.trackingType}, target=${h.dailyTarget ?? 'none'}, unit="${h.unit || ''}"]`).join('; ') : '(none)'}.`,
+      'Rules for health (use for water/paani, sleep/soya, steps/walk, gym/workout duration, body weight):',
+      '- "drank 500ml water" / "2 glass pani" (1 glass = 250ml, 1L = 1000ml) => waterAddMl: 500.',
+      '- "slept 7.5 hours" => sleepHours: 7.5. "walked 4000 steps" => steps: 4000. "gym 45 min" => workoutMin: 45, workoutType: "Gym". "weight 72.4 kg" => weight: 72.4.',
+      'Rules for routine (use when user says completed a daily routine block below):',
+      `Daily routine blocks: ${routines.length ? routines.map((r) => `[id=${r._id}, title="${r.title}"]`).join('; ') : '(none)'}.`,
+      'Rules for goal (use ONLY when user explicitly says "add goal" / "new goal" / "target by <date>" / "life goal"): ',
+      '- Use type="Life Development" for ongoing personal growth without a deadline (e.g., better communication, fitness lifestyle); otherwise "Short Term" or "Long Term".',
       'Rules for note:',
       '- Memos, ideas, lead chat notes, reminders without task intent.',
     ].filter(Boolean).join('\n');
@@ -708,12 +850,14 @@ router.post('/multi-capture', protect, aiLimiter, async (req, res) => {
     const validGoalIds = new Set(goals.map((g) => String(g._id)));
     const validPartyIds = new Set(parties.map((p) => String(p._id)));
     const validProjectIds = new Set(projects.map((p) => String(p._id)));
+    const validRoutineIds = new Set(routines.map((r) => String(r._id)));
 
     const items = validated.data.items.map((item) => {
       if (item.habit?.habitId && !validHabitIds.has(item.habit.habitId)) item.habit.habitId = null;
       if (item.task?.linkedGoalId && !validGoalIds.has(item.task.linkedGoalId)) item.task.linkedGoalId = null;
       if (item.khata?.partyId && !validPartyIds.has(item.khata.partyId)) item.khata.partyId = null;
       if (item.transaction?.projectId && !validProjectIds.has(item.transaction.projectId)) item.transaction.projectId = null;
+      if (item.routine?.routineId && !validRoutineIds.has(item.routine.routineId)) item.routine.routineId = null;
       if (item.transaction?.paymentMode === 'Bank' && !item.transaction.bankAccountName && bankAccounts.length > 0) {
         item.transaction.bankAccountName = bankAccounts[0];
       }
@@ -731,6 +875,529 @@ router.post('/multi-capture', protect, aiLimiter, async (req, res) => {
   } catch (err) {
     console.error('AI multi-capture error:', err.message);
     res.status(err.status || 500).json({ message: err.message || 'AI multi-parsing failed.' });
+  }
+});
+
+// --- ALLOWLISTED ROUTES FOR AI DEEP-LINKS ---
+const ALLOWED_ROUTES = new Set([
+  '/',
+  '/transactions',
+  '/transactions?tab=khata',
+  '/transactions?tab=budgets',
+  '/transactions?tab=bills',
+  '/transactions?tab=transactions',
+  '/assets',
+  '/assets?tab=sips',
+  '/assets?tab=metals',
+  '/assets?tab=ipos',
+  '/projects',
+  '/routine',
+  '/routine?tab=tasks',
+  '/routine?tab=goals',
+  '/habits',
+  '/health',
+  '/notes',
+  '/calendar',
+  '/review',
+  '/settings',
+]);
+
+const sanitizeRoute = (r) => (ALLOWED_ROUTES.has(String(r || '').trim()) ? String(r).trim() : '/');
+
+// --- ASK LIFEOS SCHEMAS ---
+const AskResponseSchema = z.object({
+  headline: z.string().min(1).max(140),
+  answer: z.string().min(1).max(900),
+  bullets: z.array(z.string().max(220)).max(6).default([]),
+  metrics: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(40),
+        value: z.string().min(1).max(40),
+        tone: z.enum(['neutral', 'positive', 'negative', 'accent']).default('neutral'),
+      })
+    )
+    .max(4)
+    .default([]),
+  links: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(40),
+        path: z.string().min(1).max(80),
+      })
+    )
+    .max(3)
+    .default([]),
+});
+
+const ASK_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    headline: { type: 'string', description: 'Direct 1-line headline answering the question.' },
+    answer: { type: 'string', description: 'Clear concise 1-3 sentence answer using exact numbers from the snapshot.' },
+    bullets: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Up to 6 short factual bullet points with exact ₹ values, dates, or names.',
+    },
+    metrics: {
+      type: 'array',
+      description: 'Up to 4 compact key metric pills (e.g. Total Spent: ₹12,450).',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          value: { type: 'string' },
+          tone: { type: 'string', enum: ['neutral', 'positive', 'negative', 'accent'] },
+        },
+        required: ['label', 'value', 'tone'],
+      },
+    },
+    links: {
+      type: 'array',
+      description: 'Up to 3 relevant LifeOS routes from the allowlist.',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          path: { type: 'string' },
+        },
+        required: ['label', 'path'],
+      },
+    },
+  },
+  required: ['headline', 'answer', 'bullets', 'metrics', 'links'],
+};
+
+// --- DAILY BRIEF SCHEMAS ---
+const BriefResponseSchema = z.object({
+  headline: z.string().min(1).max(160),
+  bullets: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(200),
+        tag: z.string().min(1).max(24).default('Focus'),
+        route: z.string().max(80).default('/'),
+      })
+    )
+    .min(1)
+    .max(4),
+  focusTip: z.string().max(240).default(''),
+  tone: z.enum(['positive', 'steady', 'alert']).default('steady'),
+});
+
+const BRIEF_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    headline: { type: 'string', description: 'Crisp 1-line summary of the morning plan or evening wrap.' },
+    bullets: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          text: { type: 'string', description: 'Actionable bullet with real numbers/names from snapshot.' },
+          tag: { type: 'string', description: 'Short 1-word tag: Tasks, Money, Khata, Habits, Health, SIP, Flat, IPO.' },
+          route: { type: 'string', description: 'Matching LifeOS route from allowlist.' },
+        },
+        required: ['text', 'tag', 'route'],
+      },
+    },
+    focusTip: { type: 'string', description: 'One concise practical coaching nudge for today/tomorrow.' },
+    tone: { type: 'string', enum: ['positive', 'steady', 'alert'] },
+  },
+  required: ['headline', 'bullets', 'focusTip', 'tone'],
+};
+
+const generateDailyBrief = async (userId, dateKey, period) => {
+  const snapshot = await buildLifeOsAiContext(userId, dateKey);
+  const routeList = Array.from(ALLOWED_ROUTES).join(', ');
+  const isMorning = period === 'morning';
+
+  const systemInstruction = [
+    `You are the personal daily coach inside LifeOS for ${snapshot.meta.userName}.`,
+    `Generate a crisp, motivating, grounded ${isMorning ? 'MORNING BRIEF' : 'EVENING WRAP'} for ${dateKey} (IST).`,
+    'RULES:',
+    '- Use ONLY exact numbers, task titles, habit names, Khata parties, and project names from the JSON snapshot below. Never invent facts.',
+    '- Keep every bullet short (under 18 words) and actionable. Use ₹ formatting for Indian rupees.',
+    isMorning
+      ? '- Morning focus: highlight top pending/overdue tasks, morning habits left, pending SIPs or Khata follow-ups, and today’s liquid balance or budget watch.'
+      : '- Evening focus: celebrate what got done today (tasks/habits/health), note today’s spend vs monthly pace, highlight slipped items gently, and suggest 1 clear win for tomorrow morning.',
+    `- Pick 3 to 4 bullets max. Only use routes from: ${routeList}`,
+    '- Set tone: "positive" if strong momentum, "alert" if overdue urgent items/low balance/budget exceeded, else "steady".',
+  ].join('\n');
+
+  const { result: interaction, model } = await executeWithFailover(
+    userId,
+    ({ ai, model: usedModel }) =>
+      ai.interactions.create({
+        model: usedModel,
+        store: false,
+        system_instruction: systemInstruction,
+        input: JSON.stringify(snapshot),
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: BRIEF_JSON_SCHEMA,
+        },
+      }),
+    { tier: 'smart' }
+  );
+
+  const outputText = interaction?.output_text;
+  if (!outputText) {
+    const err = new Error('Gemini returned an empty brief response.');
+    err.status = 502;
+    throw err;
+  }
+
+  let rawJson;
+  try {
+    rawJson = JSON.parse(outputText);
+  } catch {
+    const err = new Error('Failed to parse brief JSON from Gemini.');
+    err.status = 502;
+    throw err;
+  }
+
+  const validated = BriefResponseSchema.safeParse(rawJson);
+  if (!validated.success) {
+    const err = new Error('AI brief did not match expected format.');
+    err.status = 502;
+    throw err;
+  }
+
+  const cleanBullets = validated.data.bullets.map((b) => ({
+    text: b.text,
+    tag: b.tag,
+    route: sanitizeRoute(b.route),
+  }));
+
+  const saved = await AiBrief.findOneAndUpdate(
+    { user: userId, date: dateKey, period },
+    {
+      $set: {
+        headline: validated.data.headline,
+        bullets: cleanBullets,
+        focusTip: validated.data.focusTip,
+        tone: validated.data.tone,
+        model: model || MODEL_ID,
+        generatedAt: new Date(),
+      },
+    },
+    { upsert: true, new: true }
+  ).lean();
+
+  return saved;
+};
+
+// 3. ASK LIFEOS (Natural-language Q&A across real Finance, Khata, Tasks, Habits, Goals, Flat, Health, Assets & Notes)
+router.post('/ask', protect, aiLimiter, async (req, res) => {
+  try {
+    const poolStatus = await getPoolStatus(req.user.id);
+    if (!poolStatus.configured) {
+      return res.status(503).json({
+        configured: false,
+        message: 'No Gemini API keys configured yet. Add one in Settings → AI Keys.',
+      });
+    }
+
+    const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+    if (!question) {
+      return res.status(400).json({ message: 'Please enter a question to ask LifeOS.' });
+    }
+    if (question.length > 500) {
+      return res.status(400).json({ message: 'Question is too long (max 500 characters).' });
+    }
+
+    const snapshot = await buildLifeOsAiContext(req.user.id, req.body?.contextDate);
+    const routeList = Array.from(ALLOWED_ROUTES).join(', ');
+
+    const systemInstruction = [
+      `You are "Ask LifeOS", the personal AI analyst for ${snapshot.meta.userName}.`,
+      'Understand questions in English, Hindi, Hinglish, or Gujarati. Reply in clean, concise English (matching Indian ₹ formatting like ₹12,450).',
+      'STRICT ACCURACY RULES:',
+      '- Answer ONLY from the exact pre-computed JSON data snapshot below. Never invent transactions, balances, parties, or habits.',
+      '- If something is missing or zero in the snapshot, say so clearly and honestly.',
+      '- Keep the answer crisp, practical, and scannable (no fluff).',
+      '- Use metrics[] for up to 4 exact headline numbers (with tone: positive/negative/accent/neutral).',
+      `- Use links[] for up to 3 relevant routes chosen ONLY from: ${routeList}`,
+      '',
+      'LIFEOS DATA SNAPSHOT:',
+      JSON.stringify(snapshot),
+    ].join('\n');
+
+    const { result: interaction, model } = await executeWithFailover(
+      req.user.id,
+      ({ ai, model: usedModel }) =>
+        ai.interactions.create({
+          model: usedModel,
+          store: false,
+          system_instruction: systemInstruction,
+          input: question,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: ASK_JSON_SCHEMA,
+          },
+        }),
+      { tier: 'smart' }
+    );
+
+    const outputText = interaction?.output_text;
+    if (!outputText) {
+      return res.status(502).json({ message: 'Gemini returned an empty answer.' });
+    }
+
+    let rawJson;
+    try {
+      rawJson = JSON.parse(outputText);
+    } catch {
+      return res.status(502).json({ message: 'Failed to decode structured answer from Gemini.' });
+    }
+
+    const validated = AskResponseSchema.safeParse(rawJson);
+    if (!validated.success) {
+      return res.status(502).json({ message: 'AI answer did not match expected format.' });
+    }
+
+    const data = validated.data;
+    res.json({
+      configured: true,
+      model: model || MODEL_ID,
+      generatedAt: new Date().toISOString(),
+      result: {
+        ...data,
+        links: (data.links || []).map((l) => ({
+          label: l.label,
+          path: sanitizeRoute(l.path),
+        })),
+      },
+    });
+  } catch (err) {
+    console.error('AI ask error:', err.message);
+    res.status(err.status || 500).json({ message: err.message || 'Ask LifeOS failed.' });
+  }
+});
+
+// 4. GET CACHED DAILY MORNING / EVENING AI BRIEF (generates once per period, caches in MongoDB)
+router.get('/daily-brief', protect, async (req, res) => {
+  try {
+    const ist = getIstNow();
+    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(req.query?.date || '') ? req.query.date : ist.dateKey;
+    const period = req.query?.period === 'morning' || req.query?.period === 'evening'
+      ? req.query.period
+      : (ist.hour >= 18 ? 'evening' : 'morning');
+
+    const cached = await AiBrief.findOne({ user: req.user.id, date: dateKey, period }).lean();
+    if (cached) {
+      return res.json({ configured: true, cached: true, period, date: dateKey, brief: cached });
+    }
+
+    const poolStatus = await getPoolStatus(req.user.id);
+    if (!poolStatus.configured) {
+      return res.json({
+        configured: false,
+        cached: false,
+        period,
+        date: dateKey,
+        brief: null,
+      });
+    }
+
+    const brief = await generateDailyBrief(req.user.id, dateKey, period);
+    res.json({ configured: true, cached: false, period, date: dateKey, brief });
+  } catch (err) {
+    console.error('AI daily-brief error:', err.message);
+    res.status(err.status || 500).json({ message: err.message || 'Could not load daily brief.' });
+  }
+});
+
+// 5. FORCE-REFRESH DAILY AI BRIEF
+router.post('/daily-brief/refresh', protect, aiLimiter, async (req, res) => {
+  try {
+    const poolStatus = await getPoolStatus(req.user.id);
+    if (!poolStatus.configured) {
+      return res.status(503).json({
+        configured: false,
+        message: 'No Gemini API keys configured yet. Add one in Settings → AI Keys.',
+      });
+    }
+
+    const ist = getIstNow();
+    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.date || '') ? req.body.date : ist.dateKey;
+    const period = req.body?.period === 'morning' || req.body?.period === 'evening'
+      ? req.body.period
+      : (ist.hour >= 18 ? 'evening' : 'morning');
+
+    const brief = await generateDailyBrief(req.user.id, dateKey, period);
+    res.json({ configured: true, cached: false, period, date: dateKey, brief });
+  } catch (err) {
+    console.error('AI daily-brief refresh error:', err.message);
+    res.status(err.status || 500).json({ message: err.message || 'Could not refresh daily brief.' });
+  }
+});
+
+// --- RECEIPT / BILL VISION SCANNER ---
+const ReceiptResponseSchema = z.object({
+  vendor: z.string().min(1).max(120),
+  suggestedTitle: z.string().min(1).max(160),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  totalAmount: z.number().positive(),
+  taxAmount: z.number().min(0).nullable().optional(),
+  category: z.string().min(1).max(60),
+  scope: z.enum(['personal', 'business']).default('personal'),
+  paymentMode: z.enum(['Bank', 'Cash']).default('Bank'),
+  bankAccountName: z.string().nullable().optional(),
+  projectId: z.string().nullable().optional(),
+  confidence: z.number().min(0).max(1).default(0.85),
+  lineItems: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(100),
+        amount: z.number().min(0),
+      })
+    )
+    .max(12)
+    .default([]),
+  notes: z.string().max(260).optional(),
+});
+
+const RECEIPT_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    vendor: { type: 'string', description: 'Shop, store, contractor, or vendor name.' },
+    suggestedTitle: { type: 'string', description: 'Short clean LifeOS transaction title (max 45 chars).' },
+    date: { type: 'string', description: 'YYYY-MM-DD invoice/receipt date.' },
+    totalAmount: { type: 'number', description: 'Final payable grand total in INR (positive number).' },
+    taxAmount: { type: ['number', 'null'], description: 'GST/tax amount if printed.' },
+    category: { type: 'string' },
+    scope: { type: 'string', enum: ['personal', 'business'] },
+    paymentMode: { type: 'string', enum: ['Bank', 'Cash'] },
+    bankAccountName: { type: ['string', 'null'] },
+    projectId: { type: ['string', 'null'] },
+    confidence: { type: 'number' },
+    lineItems: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          amount: { type: 'number' },
+        },
+        required: ['name', 'amount'],
+      },
+    },
+    notes: { type: 'string' },
+  },
+  required: ['vendor', 'suggestedTitle', 'date', 'totalAmount', 'category', 'scope', 'paymentMode', 'confidence', 'lineItems'],
+};
+
+const ALLOWED_RECEIPT_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+
+// 6. RECEIPT / BILL PHOTO & PDF SCANNER (Gemini Vision)
+router.post('/scan-receipt', protect, aiLimiter, async (req, res) => {
+  try {
+    const poolStatus = await getPoolStatus(req.user.id);
+    if (!poolStatus.configured) {
+      return res.status(503).json({
+        configured: false,
+        message: 'No Gemini API keys configured yet. Add one in Settings → AI Keys.',
+      });
+    }
+
+    const rawData = typeof req.body?.dataBase64 === 'string' ? req.body.dataBase64.trim() : '';
+    const rawMime = String(req.body?.mimeType || '').toLowerCase().trim();
+    const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+
+    if (!rawData || !ALLOWED_RECEIPT_MIMES.has(mimeType)) {
+      return res.status(400).json({ message: 'Upload a valid receipt photo (JPG/PNG/WebP) or PDF.' });
+    }
+
+    const cleanBase64 = rawData.replace(/^data:[^;]+;base64,/, '');
+    if (cleanBase64.length > 4_800_000) {
+      return res.status(413).json({ message: 'File is too large (max ~3.5 MB). Try a smaller photo.' });
+    }
+
+    const todayStr = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.contextDate) ? req.body.contextDate : getLocalToday();
+    const [user, projects] = await Promise.all([
+      User.findById(req.user.id).select('customCategories').lean(),
+      Project.find({ user: req.user.id, status: { $ne: 'completed' } }).select('_id name type').lean(),
+    ]);
+
+    const bankAccounts = user?.customCategories?.bankAccounts || [];
+    const expenseCategories = [
+      ...new Set([
+        'Food', 'Grocery', 'Shopping', 'Transport', 'Fuel', 'Bills', 'Health',
+        'Business', 'Travel', 'Education', 'Entertainment', 'Other',
+        ...(user?.customCategories?.expense || []),
+      ]),
+    ];
+
+    const prompt = [
+      'You are an accurate Indian bill & receipt scanner for LifeOS.',
+      `Today's local date (IST) is ${todayStr}. If the receipt has no readable date, use ${todayStr}.`,
+      'Extract the vendor name, final grand total payable (INR), date (YYYY-MM-DD), GST/tax if shown, up to 10 key line items, and clean transaction title.',
+      `Pick category strictly from: ${expenseCategories.join(', ')}.`,
+      'Payment mode rules: UPI / GPay / PhonePe / Paytm / Card / NEFT / Bank -> "Bank". Cash / Rokda -> "Cash". Default to "Bank".',
+      `User banks: ${bankAccounts.length ? bankAccounts.join(', ') : '(none)'}.`,
+      'Scope rules: "business" for SaaS, client, office, marketing, hosting, invoice; otherwise "personal".',
+      `Active projects (set projectId ONLY if bill clearly relates to construction, flat, hardware, cement, paint, electrical, plumbing, tiles, furniture, interior, or matches a project name): ${projects.length ? projects.map((p) => `[id=${p._id}, name="${p.name}", type=${p.type}]`).join('; ') : '(none)'}.`,
+    ].join('\n');
+
+    const mediaPart =
+      mimeType === 'application/pdf'
+        ? { type: 'document', data: cleanBase64, mime_type: 'application/pdf' }
+        : { type: 'image', data: cleanBase64, mime_type: mimeType };
+
+    const { result: interaction, model } = await executeWithFailover(
+      req.user.id,
+      ({ ai, model: usedModel }) =>
+        ai.interactions.create({
+          model: usedModel,
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: RECEIPT_JSON_SCHEMA,
+          },
+          input: [{ type: 'text', text: prompt }, mediaPart],
+        }),
+      { tier: 'smart', timeoutMs: 30000 }
+    );
+
+    const outputText = interaction?.output_text;
+    if (!outputText) {
+      return res.status(502).json({ message: 'Gemini could not read this receipt. Try a clearer photo.' });
+    }
+
+    let rawJson;
+    try {
+      rawJson = JSON.parse(outputText);
+    } catch {
+      return res.status(502).json({ message: 'Failed to decode receipt JSON from Gemini.' });
+    }
+
+    const validated = ReceiptResponseSchema.safeParse(rawJson);
+    if (!validated.success) {
+      return res.status(502).json({ message: 'Extracted receipt did not match expected format.' });
+    }
+
+    const receipt = validated.data;
+    const validProjectIds = new Set(projects.map((p) => String(p._id)));
+    if (receipt.projectId && !validProjectIds.has(receipt.projectId)) receipt.projectId = null;
+    if (receipt.paymentMode === 'Bank' && !receipt.bankAccountName && bankAccounts.length > 0) {
+      receipt.bankAccountName = bankAccounts[0];
+    }
+
+    res.json({
+      configured: true,
+      model: model || MODEL_ID,
+      receipt,
+      projects: projects.map((p) => ({ _id: String(p._id), name: p.name })),
+    });
+  } catch (err) {
+    console.error('AI receipt scan error:', err.message);
+    res.status(err.status || 500).json({ message: err.message || 'Receipt scanning failed.' });
   }
 });
 

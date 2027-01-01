@@ -17,7 +17,13 @@ const MODEL_CHAIN = [
   'gemini-2.5-flash-lite',
   'gemini-2.5-flash',
 ];
+const SMART_MODEL_CHAIN = [
+  'gemini-2.5-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash-lite',
+];
 const ATTEMPT_TIMEOUT_MS = 12000;
+const SMART_TIMEOUT_MS = 20000;
 
 let genAiModulePromise = null;
 const getGoogleGenAI = async () => {
@@ -302,7 +308,11 @@ const recordCandidateOutcome = (candidate, outcome) => {
  * actionFn receives ({ ai, model, keyLast4 })
  */
 const executeWithFailover = async (userId, actionFn, options = {}) => {
-  const timeoutMs = Number(options?.timeoutMs) > 0 ? Number(options.timeoutMs) : ATTEMPT_TIMEOUT_MS;
+  const isSmart = options?.tier === 'smart';
+  const chain = isSmart ? SMART_MODEL_CHAIN : MODEL_CHAIN;
+  const timeoutMs = Number(options?.timeoutMs) > 0
+    ? Number(options.timeoutMs)
+    : (isSmart ? SMART_TIMEOUT_MS : ATTEMPT_TIMEOUT_MS);
   const { candidates } = await getPoolCandidates(userId);
   if (candidates.length === 0) {
     const status = await getPoolStatus(userId);
@@ -323,8 +333,8 @@ const executeWithFailover = async (userId, actionFn, options = {}) => {
   for (const candidate of candidates) {
     const ai = new GoogleGenAI({ apiKey: candidate.key });
 
-    while (activeModelIdx < MODEL_CHAIN.length) {
-      const model = MODEL_CHAIN[activeModelIdx];
+    while (activeModelIdx < chain.length) {
+      const model = chain[activeModelIdx];
       try {
         const result = await withTimeout(
           actionFn({ ai, model, keyLast4: candidate.last4 }),
@@ -336,7 +346,7 @@ const executeWithFailover = async (userId, actionFn, options = {}) => {
         const kind = classifyError(err);
         lastError = err;
 
-        if (kind === 'model_unavailable' && activeModelIdx < MODEL_CHAIN.length - 1) {
+        if (kind === 'model_unavailable' && activeModelIdx < chain.length - 1) {
           activeModelIdx += 1;
           continue; // Try next fallback model on same healthy key
         }
@@ -386,6 +396,7 @@ const testSingleKey = async (rawKey) => {
 
 module.exports = {
   MODEL_CHAIN,
+  SMART_MODEL_CHAIN,
   fingerprintKey,
   encryptString,
   decryptString,

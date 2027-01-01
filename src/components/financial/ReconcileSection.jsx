@@ -8,6 +8,7 @@ import { formatCurrency } from '../../utils/helpers';
 import { readSpreadsheetFile } from '../../utils/readSpreadsheet';
 import { useToast } from '../../context/ToastContext';
 import { Card, Badge, Button, KpiCard, EmptyState } from '../ui/ds';
+import FinanceAiAuditCard from './FinanceAiAuditCard';
 
 const DEFAULT_BANKS = ['ICICI', 'Jio', 'HDFC', 'SBI'];
 
@@ -278,6 +279,9 @@ const ReconcileSection = ({ bankAccounts = [], expenseCategories = [], onTransac
 
   return (
     <div className="space-y-5">
+      {/* Live Smart Spend Audit & AI Fix Other */}
+      <FinanceAiAuditCard onTransactionsUpdated={onTransactionsSynced} />
+
       {/* Upload Card */}
       <Card padding="md" className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">

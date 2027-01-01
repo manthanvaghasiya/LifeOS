@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -92,6 +92,14 @@ const MobileAnalyticsView = ({
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('overview');
   const [periodSheetOpen, setPeriodSheetOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const selectedPeriodLabel =
     PERIOD_OPTIONS.find((o) => o.offset === weekOffset)?.label || weekRangeLabel;
@@ -168,9 +176,16 @@ const MobileAnalyticsView = ({
       : null;
 
   return (
-    <div className="md:hidden min-h-[100dvh] bg-[#F5F6FA] dark:bg-[#0F1423] px-4 pt-safe pb-28 space-y-4 animate-fade-in">
-      {/* Native Analytics Top Bar */}
-      <div className="flex items-center justify-between gap-3 pt-2">
+    <div className="md:hidden min-h-[100dvh] bg-[#F5F6FA] dark:bg-[#0F1423] px-4 pb-28 space-y-4 animate-fade-in">
+      {/* Sticky Native Analytics Top Bar */}
+      <div
+        className={`sticky top-0 z-30 -mx-4 px-4 pb-2.5 flex items-center justify-between gap-3 transition-[background-color,border-color,box-shadow] duration-200 ${
+          scrolled
+            ? 'bg-[#F5F6FA]/88 dark:bg-[#0F1423]/88 backdrop-blur-2xl border-b border-[#0B0F19]/[0.06] dark:border-white/[0.08] shadow-[0_10px_24px_-16px_rgba(11,15,25,0.2)]'
+            : 'bg-[#F5F6FA] dark:bg-[#0F1423] border-b border-transparent'
+        }`}
+        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+      >
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"

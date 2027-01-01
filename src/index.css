@@ -408,6 +408,32 @@
     box-shadow: var(--m-shadow-bar, 0 -8px 28px -6px rgba(26, 33, 56, 0.08));
   }
 
+  .m-dock-glass {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 18px 44px -12px rgba(11, 15, 25, 0.22),
+      0 4px 12px -4px rgba(11, 15, 25, 0.08);
+  }
+  .dark .m-dock-glass {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 22px 48px -12px rgba(0, 0, 0, 0.7),
+      0 6px 16px -4px rgba(0, 0, 0, 0.45);
+  }
+
+  .m-fab-orb {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.36),
+      0 14px 28px -6px rgba(91, 103, 241, 0.58),
+      0 4px 12px -2px rgba(11, 15, 25, 0.22);
+  }
+  .dark .m-fab-orb {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.28),
+      0 16px 32px -6px rgba(91, 103, 241, 0.65),
+      0 6px 16px -2px rgba(0, 0, 0, 0.55);
+  }
+
   .m-card-shadow {
     box-shadow: var(--m-shadow-card, 0 10px 28px -8px rgba(26, 33, 56, 0.07));
   }

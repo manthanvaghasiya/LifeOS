@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ChevronLeft, ChevronRight, SlidersHorizontal, Droplets, Moon,
@@ -137,6 +137,14 @@ const MobileHealthView = ({
   const [suppName, setSuppName] = useState('');
   const [suppTime, setSuppTime] = useState('');
   const [noteDraft, setNoteDraft] = useState(todayData.notes || '');
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const waterMl = Number(todayData.waterMl) || 0;
   const waterGoalMl = Number(todayData.waterGoalMl) || 3000;
@@ -245,10 +253,14 @@ const MobileHealthView = ({
 
   return (
     <div className="md:hidden min-h-[100dvh] bg-[#F4F5F8] dark:bg-[#0B0F19] pb-[108px] overflow-x-clip animate-fade-in">
-      {/* 1. Native Edge-to-Edge Header */}
+      {/* 1. Sticky Native Edge-to-Edge Header */}
       <header
-        className="flex items-center justify-between gap-3 px-5 pb-3"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 14px)' }}
+        className={`sticky top-0 z-30 flex items-center justify-between gap-3 px-5 pb-3 transition-[background-color,border-color,box-shadow] duration-200 ${
+          scrolled
+            ? 'bg-[#F4F5F8]/88 dark:bg-[#0B0F19]/88 backdrop-blur-2xl border-b border-[#0B0F19]/[0.06] dark:border-white/[0.08] shadow-[0_10px_24px_-16px_rgba(11,15,25,0.2)]'
+            : 'bg-[#F4F5F8] dark:bg-[#0B0F19] border-b border-transparent'
+        }`}
+        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
       >
         <div className="min-w-0">
           <div className="num text-[11px] font-semibold tracking-[0.09em] uppercase text-[#7C859B]">
