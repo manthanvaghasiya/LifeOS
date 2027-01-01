@@ -548,7 +548,7 @@ const MobileHealthView = ({
                   +1 Break ({todayData.deskBreaks || 0})
                 </button>
               </div>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-5 gap-1 min-[380px]:gap-1.5">
                 {MOOD_OPTIONS.map((m) => {
                   const active = todayData.mood === m.value;
                   return (
@@ -556,14 +556,14 @@ const MobileHealthView = ({
                       key={m.value}
                       type="button"
                       onClick={() => { Haptics.selection(); onSave({ mood: active ? 0 : m.value }); }}
-                      className={`py-2 rounded-2xl flex flex-col items-center gap-0.5 border transition-all tap-scale ${
+                      className={`py-2 px-0.5 rounded-2xl flex flex-col items-center gap-0.5 border transition-all tap-scale min-w-0 ${
                         active
                           ? 'bg-[#0B0F19] dark:bg-white text-white dark:text-[#0B0F19] border-[#0B0F19] dark:border-white'
                           : 'bg-[#F4F5F8] dark:bg-white/[0.05] text-[#5B6278] dark:text-ink-muted border-transparent'
                       }`}
                     >
-                      <span className="text-[19px] leading-none">{m.emoji}</span>
-                      <span className="text-[10px] font-bold mt-0.5">{m.label}</span>
+                      <span className="text-[18px] min-[380px]:text-[19px] leading-none">{m.emoji}</span>
+                      <span className="text-[9.5px] min-[380px]:text-[10px] font-bold mt-0.5 truncate max-w-full">{m.label}</span>
                     </button>
                   );
                 })}

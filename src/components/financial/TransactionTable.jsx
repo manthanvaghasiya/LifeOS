@@ -234,14 +234,15 @@ const TransactionTable = ({
           <button
             type="button"
             onClick={() => { Haptics.light(); setFiltersOpen(true); }}
-            className={`relative h-11 px-3.5 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-all ${
+            aria-label="Open filters"
+            className={`relative h-11 px-3 min-[380px]:px-3.5 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-all ${
               activeFilterCount > 0
                 ? 'bg-accent-soft border-accent/35 text-accent'
                 : 'bg-surface border-line text-ink'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
-            <span>Filter</span>
+            <span className="hidden min-[360px]:inline">Filter</span>
             {activeFilterCount > 0 && (
               <span className="num min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-white text-[10.5px] font-bold inline-flex items-center justify-center">
                 {activeFilterCount}

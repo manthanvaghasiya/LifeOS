@@ -602,7 +602,7 @@ const Navbar = ({ onQuickAdd }) => {
                 <div className="px-1 text-[10.5px] font-bold uppercase tracking-[0.09em] text-ink-muted">
                   {group.title}
                 </div>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-3 min-[360px]:grid-cols-4 gap-2">
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const active = isModuleItemActive(location.pathname, location.search, item.path);

@@ -248,41 +248,62 @@ const Financial = () => {
         title="Finance & Khata"
         subtitle="Personal and business cashflow, bank-wise ledger, budgets, party khata, and recurring bills."
         secondaryActions={
-          <>
-            <div className="inline-flex items-center gap-0.5 p-1 rounded-[10px] bg-surface border border-line">
+          <div className="w-full sm:w-auto flex items-center gap-2 min-w-0">
+            <div className="flex-1 sm:flex-none inline-flex items-center justify-between gap-0.5 p-1 rounded-[12px] bg-surface border border-line min-w-0">
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}
-                className="w-8 h-8 rounded-[8px] hover:bg-subtle text-ink-secondary inline-flex items-center justify-center"
+                className="w-8 h-8 rounded-[8px] hover:bg-subtle text-ink-secondary inline-flex items-center justify-center shrink-0 active:scale-90 transition-transform"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="num px-2.5 text-[12px] font-semibold text-ink whitespace-nowrap">
-                {formattedMonth}
+              <span className="num px-1.5 sm:px-2.5 text-[12px] font-semibold text-ink whitespace-nowrap truncate">
+                <span className="min-[410px]:hidden">
+                  {viewDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+                </span>
+                <span className="hidden min-[410px]:inline">{formattedMonth}</span>
               </span>
               <button
                 type="button"
                 onClick={() => shiftMonth(1)}
-                className="w-8 h-8 rounded-[8px] hover:bg-subtle text-ink-secondary inline-flex items-center justify-center"
+                className="w-8 h-8 rounded-[8px] hover:bg-subtle text-ink-secondary inline-flex items-center justify-center shrink-0 active:scale-90 transition-transform"
                 aria-label="Next month"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-            <Button variant="secondary" leftIcon={Download} onClick={handleExport}>
+            <Button
+              variant="secondary"
+              leftIcon={Download}
+              onClick={handleExport}
+              aria-label="Export transactions CSV"
+              className="shrink-0 !h-10 !px-3 sm:!px-4"
+            >
               <span className="hidden sm:inline">Export</span>
             </Button>
-          </>
+            {/* Compact Mobile + Add button stays on the SAME row — zero awkward wrap! */}
+            <Button
+              leftIcon={Plus}
+              onClick={() => { setEditData(null); setShowForm(true); }}
+              className="sm:hidden shrink-0 !h-10 !px-3.5 whitespace-nowrap"
+            >
+              <span>Add</span>
+            </Button>
+          </div>
         }
         primaryAction={
-          <Button leftIcon={Plus} onClick={() => { setEditData(null); setShowForm(true); }}>
+          <Button
+            leftIcon={Plus}
+            onClick={() => { setEditData(null); setShowForm(true); }}
+            className="hidden sm:inline-flex shrink-0"
+          >
             Add Transaction
           </Button>
         }
       />
 
-      <div className="lg:hidden -mx-4 px-4 overflow-x-auto no-scrollbar snap-x snap-mandatory">
+      <div className="lg:hidden -mx-3 min-[375px]:-mx-4 px-3 min-[375px]:px-4 overflow-x-auto no-scrollbar snap-x snap-mandatory">
         <div role="tablist" aria-label="Finance sections" className="inline-flex items-center gap-1.5 min-w-max pb-0.5">
           {FINANCE_TABS.map((t) => {
             const IconComp = t.icon;

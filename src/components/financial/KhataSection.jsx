@@ -299,16 +299,27 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
     <div className="space-y-4 animate-fade-in">
       <KhataSummaryBar stats={stats} />
 
-      {/* Search + Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
+      {/* Search + Filter Toolbar — clean single-row search + add on mobile */}
+      <div className="space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
+        <div className="flex items-center gap-2 min-w-0 lg:flex-1">
           <SearchInput
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search client or vendor..."
-            className="sm:max-w-xs"
+            className="flex-1 min-w-0 sm:max-w-xs"
           />
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <Button
+            leftIcon={Plus}
+            onClick={() => { resetPartyForm(); setShowPartyForm(true); }}
+            className="lg:hidden shrink-0 h-10 px-3.5"
+          >
+            <span className="min-[390px]:hidden">Add</span>
+            <span className="hidden min-[390px]:inline">Add Party</span>
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-2 min-w-0 lg:flex-1 lg:justify-end">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-3 min-[375px]:-mx-4 px-3 min-[375px]:px-4 lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 w-full lg:w-auto">
             {[
               { id: 'all', label: 'All', mobileLabel: 'All' },
               { id: 'get', label: 'Receivable', mobileLabel: 'Get' },
@@ -321,7 +332,7 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
                 key={f.id}
                 type="button"
                 onClick={() => setFilterMode(f.id)}
-                className={`min-h-[38px] lg:min-h-0 lg:h-8 px-3.5 lg:px-3 rounded-full text-[12.5px] lg:text-[12px] font-semibold lg:font-medium border whitespace-nowrap transition-colors active:scale-95 ${
+                className={`min-h-[36px] lg:min-h-0 lg:h-8 px-3.5 lg:px-3 rounded-full text-[12px] font-semibold lg:font-medium border whitespace-nowrap transition-colors shrink-0 active:scale-95 ${
                   filterMode === f.id
                     ? 'bg-ink text-surface border-ink'
                     : 'bg-surface text-ink-secondary border-line hover:text-ink hover:border-accent/40'
@@ -332,11 +343,15 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
               </button>
             ))}
           </div>
-        </div>
 
-        <Button leftIcon={Plus} onClick={() => { resetPartyForm(); setShowPartyForm(true); }}>
-          Add Party
-        </Button>
+          <Button
+            leftIcon={Plus}
+            onClick={() => { resetPartyForm(); setShowPartyForm(true); }}
+            className="hidden lg:inline-flex shrink-0"
+          >
+            Add Party
+          </Button>
+        </div>
       </div>
 
       {/* Master-Detail on lg+ / Card Grid on < lg */}

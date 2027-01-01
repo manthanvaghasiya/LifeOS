@@ -19,7 +19,7 @@ export const PageContainer = ({
   className = '',
 }) => (
   <div
-    className={`w-full ${MAX_WIDTHS[size] || MAX_WIDTHS.default} mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 ${
+    className={`w-full ${MAX_WIDTHS[size] || MAX_WIDTHS.default} mx-auto px-3 min-[375px]:px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 ${
       bottomPad ? 'pb-[104px] md:pb-24 lg:pb-10' : ''
     } ${className}`}
   >
@@ -74,7 +74,7 @@ export const PageHeader = ({
     </div>
 
     {(secondaryActions || primaryAction) && (
-      <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+      <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap w-full sm:w-auto shrink-0">
         {secondaryActions}
         {primaryAction}
       </div>

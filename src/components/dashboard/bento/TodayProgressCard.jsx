@@ -185,7 +185,7 @@ const TodayProgressCard = ({
                         to={item.detailTo}
                         title="Open details"
                         aria-label={`Open ${item.title} details`}
-                        className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-surface transition-all"
+                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 w-6 h-6 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-accent hover:bg-surface transition-all"
                       >
                         <ArrowUpRight size={13} />
                       </Link>

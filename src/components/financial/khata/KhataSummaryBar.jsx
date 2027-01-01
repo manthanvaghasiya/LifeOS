@@ -18,27 +18,27 @@ const KhataSummaryBar = ({ stats }) => {
       {/* Mobile 2-Column Flutter White Tiles (< lg) */}
       <div className="lg:hidden rounded-[22px] bg-white dark:bg-[#1A2138] border border-[#EEF0F6] dark:border-[#28324E] shadow-[0_10px_28px_-8px_rgba(26,33,56,0.07)] overflow-hidden">
         <div className="grid grid-cols-2 divide-x divide-line">
-          <div className="p-4 flex flex-col gap-1 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-positive">
+          <div className="p-3 min-[380px]:p-4 flex flex-col gap-1 min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] min-[380px]:text-[11px] font-bold uppercase tracking-wider text-positive">
               <span className="w-5 h-5 rounded-full bg-positive-soft inline-flex items-center justify-center shrink-0">
                 <ArrowDownLeft className="w-3 h-3" strokeWidth={2.5} />
               </span>
               <span className="truncate">You&apos;ll Get</span>
             </div>
-            <div className="num text-[22px] font-bold tracking-[-0.025em] text-positive leading-tight truncate mt-0.5">
+            <div className="num text-[19px] min-[380px]:text-[22px] font-bold tracking-[-0.025em] text-positive leading-tight truncate mt-0.5">
               {formatCurrency(stats.totalGet)}
             </div>
             <span className="text-[11px] text-ink-muted truncate">{receivableSub}</span>
           </div>
 
-          <div className="p-4 flex flex-col gap-1 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-negative">
+          <div className="p-3 min-[380px]:p-4 flex flex-col gap-1 min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] min-[380px]:text-[11px] font-bold uppercase tracking-wider text-negative">
               <span className="w-5 h-5 rounded-full bg-negative-soft inline-flex items-center justify-center shrink-0">
                 <ArrowUpRight className="w-3 h-3" strokeWidth={2.5} />
               </span>
               <span className="truncate">You&apos;ll Give</span>
             </div>
-            <div className="num text-[22px] font-bold tracking-[-0.025em] text-negative leading-tight truncate mt-0.5">
+            <div className="num text-[19px] min-[380px]:text-[22px] font-bold tracking-[-0.025em] text-negative leading-tight truncate mt-0.5">
               {formatCurrency(stats.totalGive)}
             </div>
             <span className="text-[11px] text-ink-muted truncate">{payableSub}</span>

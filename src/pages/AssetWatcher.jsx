@@ -210,29 +210,39 @@ const AssetWatcher = () => {
         title="Portfolio, SIPs & IPOs"
         subtitle={`Month-wise tracking for ${monthLabel} · Groww & ICICI Direct live AMFI/NSE prices.`}
         secondaryActions={
-          <div className="flex items-center gap-2">
+          <div className="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 min-w-0">
             {/* Unified Month Switcher (matches Finance page!) */}
-            <div className="flex items-center gap-1 bg-surface border border-line rounded-full p-1 shadow-xs">
+            <div className="flex-1 sm:flex-none inline-flex items-center justify-between gap-0.5 bg-surface border border-line rounded-full p-1 shadow-xs min-w-0">
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}
                 aria-label="Previous month"
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center text-ink-secondary hover:bg-subtle hover:text-ink shrink-0 active:scale-90 transition-all"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="num text-[12.5px] font-semibold text-ink min-w-[116px] text-center">
-                {monthLabel}
+              <span className="num text-[12px] sm:text-[12.5px] font-semibold text-ink px-1.5 sm:px-2 sm:min-w-[116px] text-center whitespace-nowrap truncate">
+                <span className="min-[410px]:hidden">{shortMonthLabel}</span>
+                <span className="hidden min-[410px]:inline">{monthLabel}</span>
               </span>
               <button
                 type="button"
                 onClick={() => shiftMonth(1)}
                 aria-label="Next month"
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center text-ink-secondary hover:bg-subtle hover:text-ink shrink-0 active:scale-90 transition-all"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
+
+            {/* Compact mobile + Add keeps month switcher & action on one row */}
+            <Button
+              leftIcon={Plus}
+              onClick={() => openAdd(activeTab === 'metals' ? 'Gold ETF' : null)}
+              className="sm:hidden shrink-0 !h-10 !px-3.5 whitespace-nowrap"
+            >
+              <span>Add</span>
+            </Button>
 
             <div className="hidden xl:flex items-center gap-2">
               {isCurrentMonth && (
@@ -268,7 +278,11 @@ const AssetWatcher = () => {
           </div>
         }
         primaryAction={
-          <Button leftIcon={Plus} onClick={() => openAdd(activeTab === 'metals' ? 'Gold ETF' : null)}>
+          <Button
+            leftIcon={Plus}
+            onClick={() => openAdd(activeTab === 'metals' ? 'Gold ETF' : null)}
+            className="hidden sm:inline-flex shrink-0"
+          >
             Add Holding
           </Button>
         }
@@ -334,7 +348,7 @@ const AssetWatcher = () => {
         snapshot={activeSnapshot}
       />
 
-      <div className="lg:hidden -mx-4 px-4 overflow-x-auto no-scrollbar snap-x snap-mandatory">
+      <div className="lg:hidden -mx-3 min-[375px]:-mx-4 px-3 min-[375px]:px-4 overflow-x-auto no-scrollbar snap-x snap-mandatory">
         <div role="tablist" aria-label="Investments views" className="inline-flex items-center gap-1.5 min-w-max pb-0.5">
           {TABS.map((t) => {
             const IconComp = t.icon;

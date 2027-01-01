@@ -62,7 +62,7 @@ const PriorityFocusCard = ({ pendingTasks = [], goals = [], onToggleTask, onQuic
 
                 <Link
                   to="/routine?tab=tasks"
-                  className="opacity-0 group-hover:opacity-100 text-ink-muted hover:text-accent transition-opacity"
+                  className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-ink-muted hover:text-accent transition-opacity p-1 -m-1"
                   title="Open in Tasks"
                 >
                   <ArrowUpRight size={14} />
