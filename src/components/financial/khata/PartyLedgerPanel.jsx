@@ -7,9 +7,9 @@ import { Badge, Button, Input, Select } from '../../ui/ds';
 import { formatCurrency, formatDate } from '../../../utils/helpers';
 
 const ENTRY_BADGES = {
-  receivable: { label: 'Gave / Billed', tone: 'success', amtClass: 'text-positive', sign: '+' },
-  payable: { label: 'Vendor Bill', tone: 'danger', amtClass: 'text-negative', sign: '−' },
-  payment_in: { label: 'Got / Received', tone: 'accent', amtClass: 'text-accent', sign: '−' },
+  receivable: { label: 'Gave / Udhar', tone: 'success', amtClass: 'text-positive', sign: '+' },
+  payable: { label: 'Owe / Bill', tone: 'danger', amtClass: 'text-negative', sign: '−' },
+  payment_in: { label: 'Got Back', tone: 'accent', amtClass: 'text-accent', sign: '−' },
   payment_out: { label: 'Paid Vendor', tone: 'warning', amtClass: 'text-warning', sign: '+' },
 };
 
@@ -211,20 +211,31 @@ const PartyLedgerPanel = ({
       <form onSubmit={onAddEntry} className="p-4 rounded-2xl border border-line bg-surface space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12.5px] font-semibold text-ink">Record New Entry</span>
-          {isPayment && (
-            <Badge tone="accent">Logs in Finance optional</Badge>
+          {canSyncFinance && (
+            <Badge tone={entryForm.recordInFinance ? (entryForm.entryType === 'payment_in' ? 'success' : 'danger') : 'neutral'}>
+              {entryForm.recordInFinance
+                ? `${entryForm.entryType === 'payment_in' ? '+' : '−'} ${entryForm.paymentMode === 'Cash' ? 'Cash' : (entryForm.bankAccountName || bankAccounts[0] || 'Bank')}`
+                : 'Khata Only'}
+            </Badge>
           )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <Select
             label="Type"
             value={entryForm.entryType}
-            onChange={(e) => setEntryForm((prev) => ({ ...prev, entryType: e.target.value }))}
+            onChange={(e) => {
+              const nextType = e.target.value;
+              setEntryForm((prev) => ({
+                ...prev,
+                entryType: nextType,
+                recordInFinance: nextType !== 'payable',
+              }));
+            }}
             options={[
-              { value: 'receivable', label: "You'll Get (+)" },
-              { value: 'payable', label: "You'll Give (−)" },
-              { value: 'payment_in', label: 'Payment Received' },
-              { value: 'payment_out', label: 'Payment Paid' },
+              { value: 'receivable', label: "Gave / Udhar (+ You'll Get)" },
+              { value: 'payment_in', label: 'Got Back (− Received)' },
+              { value: 'payment_out', label: 'Paid Vendor (+ Paid)' },
+              { value: 'payable', label: "Owe / Bill (− You'll Give)" },
             ]}
           />
           <Input
@@ -247,10 +258,91 @@ const PartyLedgerPanel = ({
           />
         </div>
 
+        {/* ALWAYS-VISIBLE Payment Method & Specific Bank Picker */}
+        {canSyncFinance && (
+          <div className="p-3 rounded-xl bg-subtle/60 border border-line space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+                {entryForm.entryType === 'payment_in' ? 'Received Into Account' : 'Paid From Account'}
+              </span>
+              <div className="inline-flex items-center p-0.5 rounded-xl bg-surface border border-line gap-0.5">
+                {[
+                  { id: 'Bank', label: 'Bank' },
+                  { id: 'Cash', label: 'Cash' },
+                  { id: 'None', label: 'No Bank' },
+                ].map((opt) => {
+                  const active = opt.id === 'None'
+                    ? !entryForm.recordInFinance
+                    : entryForm.recordInFinance && entryForm.paymentMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        if (opt.id === 'None') {
+                          setEntryForm((prev) => ({ ...prev, recordInFinance: false }));
+                        } else {
+                          setEntryForm((prev) => ({
+                            ...prev,
+                            recordInFinance: true,
+                            paymentMode: opt.id,
+                            bankAccountName: opt.id === 'Bank' ? (prev.bankAccountName || bankAccounts[0] || '') : prev.bankAccountName,
+                          }));
+                        }
+                      }}
+                      className={`h-7 px-3 rounded-lg text-[11.5px] font-semibold transition-colors ${
+                        active ? 'bg-accent text-white shadow-xs' : 'text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {entryForm.recordInFinance && entryForm.paymentMode === 'Bank' && bankAccounts.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {bankAccounts.map((bank) => {
+                  const active = (entryForm.bankAccountName || bankAccounts[0]) === bank;
+                  return (
+                    <button
+                      key={bank}
+                      type="button"
+                      onClick={() => setEntryForm((prev) => ({ ...prev, bankAccountName: bank }))}
+                      className={`h-8 px-3 rounded-lg text-[12px] font-semibold border transition-all ${
+                        active
+                          ? 'bg-accent-soft border-accent text-accent shadow-xs'
+                          : 'bg-surface border-line text-ink-secondary hover:border-accent/40 hover:text-ink'
+                      }`}
+                    >
+                      {bank}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <p className={`text-[11.5px] font-medium ${
+              !entryForm.recordInFinance
+                ? 'text-ink-muted'
+                : entryForm.entryType === 'payment_in'
+                ? 'text-positive'
+                : 'text-negative'
+            }`}>
+              {!entryForm.recordInFinance
+                ? 'Khata record only — no bank or cash balance will change.'
+                : entryForm.entryType === 'payment_in'
+                ? `↑ ${entryForm.amount ? formatCurrency(entryForm.amount) : 'Amount'} will be ADDED to ${entryForm.paymentMode === 'Cash' ? 'Cash' : (entryForm.bankAccountName || bankAccounts[0] || 'Bank')}.`
+                : `↓ ${entryForm.amount ? formatCurrency(entryForm.amount) : 'Amount'} will be DEDUCTED from ${entryForm.paymentMode === 'Cash' ? 'Cash' : (entryForm.bankAccountName || bankAccounts[0] || 'Bank')}.`}
+            </p>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <Input
             label="Note"
-            placeholder="Invoice #, milestone, or payment ref..."
+            placeholder="Reason, udhar note, invoice #..."
             value={entryForm.note}
             onChange={(e) => setEntryForm((prev) => ({ ...prev, note: e.target.value }))}
           />
@@ -262,57 +354,16 @@ const PartyLedgerPanel = ({
               onChange={(e) => setEntryForm((prev) => ({ ...prev, dueDate: e.target.value }))}
             />
           ) : (
-            <Select
-              label="Payment Mode"
-              value={entryForm.paymentMode}
-              onChange={(e) => setEntryForm((prev) => ({ ...prev, paymentMode: e.target.value }))}
-              options={[
-                { value: 'Bank', label: 'Bank / UPI' },
-                { value: 'Cash', label: 'Cash' },
-              ]}
-            />
+            <div className="hidden sm:block" />
           )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
-          {canSyncFinance ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <label className="inline-flex items-center gap-2 text-[12px] text-ink-secondary cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={entryForm.recordInFinance}
-                  onChange={(e) => setEntryForm((prev) => ({ ...prev, recordInFinance: e.target.checked }))}
-                  className="w-4 h-4 rounded accent-[var(--accent)]"
-                />
-                <span>{entryForm.entryType === 'payment_in' ? 'Also add to Bank / Cash' : 'Also deduct from Bank / Cash'}</span>
-              </label>
-              {entryForm.recordInFinance && !isPayment && (
-                <select
-                  value={entryForm.paymentMode}
-                  onChange={(e) => setEntryForm((prev) => ({ ...prev, paymentMode: e.target.value }))}
-                  aria-label="Payment mode"
-                  className="h-8 px-2.5 rounded-[9px] bg-subtle border border-line text-[12px] text-ink outline-none focus:ring-2 focus:ring-accent"
-                >
-                  <option value="Bank">Bank</option>
-                  <option value="Cash">Cash</option>
-                </select>
-              )}
-              {entryForm.recordInFinance && entryForm.paymentMode === 'Bank' && bankAccounts.length > 0 && (
-                <select
-                  value={entryForm.bankAccountName || bankAccounts[0]}
-                  onChange={(e) => setEntryForm((prev) => ({ ...prev, bankAccountName: e.target.value }))}
-                  aria-label="Bank account"
-                  className="h-8 px-2.5 rounded-[9px] bg-subtle border border-line text-[12px] text-ink outline-none focus:ring-2 focus:ring-accent"
-                >
-                  {bankAccounts.map((b) => <option key={b} value={b}>{b}</option>)}
-                </select>
-              )}
-            </div>
-          ) : (
-            <span className="text-[11.5px] text-ink-muted">
-              Tracks vendor bill payable without altering cash balance.
-            </span>
-          )}
+          <span className="text-[11.5px] text-ink-muted">
+            {canSyncFinance
+              ? 'Udhar deducts bank balance without inflating monthly spend charts.'
+              : 'Tracks vendor bill payable without altering cash balance.'}
+          </span>
 
           <Button type="submit" size="sm" loading={savingEntry} leftIcon={Plus}>
             Add Entry

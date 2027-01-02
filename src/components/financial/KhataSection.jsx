@@ -54,7 +54,7 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
 
   const [entryForm, setEntryForm] = useState({
     entryType: 'receivable', amount: '', date: todayKey, dueDate: '',
-    note: '', recordInFinance: false, paymentMode: 'Bank', bankAccountName: defaultBank,
+    note: '', recordInFinance: true, paymentMode: 'Bank', bankAccountName: defaultBank,
   });
   const [savingEntry, setSavingEntry] = useState(false);
 

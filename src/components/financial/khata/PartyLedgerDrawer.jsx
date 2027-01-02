@@ -11,10 +11,10 @@ import { formatCurrency, formatDate } from '../../../utils/helpers';
 import { Haptics } from '../../../utils/haptics';
 
 const ENTRY_META = {
-  receivable: { label: 'You Gave', align: 'right', tone: 'bg-negative-soft/75 border-negative/25', amtClass: 'text-negative', sign: '+' },
+  receivable: { label: 'Gave / Udhar', align: 'right', tone: 'bg-negative-soft/75 border-negative/25', amtClass: 'text-negative', sign: '+' },
   payment_out: { label: 'Paid Vendor', align: 'right', tone: 'bg-negative-soft/75 border-negative/25', amtClass: 'text-negative', sign: '+' },
-  payment_in: { label: 'You Got', align: 'left', tone: 'bg-positive-soft/75 border-positive/25', amtClass: 'text-positive', sign: '−' },
-  payable: { label: 'Vendor Bill', align: 'left', tone: 'bg-positive-soft/75 border-positive/25', amtClass: 'text-positive', sign: '−' },
+  payment_in: { label: 'Got Back', align: 'left', tone: 'bg-positive-soft/75 border-positive/25', amtClass: 'text-positive', sign: '−' },
+  payable: { label: 'Owe / Bill', align: 'left', tone: 'bg-positive-soft/75 border-positive/25', amtClass: 'text-positive', sign: '−' },
 };
 
 const computeRunning = (entries = []) => {
@@ -380,7 +380,7 @@ const PartyLedgerDrawer = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
+              <div className={`grid gap-2.5 ${!isPayment ? 'grid-cols-1 min-[360px]:grid-cols-2' : 'grid-cols-1'}`}>
                 <input
                   type="date"
                   value={entryForm.date}
@@ -388,7 +388,7 @@ const PartyLedgerDrawer = ({
                   aria-label="Entry date"
                   className="h-12 px-3.5 rounded-2xl bg-surface border border-line text-[14px] num font-medium text-ink outline-none focus:border-accent"
                 />
-                {!isPayment ? (
+                {!isPayment && (
                   <input
                     type="date"
                     value={entryForm.dueDate}
@@ -397,26 +397,6 @@ const PartyLedgerDrawer = ({
                     placeholder="Due date"
                     className="h-12 px-3.5 rounded-2xl bg-surface border border-line text-[14px] num font-medium text-ink outline-none focus:border-accent"
                   />
-                ) : (
-                  <div className="grid grid-cols-2 p-1 rounded-2xl bg-subtle border border-line h-12">
-                    {['Bank', 'Cash'].map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => {
-                          Haptics.selection();
-                          setEntryForm((prev) => ({ ...prev, paymentMode: mode }));
-                        }}
-                        className={`rounded-xl text-[12.5px] font-semibold ${
-                          entryForm.paymentMode === mode
-                            ? 'bg-surface text-ink shadow-xs border border-line'
-                            : 'text-ink-muted'
-                        }`}
-                      >
-                        {mode}
-                      </button>
-                    ))}
-                  </div>
                 )}
               </div>
 
@@ -429,40 +409,46 @@ const PartyLedgerDrawer = ({
               />
 
               {canSyncFinance && (
-                <div className="space-y-2.5">
-                  <label className="flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-subtle/70 border border-line cursor-pointer">
-                    <span className="text-[13.5px] font-medium text-ink">
-                      {entryForm.entryType === 'payment_in' ? 'Also add to Bank / Cash' : 'Also deduct from Bank / Cash'}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={entryForm.recordInFinance}
-                      onChange={(e) => setEntryForm((prev) => ({ ...prev, recordInFinance: e.target.checked }))}
-                      className="w-4 h-4 rounded accent-[var(--accent)]"
-                    />
-                  </label>
+                <div className="p-3.5 rounded-2xl bg-subtle/70 border border-line space-y-2.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+                    {entryForm.entryType === 'payment_in' ? 'Received Into Account' : 'Paid From Account'}
+                  </div>
 
-                  {entryForm.recordInFinance && !isPayment && (
-                    <div className="grid grid-cols-2 p-1 rounded-2xl bg-subtle border border-line h-11">
-                      {['Bank', 'Cash'].map((mode) => (
+                  <div className="grid grid-cols-3 p-1 rounded-2xl bg-surface border border-line h-11 gap-0.5">
+                    {[
+                      { id: 'Bank', label: 'Bank' },
+                      { id: 'Cash', label: 'Cash' },
+                      { id: 'None', label: 'No Bank' },
+                    ].map((opt) => {
+                      const active = opt.id === 'None'
+                        ? !entryForm.recordInFinance
+                        : entryForm.recordInFinance && entryForm.paymentMode === opt.id;
+                      return (
                         <button
-                          key={mode}
+                          key={opt.id}
                           type="button"
                           onClick={() => {
                             Haptics.selection();
-                            setEntryForm((prev) => ({ ...prev, paymentMode: mode }));
+                            if (opt.id === 'None') {
+                              setEntryForm((prev) => ({ ...prev, recordInFinance: false }));
+                            } else {
+                              setEntryForm((prev) => ({
+                                ...prev,
+                                recordInFinance: true,
+                                paymentMode: opt.id,
+                                bankAccountName: opt.id === 'Bank' ? (prev.bankAccountName || bankAccounts[0] || '') : prev.bankAccountName,
+                              }));
+                            }
                           }}
-                          className={`rounded-xl text-[12.5px] font-semibold ${
-                            entryForm.paymentMode === mode
-                              ? 'bg-surface text-ink shadow-xs border border-line'
-                              : 'text-ink-muted'
+                          className={`rounded-xl text-[12.5px] font-semibold transition-colors ${
+                            active ? 'bg-accent text-white shadow-xs' : 'text-ink-muted'
                           }`}
                         >
-                          {mode}
+                          {opt.label}
                         </button>
-                      ))}
-                    </div>
-                  )}
+                      );
+                    })}
+                  </div>
 
                   {entryForm.recordInFinance && entryForm.paymentMode === 'Bank' && bankAccounts.length > 0 && (
                     <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
@@ -478,7 +464,7 @@ const PartyLedgerDrawer = ({
                             }}
                             className={`shrink-0 min-h-[42px] px-4 rounded-2xl text-[13px] font-semibold border transition-all ${
                               selected
-                                ? 'bg-accent-soft border-accent/40 text-accent'
+                                ? 'bg-accent-soft border-accent text-accent shadow-xs'
                                 : 'bg-surface border-line text-ink-secondary'
                             }`}
                           >
@@ -488,6 +474,20 @@ const PartyLedgerDrawer = ({
                       })}
                     </div>
                   )}
+
+                  <p className={`text-[12px] font-medium ${
+                    !entryForm.recordInFinance
+                      ? 'text-ink-muted'
+                      : entryForm.entryType === 'payment_in'
+                      ? 'text-positive'
+                      : 'text-negative'
+                  }`}>
+                    {!entryForm.recordInFinance
+                      ? 'Khata only — no bank or cash balance changes.'
+                      : entryForm.entryType === 'payment_in'
+                      ? `↑ Adds ${entryForm.amount ? formatCurrency(entryForm.amount) : 'amount'} to ${entryForm.paymentMode === 'Cash' ? 'Cash' : (entryForm.bankAccountName || bankAccounts[0] || 'Bank')}.`
+                      : `↓ Deducts ${entryForm.amount ? formatCurrency(entryForm.amount) : 'amount'} from ${entryForm.paymentMode === 'Cash' ? 'Cash' : (entryForm.bankAccountName || bankAccounts[0] || 'Bank')}.`}
+                  </p>
                 </div>
               )}
             </form>
