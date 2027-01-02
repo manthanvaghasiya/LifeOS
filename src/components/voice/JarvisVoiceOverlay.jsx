@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Mic, MicOff, X, Volume2, VolumeX, Sparkles, Send, Check,
-  RotateCcw, Repeat, ArrowUpRight, Loader2, ShieldCheck, Zap, History,
+  Mic, MicOff, X, Volume2, VolumeX, Send, Check,
+  RotateCcw, ArrowUpRight, Loader2, History, ShieldCheck,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import API from '../../services/api';
@@ -98,7 +98,7 @@ const STATE_META = {
     dot: 'bg-emerald-400 animate-pulse',
   },
   confirm: {
-    label: 'Ready to save',
+    label: 'Waiting for your approval',
     ring: 'from-[#FBBF24] via-[#F59E0B] to-[#5B67F1]',
     glow: 'rgba(251,191,36,0.45)',
     dot: 'bg-amber-400',
@@ -131,12 +131,10 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
   const { setHideAmounts } = usePrivacyBlur();
 
   const [phase, setPhase] = useState('idle'); // idle | listening | thinking | speaking | confirm
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const initialPrefs = useRef(loadJarvisPrefs({ isNative: isNativeAndroid() })).current;
   const [voiceLang, setVoiceLang] = useState(initialPrefs.voiceLang);
   const [speakReplies, setSpeakReplies] = useState(initialPrefs.speakReplies);
-  const [autoLoop, setAutoLoop] = useState(initialPrefs.autoLoop);
-  const [autoLog, setAutoLog] = useState(initialPrefs.autoLog);
-  const [reviewBeforeSend, setReviewBeforeSend] = useState(initialPrefs.reviewBeforeSend);
   const [transcript, setTranscript] = useState('');
   const [manualInput, setManualInput] = useState('');
   const [audioLevel, setAudioLevel] = useState(0); // 0..1 live mic energy
@@ -153,24 +151,27 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
   const inputRef = useRef(null);
   const draftPrefixRef = useRef('');
   const isOpenRef = useRef(isOpen);
-  const autoLoopRef = useRef(autoLoop);
   const speakRef = useRef(speakReplies);
-  const autoLogRef = useRef(autoLog);
-  const reviewRef = useRef(reviewBeforeSend);
   const langRef = useRef(voiceLang);
   const historyRef = useRef(history);
   const lastTranscriptRef = useRef('');
+  const pendingCountRef = useRef(0);
 
   useEffect(() => { isOpenRef.current = isOpen; }, [isOpen]);
-  useEffect(() => { autoLoopRef.current = autoLoop; }, [autoLoop]);
   useEffect(() => { speakRef.current = speakReplies; }, [speakReplies]);
-  useEffect(() => { autoLogRef.current = autoLog; }, [autoLog]);
-  useEffect(() => { reviewRef.current = reviewBeforeSend; }, [reviewBeforeSend]);
   useEffect(() => { langRef.current = voiceLang; }, [voiceLang]);
   useEffect(() => { historyRef.current = history; }, [history]);
+  useEffect(() => { pendingCountRef.current = pendingItems.length; }, [pendingItems.length]);
   useEffect(() => {
-    saveJarvisPrefs({ voiceLang, speakReplies, autoLoop, autoLog, reviewBeforeSend });
-  }, [voiceLang, speakReplies, autoLoop, autoLog, reviewBeforeSend]);
+    // Always enforce Draft-in-Box + Approve-First workflow (zero accidental mutations)
+    saveJarvisPrefs({
+      voiceLang,
+      speakReplies,
+      autoLoop: false,
+      autoLog: false,
+      reviewBeforeSend: true,
+    });
+  }, [voiceLang, speakReplies]);
 
   // Auto-grow the chatbox textarea so long spoken commands are 100% readable before sending
   useEffect(() => {
@@ -212,6 +213,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     } catch {
       // ignore
     }
+    setIsSpeaking(false);
   }, []);
 
   const stopListening = useCallback(() => {
@@ -266,19 +268,22 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       afterDone?.();
       return;
     }
+    const restoreAfterSpeak = () => {
+      if (!isOpenRef.current) return;
+      setIsSpeaking(false);
+      // CRITICAL: Never wipe out the 'confirm' phase while approval items are waiting!
+      setPhase((prev) => (pendingCountRef.current > 0 ? 'confirm' : prev === 'speaking' ? 'idle' : prev));
+      afterDone?.();
+    };
     const nativeVoice = getNativeVoicePlugin();
     const ttsLang = langRef.current || 'en-IN';
     if (nativeVoice?.speak) {
-      setPhase('speaking');
+      setIsSpeaking(true);
+      if (pendingCountRef.current === 0) setPhase('speaking');
       nativeVoice
         .speak({ text: clean, language: ttsLang })
         .catch(() => {})
-        .finally(() => {
-          if (isOpenRef.current) {
-            setPhase('idle');
-            afterDone?.();
-          }
-        });
+        .finally(restoreAfterSpeak);
       return;
     }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -291,23 +296,13 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       utter.lang = ttsLang;
       utter.rate = 1.04;
       utter.pitch = 1.0;
-      setPhase('speaking');
-      utter.onend = () => {
-        if (isOpenRef.current) {
-          setPhase('idle');
-          afterDone?.();
-        }
-      };
-      utter.onerror = () => {
-        if (isOpenRef.current) {
-          setPhase('idle');
-          afterDone?.();
-        }
-      };
+      setIsSpeaking(true);
+      if (pendingCountRef.current === 0) setPhase('speaking');
+      utter.onend = restoreAfterSpeak;
+      utter.onerror = restoreAfterSpeak;
       window.speechSynthesis.speak(utter);
     } catch {
-      setPhase('idle');
-      afterDone?.();
+      restoreAfterSpeak();
     }
   }, []);
 
@@ -381,12 +376,9 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       ...prev,
     ].slice(0, 10));
 
-    speakText(spokenSummary, () => {
-      if (autoLoopRef.current && isOpenRef.current && (getNativeVoicePlugin() || SpeechRecognition)) {
-        setTimeout(() => startListeningRef.current?.(), 350);
-      }
-    });
-  }, [speakText, SpeechRecognition]);
+    setPhase('idle');
+    speakText(spokenSummary);
+  }, [speakText]);
 
   const handleUtterance = useCallback(async (rawText) => {
     const clean = String(rawText || '').trim();
@@ -508,11 +500,8 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       if (mode === 'clarify') {
         const q = data.clarifyQuestion || spoken;
         setHistory((prev) => [{ id: `${Date.now()}`, kind: 'clarify', query: clean, reply: q, note: q }, ...prev].slice(0, 10));
-        speakText(q, () => {
-          if (autoLoopRef.current && isOpenRef.current && (getNativeVoicePlugin() || SpeechRecognition)) {
-            setTimeout(() => startListeningRef.current?.(), 350);
-          }
-        });
+        setPhase('idle');
+        speakText(q);
         return;
       }
 
@@ -538,11 +527,8 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
           ...prev,
         ].slice(0, 10));
 
-        speakText(spoken, () => {
-          if (autoLoopRef.current && isOpenRef.current && (getNativeVoicePlugin() || SpeechRecognition)) {
-            setTimeout(() => startListeningRef.current?.(), 400);
-          }
-        });
+        setPhase('idle');
+        speakText(spoken);
         return;
       }
 
@@ -553,21 +539,19 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         return;
       }
 
-      if (autoLogRef.current) {
-        await executeItems(items, clean, { askResult: ans, spokenReply: spoken });
-      } else {
-        setPendingItems(items);
-        setPendingMeta({ askResult: ans, spokenReply: spoken, mode });
-        setPhase('confirm');
-        speakText(`Found ${items.length} ${items.length === 1 ? 'item' : 'items'}. Tap Confirm to save.`);
-      }
+      // ALWAYS require explicit Approve click before changing anything in LifeOS
+      pendingCountRef.current = items.length;
+      setPendingItems(items);
+      setPendingMeta({ askResult: ans, spokenReply: spoken, mode });
+      setPhase('confirm');
+      speakText(`Found ${items.length} ${items.length === 1 ? 'item' : 'items'}. Please review and tap Approve to save.`);
     } catch (err) {
       const msg = err?.response?.data?.message || err.message || 'Jarvis hit an error.';
       setErrorMsg(msg);
       setPhase('idle');
       speakText('Sorry, something went wrong.');
     }
-  }, [executeItems, speakText, SpeechRecognition, navigate, onClose, stopListening, toast, setTheme, setHideAmounts]);
+  }, [speakText, navigate, onClose, stopListening, toast, setTheme, setHideAmounts]);
 
   const startListening = useCallback(async () => {
     const nativeVoice = getNativeVoicePlugin();
@@ -595,15 +579,11 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         if (!isOpenRef.current) return;
         const spoken = String(res?.text || '').trim();
         if (spoken) {
-          if (reviewRef.current) {
-            setManualInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
-            setTranscript(spoken);
-            setPhase('idle');
-            setTimeout(() => inputRef.current?.focus(), 60);
-          } else {
-            setTranscript(spoken);
-            handleUtterance(spoken);
-          }
+          // ALWAYS put spoken text into the type box so user can review/edit before tapping Send
+          setManualInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+          setTranscript(spoken);
+          setPhase('idle');
+          setTimeout(() => inputRef.current?.focus(), 60);
         } else if (res?.unavailable || res?.error) {
           setErrorMsg(res.message || res.error || 'Voice input unavailable. Type below!');
           setPhase('idle');
@@ -629,7 +609,6 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     setPendingItems([]);
     lastTranscriptRef.current = '';
     draftPrefixRef.current = manualInput.trim();
-    if (!reviewRef.current) setTranscript('');
 
     try {
       const rec = new SpeechRecognition();
@@ -649,22 +628,20 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         const combined = (finalStr || interim).trim();
         lastTranscriptRef.current = combined;
         setTranscript(combined);
-        if (reviewRef.current) {
-          const prefix = draftPrefixRef.current;
-          setManualInput(prefix ? `${prefix} ${combined}` : combined);
-        }
+        const prefix = draftPrefixRef.current;
+        setManualInput(prefix ? `${prefix} ${combined}` : combined);
       };
 
       rec.onerror = (event) => {
         stopAudioMeter();
         if (event.error === 'no-speech') {
-          setPhase('idle');
+          setPhase(pendingCountRef.current > 0 ? 'confirm' : 'idle');
           return;
         }
         if (event.error !== 'aborted') {
           setErrorMsg(`Mic error: ${event.error}`);
         }
-        setPhase('idle');
+        setPhase(pendingCountRef.current > 0 ? 'confirm' : 'idle');
       };
 
       rec.onend = () => {
@@ -673,16 +650,13 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         const captured = lastTranscriptRef.current.trim();
         lastTranscriptRef.current = '';
         if (captured && isOpenRef.current) {
-          if (reviewRef.current) {
-            const prefix = draftPrefixRef.current;
-            setManualInput(prefix ? `${prefix} ${captured}` : captured);
-            setPhase('idle');
-            setTimeout(() => inputRef.current?.focus(), 60);
-          } else {
-            handleUtterance(captured);
-          }
+          // ALWAYS keep transcribed speech in the type box so user checks & taps Send
+          const prefix = draftPrefixRef.current;
+          setManualInput(prefix ? `${prefix} ${captured}` : captured);
+          setPhase(pendingCountRef.current > 0 ? 'confirm' : 'idle');
+          setTimeout(() => inputRef.current?.focus(), 60);
         } else if (isOpenRef.current) {
-          setPhase('idle');
+          setPhase(pendingCountRef.current > 0 ? 'confirm' : 'idle');
         }
       };
 
@@ -695,7 +669,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       setErrorMsg('Could not access microphone. Check browser permissions.');
       setPhase('idle');
     }
-  }, [SpeechRecognition, manualInput, stopSpeech, stopListening, stopAudioMeter, startAudioMeter, handleUtterance]);
+  }, [SpeechRecognition, manualInput, stopSpeech, stopListening, stopAudioMeter, startAudioMeter]);
 
   useEffect(() => {
     startListeningRef.current = startListening;
@@ -712,11 +686,10 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     document.body.style.overflow = 'hidden';
     playLifeOsChime('focus', 'gentle');
 
-    // Only auto-open mic on desktop when user switched to Auto-Send mode
+    // Focus the type box on open so user can immediately type or tap the mic/orb to dictate
     const t = setTimeout(() => {
-      if (!isNativeAndroid() && !reviewRef.current && SpeechRecognition) startListening();
-      else inputRef.current?.focus();
-    }, 260);
+      inputRef.current?.focus();
+    }, 200);
 
     return () => {
       clearTimeout(t);
@@ -732,7 +705,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       stopListening();
       return;
     }
-    if (phase === 'speaking') {
+    if (isSpeaking || phase === 'speaking') {
       stopSpeech();
       startListening();
       return;
@@ -768,11 +741,12 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const meta = STATE_META[phase] || STATE_META.idle;
+  const displayPhase = pendingItems.length > 0 && phase !== 'thinking' && phase !== 'listening' ? 'confirm' : phase;
+  const meta = STATE_META[displayPhase] || STATE_META.idle;
   const orbScale =
     phase === 'listening'
       ? 1 + audioLevel * 0.24
-      : phase === 'speaking'
+      : isSpeaking || phase === 'speaking'
       ? 1.08
       : phase === 'thinking'
       ? 1.04
@@ -931,60 +905,15 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
             {meta.label}
           </div>
 
-          <div className="min-h-[44px] max-w-lg text-center mt-2 px-2">
+          <div className="min-h-[36px] max-w-lg text-center mt-1.5 px-2">
             {transcript ? (
-              <p className="text-[17px] sm:text-[19px] font-semibold text-white leading-snug">
+              <p className="text-[16px] sm:text-[18px] font-semibold text-white leading-snug">
                 “{transcript}”
               </p>
             ) : (
-              <p className="text-[13px] text-white/50">
-                Try: “chai 40 cash, drank 500ml water, call Ganesh 5pm”
+              <p className="text-[12.5px] text-white/55">
+                Speak into the box or type, then Send — nothing saves until you approve.
               </p>
-            )}
-          </div>
-
-          {/* Mode Toggle Pills: Review Draft + Approve First + Continuous Loop */}
-          <div className="flex items-center gap-1.5 mt-2.5 flex-wrap justify-center">
-            <button
-              type="button"
-              onClick={() => { Haptics.selection(); setReviewBeforeSend((v) => !v); }}
-              title="Draft spoken text in the chatbox so you can check & edit before sending"
-              className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-                reviewBeforeSend
-                  ? 'bg-sky-500/18 border-sky-400/40 text-sky-300'
-                  : 'bg-white/[0.06] border-white/15 text-white/70'
-              }`}
-            >
-              <Mic className="w-3 h-3" />
-              <span>{reviewBeforeSend ? 'Draft in Box' : 'Auto-Send'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => { Haptics.selection(); setAutoLog((v) => !v); }}
-              className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-                autoLog
-                  ? 'bg-emerald-500/18 border-emerald-400/40 text-emerald-300'
-                  : 'bg-amber-500/18 border-amber-400/40 text-amber-300'
-              }`}
-            >
-              {autoLog ? <Zap className="w-3 h-3" /> : <ShieldCheck className="w-3 h-3" />}
-              <span>{autoLog ? 'Auto-Log ON' : 'Approve First'}</span>
-            </button>
-
-            {!reviewBeforeSend && (
-              <button
-                type="button"
-                onClick={() => { Haptics.selection(); setAutoLoop((v) => !v); }}
-                className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-                  autoLoop
-                    ? 'bg-cyan-500/18 border-cyan-400/40 text-cyan-300'
-                    : 'bg-white/[0.06] border-white/15 text-white/70'
-                }`}
-              >
-                <Repeat className="w-3 h-3" />
-                <span>{autoLoop ? 'Hands-Free Loop' : 'Single Turn'}</span>
-              </button>
             )}
           </div>
 
@@ -997,14 +926,15 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
 
         {/* Middle Scrollable Feed: Confirm Cards, Live History, or Starter Chips */}
         <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 max-w-xl w-full mx-auto space-y-2.5 no-scrollbar">
-          {/* Detailed Approval Card (Approve First) — shows exact DB fields, inline ₹ edit & bank toggle */}
-          {phase === 'confirm' && pendingItems.length > 0 && (
-            <div className="rounded-2xl bg-amber-500/12 border border-amber-400/40 p-3.5 space-y-2.5">
+          {/* Detailed Approval Card — ALWAYS visible whenever pendingItems exist (never hidden by TTS phase!) */}
+          {pendingItems.length > 0 && (
+            <div className="rounded-2xl bg-amber-500/14 border-2 border-amber-400/60 p-3.5 space-y-2.5 shadow-[0_8px_32px_rgba(245,158,11,0.18)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                  Review &amp; Approve ({pendingItems.length} {pendingItems.length === 1 ? 'action' : 'actions'})
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-amber-300">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  Approve Changes ({pendingItems.length})
                 </span>
-                <span className="text-[10.5px] text-white/60">Edit ₹ or remove before saving</span>
+                <span className="text-[10.5px] text-white/65">Nothing saved yet</span>
               </div>
 
               {pendingMeta?.askResult && (
@@ -1325,7 +1255,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
                   handleManualSubmit(e);
                 }
               }}
-              placeholder={reviewBeforeSend ? 'Speak or type here, check & Send...' : 'Or type command / question...'}
+              placeholder="Speak or type here, check & tap Send..."
               className="flex-1 min-w-0 max-h-[120px] py-3 pl-4 pr-9 bg-transparent text-[14px] leading-snug text-white placeholder:text-white/45 outline-none resize-none"
             />
             {manualInput && (
