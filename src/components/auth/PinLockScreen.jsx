@@ -2,7 +2,11 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Delete, ShieldCheck, LogOut, Loader2, Fingerprint } from 'lucide-react';
 import API from '../../services/api';
 import { Haptics } from '../../utils/haptics';
-import { isBiometricEnabled, promptBiometricUnlock } from '../../utils/biometricLock';
+import {
+  isBiometricEnabled,
+  promptBiometricUnlock,
+  abortPendingBiometric,
+} from '../../utils/biometricLock';
 
 const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUsePassword }) => {
   const targetLen = pinLength === 6 ? 6 : 4;
@@ -15,37 +19,69 @@ const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUse
   const [bioBusy, setBioBusy] = useState(false);
   const [shaking, setShaking] = useState(false);
   const autoPromptedRef = useRef(false);
+  const waitingFocusRetryRef = useRef(false);
+  const bioBusyRef = useRef(false);
+  const verifyingRef = useRef(false);
 
   const firstName = user?.name && user.name !== 'User' ? user.name.trim().split(' ')[0] : 'Manthan';
   const initial = firstName.charAt(0).toUpperCase();
 
-  const triggerFingerprint = useCallback(async () => {
-    if (!bioEnabled || bioBusy || verifying) return;
+  useEffect(() => { bioBusyRef.current = bioBusy; }, [bioBusy]);
+  useEffect(() => { verifyingRef.current = verifying; }, [verifying]);
+
+  const triggerFingerprint = useCallback(async ({ silentIfBlocked = false } = {}) => {
+    if (!bioEnabled || bioBusyRef.current || verifyingRef.current) return;
+    bioBusyRef.current = true;
     setBioBusy(true);
     setError('');
     try {
       const res = await promptBiometricUnlock(user);
       if (res?.authenticated) {
+        waitingFocusRetryRef.current = false;
         Haptics.success();
         onUnlock?.();
         return;
       }
-      if (res?.message && !res?.cancelled) {
+      if (res?.aborted) return;
+      if (res?.cancelled) {
+        // Browser often blocks auto WebAuthn when tab wasn't focused yet — retry once on focus/click
+        if (silentIfBlocked) {
+          waitingFocusRetryRef.current = true;
+        }
+        return;
+      }
+      if (res?.message) {
         setError(res.message);
       }
     } finally {
+      bioBusyRef.current = false;
       setBioBusy(false);
     }
-  }, [bioEnabled, bioBusy, verifying, user, onUnlock]);
+  }, [bioEnabled, user, onUnlock]);
 
-  // Auto-trigger Fingerprint / Windows Hello immediately when lock screen opens (0 extra taps!)
+  // Launch Fingerprint / Windows Hello immediately on frame 0 (no 220ms artificial delay)
   useEffect(() => {
     if (!bioEnabled || autoPromptedRef.current) return undefined;
     autoPromptedRef.current = true;
-    const t = setTimeout(() => {
-      triggerFingerprint();
-    }, 220);
-    return () => clearTimeout(t);
+    const raf = requestAnimationFrame(() => {
+      if (document.hasFocus()) {
+        triggerFingerprint({ silentIfBlocked: true });
+      } else {
+        waitingFocusRetryRef.current = true;
+      }
+    });
+    const onFocus = () => {
+      if (waitingFocusRetryRef.current && !bioBusyRef.current && !verifyingRef.current) {
+        waitingFocusRetryRef.current = false;
+        triggerFingerprint({ silentIfBlocked: false });
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('focus', onFocus);
+      abortPendingBiometric();
+    };
   }, [bioEnabled, triggerFingerprint]);
 
   const submitPin = useCallback(async (candidate) => {
@@ -78,7 +114,10 @@ const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUse
   }, [verifying, onUnlock, onUsePassword]);
 
   const handleDigit = useCallback((d) => {
-    if (!pinEnabled || verifying || bioBusy || pin.length >= targetLen) return;
+    if (!pinEnabled || verifying || pin.length >= targetLen) return;
+    // Cancel pending Windows Hello prompt cleanly if user prefers typing PIN
+    if (bioBusyRef.current) abortPendingBiometric();
+    waitingFocusRetryRef.current = false;
     Haptics.selection();
     setError('');
     const next = `${pin}${d}`;
@@ -86,7 +125,7 @@ const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUse
     if (next.length === targetLen) {
       submitPin(next);
     }
-  }, [pinEnabled, verifying, bioBusy, pin, targetLen, submitPin]);
+  }, [pinEnabled, verifying, pin, targetLen, submitPin]);
 
   const handleBackspace = useCallback(() => {
     if (!pinEnabled || verifying || pin.length === 0) return;
@@ -95,14 +134,15 @@ const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUse
     setPin((prev) => prev.slice(0, -1));
   }, [pinEnabled, verifying, pin.length]);
 
-  // Laptop keyboard support (0-9 + Backspace + Enter for fingerprint)
+  // Laptop keyboard support (0-9 + Backspace + Enter/Space for instant fingerprint)
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key >= '0' && e.key <= '9') {
         handleDigit(e.key);
       } else if (e.key === 'Backspace') {
         handleBackspace();
-      } else if (e.key === 'Enter' && bioEnabled && pin.length === 0) {
+      } else if ((e.key === 'Enter' || e.key === ' ') && bioEnabled && pin.length === 0) {
+        e.preventDefault();
         triggerFingerprint();
       }
     };
@@ -162,7 +202,7 @@ const PinLockScreen = ({ user, pinLength = 4, pinEnabled = true, onUnlock, onUse
             ) : (
               <Fingerprint className={pinEnabled ? 'w-[18px] h-[18px]' : 'w-6 h-6'} />
             )}
-            <span>{bioBusy ? 'Verifying...' : 'Unlock with Face / Fingerprint'}</span>
+            <span>{bioBusy ? 'Touch fingerprint sensor...' : 'Unlock with Face / Fingerprint'}</span>
           </button>
         )}
 

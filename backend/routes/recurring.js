@@ -313,6 +313,91 @@ router.post('/:id/confirm', protect, async (req, res) => {
   }
 });
 
+// 4b. UNCONFIRM / REVERSE A LOGGED MONTH (ACID: deletes created Transaction, clears lock & rolls back Asset sync)
+router.post('/:id/unconfirm', protect, async (req, res) => {
+  try {
+    const requestedMonth = MONTH_REGEX.test(req.body?.month) ? req.body.month : '';
+
+    const result = await withTransaction(async (session) => {
+      const item = await RecurringItem.findOne({ _id: req.params.id, user: req.user.id }).session(session);
+      if (!item) throw Object.assign(new Error('Item not found'), { status: 404 });
+
+      const monthStr = requestedMonth || item.lastLoggedMonth || getCurrentMonthStr();
+      const exec = await RecurringExecution.findOne({
+        user: req.user.id,
+        recurringItem: item._id,
+        month: monthStr,
+      }).session(session);
+
+      const clientRequestId = `rec:${item._id}:${monthStr}`;
+      let tx = null;
+      if (exec?.transactionId) {
+        tx = await Transaction.findOne({ _id: exec.transactionId, user: req.user.id }).session(session);
+      }
+      if (!tx) {
+        tx = await Transaction.findOne({ user: req.user.id, clientRequestId }).session(session);
+      }
+      if (!exec && !tx && item.lastLoggedMonth !== monthStr) {
+        throw Object.assign(new Error(`No logged entry found for ${monthStr}.`), { status: 404 });
+      }
+
+      const reversedAmount = Number(tx?.amount || item.amount) || 0;
+
+      if (tx) {
+        await Transaction.deleteOne({ _id: tx._id, user: req.user.id }).session(session);
+      }
+      if (exec) {
+        await RecurringExecution.deleteOne({ _id: exec._id }).session(session);
+      }
+
+      // Reset lastLoggedMonth cleanly so the SIP/bill shows as pending again
+      if (item.lastLoggedMonth === monthStr) {
+        const prevExec = await RecurringExecution.findOne({
+          user: req.user.id,
+          recurringItem: item._id,
+          month: { $ne: monthStr },
+        }).sort({ month: -1 }).session(session);
+        item.lastLoggedMonth = prevExec?.month || '';
+        await item.save({ session });
+      }
+
+      // Roll back synced MF/Asset holding safely if linked
+      let updatedAsset = null;
+      if (item.kind === 'sip' && item.linkedAssetId && reversedAmount > 0) {
+        const asset = await Asset.findOne({ _id: item.linkedAssetId, user: req.user.id }).session(session);
+        if (asset) {
+          const prevQty = Number(asset.quantity) || 0;
+          const prevInvested = Number(asset.investedAmount) || 0;
+          const prevUnitPrice = Number(asset.unitPrice) > 0 ? Number(asset.unitPrice) : null;
+          const newInvested = Math.max(0, round2(prevInvested - reversedAmount));
+          if (prevUnitPrice && prevQty > 0) {
+            const estUnits = reversedAmount / prevUnitPrice;
+            const newQty = Math.max(0, round4(prevQty - estUnits));
+            asset.quantity = newQty;
+            asset.investedAmount = newInvested;
+            asset.avgBuyPrice = newQty > 0 ? round4(newInvested / newQty) : null;
+            asset.currentValue = round2(newQty * prevUnitPrice);
+          } else {
+            asset.investedAmount = newInvested;
+            asset.currentValue = Math.max(0, round2((Number(asset.currentValue) || 0) - reversedAmount));
+          }
+          if (Array.isArray(asset.priceHistory) && asset.priceHistory.length > 0) {
+            asset.priceHistory.pop();
+          }
+          await asset.save({ session });
+          updatedAsset = asset;
+        }
+      }
+
+      return { item, reversedMonth: monthStr, deletedTransactionId: tx?._id || null, updatedAsset };
+    });
+
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
 // 5. DELETE RECURRING ITEM
 router.delete('/:id', protect, async (req, res) => {
   try {

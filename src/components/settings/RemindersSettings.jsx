@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Bell, Send, Save, Smartphone, Server, CheckCircle2, Volume2, Moon,
   Plus, Trash2, Sparkles, Droplets, Flame, Wallet, TrendingUp,
-  CheckSquare, AlertTriangle, History,
+  CheckSquare, AlertTriangle, History, AlarmClock, RefreshCw, ShieldAlert,
 } from 'lucide-react';
 import MaterialSwitch from '../ui/MaterialSwitch';
 import { Card, Badge, Button, Input } from '../ui/ds';
@@ -13,6 +13,9 @@ import {
   syncNativeNotificationSchedules,
   getNotificationPermission,
   requestNotificationPermission,
+  getNativeNotificationDiagnostics,
+  openExactAlarmSettings,
+  sendNativeTestNotification,
   triggerLivePreviewNotification,
   loadNotifHistory,
   clearNotifHistory,
@@ -46,8 +49,21 @@ const RemindersSettings = () => {
   const [permState, setPermState] = useState(() => getNotificationPermission());
   const [history, setHistory] = useState(() => loadNotifHistory());
   const [saving, setSaving] = useState(false);
+  const [testingNow, setTestingNow] = useState(false);
+  const [testingAlarm, setTestingAlarm] = useState(false);
+  const [diag, setDiag] = useState(null);
   const [apiBaseInput, setApiBaseInput] = useState(() => getConfiguredApiBase());
   const [previewCat, setPreviewCat] = useState('habit');
+
+  const refreshDiagnostics = useCallback(async () => {
+    if (!isNative) return;
+    const d = await getNativeNotificationDiagnostics();
+    setDiag(d);
+  }, [isNative]);
+
+  useEffect(() => {
+    refreshDiagnostics();
+  }, [refreshDiagnostics]);
 
   // Custom Reminder inline creator
   const [addingCustom, setAddingCustom] = useState(false);
@@ -124,8 +140,47 @@ const RemindersSettings = () => {
     if (ok) {
       toast.success('Notifications enabled for LifeOS!');
       playLifeOsChime('habit', config.soundProfile);
+      await syncNativeNotificationSchedules(config, { persist: false }).catch(() => {});
+      refreshDiagnostics();
     } else {
       toast.error('Permission blocked. Allow notifications in browser/phone settings.');
+    }
+  };
+
+  const handleEnableExactAlarms = async () => {
+    try {
+      const status = await openExactAlarmSettings();
+      if (status === 'granted') {
+        const res = await syncNativeNotificationSchedules(config, { persist: false });
+        toast.success(`Exact Alarms ON! Rescheduled ${res.scheduled} on-time alarms.`);
+      } else {
+        toast.info('Turn ON "Alarms & reminders" for exact on-time alerts.');
+      }
+      refreshDiagnostics();
+    } catch (err) {
+      toast.error(err?.message || 'Could not open Alarms & reminders settings.');
+    }
+  };
+
+  const handleTestNativeBanner = async (delaySeconds = 0) => {
+    const setter = delaySeconds > 0 ? setTestingAlarm : setTestingNow;
+    setter(true);
+    try {
+      const res = await sendNativeTestNotification({ delaySeconds, category: previewCat });
+      if (delaySeconds > 0) {
+        toast.success(
+          res.exact
+            ? `Lock your screen! Exact alarm fires in ${delaySeconds}s.`
+            : `Test alarm set for ${delaySeconds}s (enable Exact Alarms for zero delay).`
+        );
+      } else {
+        toast.success('Live notification sent to your phone tray!');
+      }
+      refreshDiagnostics();
+    } catch (err) {
+      toast.error(err?.message || 'Could not deliver test notification.');
+    } finally {
+      setter(false);
     }
   };
 
@@ -134,9 +189,10 @@ const RemindersSettings = () => {
     try {
       const res = await syncNativeNotificationSchedules(config);
       setPermState(getNotificationPermission());
+      refreshDiagnostics();
       toast.success(
         res.mode === 'native'
-          ? `Scheduled ${res.scheduled} branded LifeOS alarms on Android!`
+          ? `Scheduled ${res.scheduled} alarms${res.exact ? ' (exact timing)' : ' (fallback — turn on Exact Alarms for exact minute)'}!`
           : `Saved ${res.scheduled} live notification rules!`
       );
     } catch (err) {
@@ -222,6 +278,91 @@ const RemindersSettings = () => {
           </div>
         </div>
       </Card>
+
+      {/* 1b. Android Native Live Notification Health Diagnostics */}
+      {isNative && (
+        <Card padding="md" className="space-y-3 border border-accent/25">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[13.5px] font-bold text-ink">
+              <Smartphone className="w-4 h-4 text-accent" /> Android Live Delivery Status
+            </div>
+            <button
+              type="button"
+              onClick={refreshDiagnostics}
+              aria-label="Refresh status"
+              className="w-8 h-8 rounded-full hover:bg-subtle inline-flex items-center justify-center text-ink-muted hover:text-ink"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-subtle border border-line px-2 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Permission</div>
+              <div className={`text-[12px] font-bold mt-0.5 ${diag?.display === 'granted' ? 'text-positive' : 'text-negative'}`}>
+                {diag?.display === 'granted' ? 'Allowed' : diag?.display || '...'}
+              </div>
+            </div>
+            <div className="rounded-xl bg-subtle border border-line px-2 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Exact Alarms</div>
+              <div className={`text-[12px] font-bold mt-0.5 ${diag?.exactAlarm === 'granted' ? 'text-positive' : 'text-warning'}`}>
+                {diag?.exactAlarm === 'granted' ? 'On-Time' : diag?.exactAlarm === 'denied' ? 'Off' : diag?.exactAlarm || '...'}
+              </div>
+            </div>
+            <div className="rounded-xl bg-subtle border border-line px-2 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Scheduled</div>
+              <div className="num text-[12px] font-bold text-ink mt-0.5">
+                {diag ? `${diag.pendingCount} active` : '...'}
+              </div>
+            </div>
+          </div>
+
+          {diag && diag.display !== 'granted' && (
+            <button
+              type="button"
+              onClick={handleEnablePermission}
+              className="w-full h-10 rounded-xl bg-negative text-white text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 tap-scale"
+            >
+              <ShieldAlert className="w-4 h-4" /> Allow Android Notifications
+            </button>
+          )}
+
+          {diag && diag.exactAlarm !== 'granted' && (
+            <button
+              type="button"
+              onClick={handleEnableExactAlarms}
+              className="w-full h-10 rounded-xl bg-amber-500 text-[#0B0F19] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 tap-scale"
+            >
+              <AlarmClock className="w-4 h-4" /> Turn ON Exact Alarms (Alarms &amp; reminders)
+            </button>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={testingNow}
+              leftIcon={Send}
+              onClick={() => handleTestNativeBanner(0)}
+            >
+              Test Banner Now
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={testingAlarm}
+              leftIcon={AlarmClock}
+              onClick={() => handleTestNativeBanner(5)}
+            >
+              Test Alarm (5s)
+            </Button>
+          </div>
+
+          <p className="text-[11px] text-ink-muted leading-snug">
+            Tip: On Vivo / Oppo / Realme / Xiaomi / Samsung / OnePlus, open <strong>App Info → Battery → Unrestricted</strong> so Android never kills LifeOS alarms overnight.
+          </p>
+        </Card>
+      )}
 
       {/* 2. Signature Sound Chime + Quiet Hours */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

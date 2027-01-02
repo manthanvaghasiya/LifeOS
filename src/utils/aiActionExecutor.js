@@ -7,6 +7,111 @@ import { formatCurrency } from './helpers';
 
 export const JARVIS_HISTORY_KEY = 'lifeos_jarvis_history_v1';
 export const JARVIS_HISTORY_EVENT = 'lifeos-jarvis-history-changed';
+export const JARVIS_PREFS_KEY = 'lifeos_jarvis_prefs_v2';
+
+export const loadJarvisPrefs = ({ isNative = false } = {}) => {
+  const defaults = {
+    voiceLang: 'en-IN',
+    speakReplies: true,
+    autoLoop: false, // Single-turn by default so user stays in full control
+    autoLog: false, // Approve First by default — show exact preview before saving!
+    reviewBeforeSend: true, // Dictate -> edit in chatbox -> Send!
+  };
+  try {
+    const raw = localStorage.getItem(JARVIS_PREFS_KEY);
+    if (!raw) return defaults;
+    const saved = JSON.parse(raw);
+    return {
+      voiceLang: ['en-IN', 'hi-IN', 'gu-IN'].includes(saved.voiceLang) ? saved.voiceLang : defaults.voiceLang,
+      speakReplies: typeof saved.speakReplies === 'boolean' ? saved.speakReplies : defaults.speakReplies,
+      autoLoop: typeof saved.autoLoop === 'boolean' ? saved.autoLoop : (!isNative && defaults.autoLoop),
+      autoLog: typeof saved.autoLog === 'boolean' ? saved.autoLog : defaults.autoLog,
+      reviewBeforeSend: typeof saved.reviewBeforeSend === 'boolean' ? saved.reviewBeforeSend : defaults.reviewBeforeSend,
+    };
+  } catch {
+    return defaults;
+  }
+};
+
+export const saveJarvisPrefs = (prefs) => {
+  try {
+    localStorage.setItem(JARVIS_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore quota errors
+  }
+};
+
+// Zero-latency local command router — handles Undo, Navigation, Theme, Privacy & Time in <5ms
+export const detectInstantCommand = (rawText = '') => {
+  const q = String(rawText || '').trim().toLowerCase().replace(/[.,!?]+$/g, '');
+  if (!q) return null;
+
+  // 1. Voice Undo Last
+  if (/^(undo|undo last|undo that|delete last|remove last|cancel last|revert last|revert|pachhu|bhulthi|galti se|radd karo|પાછું|ભૂલથી|રદ કરો|અનડૂ)$/.test(q)) {
+    return { type: 'undo_last' };
+  }
+
+  // 2. Theme Toggle
+  if (/\b(dark mode|night mode|enable dark|switch to dark|ડાર્ક મોડ)\b/.test(q)) {
+    return { type: 'theme', mode: 'dark', reply: 'Switched to dark mode.' };
+  }
+  if (/\b(light mode|day mode|enable light|switch to light|લાઈટ મોડ)\b/.test(q)) {
+    return { type: 'theme', mode: 'light', reply: 'Switched to light mode.' };
+  }
+
+  // 3. Privacy Blur Toggle
+  if (/\b(hide amounts|hide balance|blur amounts|privacy on|privacy mode on|રકમ છુપાવો)\b/.test(q)) {
+    return { type: 'privacy', blur: true, reply: 'Privacy blur turned on.' };
+  }
+  if (/\b(show amounts|show balance|unblur|privacy off|privacy mode off|રકમ બતાવો)\b/.test(q)) {
+    return { type: 'privacy', blur: false, reply: 'Amounts are now visible.' };
+  }
+
+  // 4. Local Time / Date
+  if (/^(what time|time is it|current time|time please|ketla vagya|samay|time|કેટલા વાગ્યા)$/.test(q)) {
+    const t = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    return { type: 'info', headline: `It's ${t}`, reply: `It is ${t} right now.` };
+  }
+  if (/^(today's date|what is the date|date today|aaj ni tarikh|aaj ki date|tarikh|આજની તારીખ)$/.test(q)) {
+    const d = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    return { type: 'info', headline: d, reply: `Today is ${d}.` };
+  }
+
+  // 5. Instant Page Navigation (only short direct nav phrases so action sentences go to AI)
+  const navMatch = q.match(/^(?:open|go to|show|take me to|kholo|khol|ખોલો)\s+(.+)$/i);
+  if (navMatch) {
+    const target = navMatch[1].trim();
+    const routes = [
+      [/^(home|dashboard|main)$/, '/', 'Dashboard'],
+      [/^(jarvis|jarvis history|jarvis log|undo page|history|audit)$/, '/jarvis', 'Jarvis History'],
+      [/^(khata|udhar|parties|ખાતું)$/, '/transactions?tab=khata', 'Khata'],
+      [/^(budget|budgets)$/, '/transactions?tab=budgets', 'Budgets'],
+      [/^(bill|bills|recurring)$/, '/transactions?tab=bills', 'Recurring Bills'],
+      [/^(finance|money|ledger|transactions|expense|expenses|hisab)$/, '/transactions', 'Finance'],
+      [/^(sip|sips|mutual fund|mutual funds)$/, '/assets?tab=sips', 'SIPs'],
+      [/^(ipo|ipos)$/, '/assets?tab=ipos', 'IPOs'],
+      [/^(metal|metals|gold|silver)$/, '/assets?tab=metals', 'Metals'],
+      [/^(portfolio|assets|investments|stocks|invest)$/, '/assets', 'Portfolio'],
+      [/^(flat|my flat|project|projects|house)$/, '/projects', 'My Flat'],
+      [/^(task|tasks|todo|to do)$/, '/routine?tab=tasks', 'Tasks'],
+      [/^(goal|goals)$/, '/routine?tab=goals', 'Goals'],
+      [/^(routine|schedule|day plan)$/, '/routine', 'Routine'],
+      [/^(habit|habits|streak|streaks)$/, '/habits', 'Habits'],
+      [/^(health|water|sleep|workout|fitness)$/, '/health', 'Health'],
+      [/^(note|notes|memo|memos)$/, '/notes', 'Notes'],
+      [/^(calendar|events)$/, '/calendar', 'Calendar'],
+      [/^(review|wrapped|analytics|stats)$/, '/review', 'Review'],
+      [/^(setting|settings|profile|reminders|notifications)$/, '/settings', 'Settings'],
+    ];
+    for (const [rx, path, label] of routes) {
+      if (rx.test(target)) {
+        return { type: 'navigate', path, label, reply: `Opening ${label}.` };
+      }
+    }
+  }
+
+  return null;
+};
 
 export const loadJarvisHistory = () => {
   try {
@@ -186,6 +291,21 @@ export const saveAiItem = async (item, fallbackText = '') => {
       };
     }
     const logDate = hb.date || getLocalToday();
+    let prevHabit = null;
+    try {
+      const habitsRes = await API.get('/habits');
+      const found = (Array.isArray(habitsRes.data) ? habitsRes.data : []).find((h) => h._id === hb.habitId);
+      if (found) {
+        const prevEntry = found.logs?.[logDate] || null;
+        prevHabit = {
+          value: prevEntry?.value ?? null,
+          text: prevEntry?.text ?? '',
+          completed: Boolean(found.completedDates?.includes(logDate)),
+        };
+      }
+    } catch {
+      // non-blocking
+    }
     const res = await API.put(`/habits/${hb.habitId}/log`, {
       date: logDate,
       value: hb.value ?? null,
@@ -196,6 +316,7 @@ export const saveAiItem = async (item, fallbackText = '') => {
       entityType: 'habit',
       id: hb.habitId,
       date: logDate,
+      prevHabit,
       data: res.data,
       label: `Habit: ${hb.habitTitle}`,
       spokenLabel: `habit ${hb.habitTitle}`,
@@ -352,11 +473,12 @@ export const undoAiSavedItem = async (saved) => {
         await API.delete(`/transactions/${saved.linkedTransactionId}`).catch(() => {});
       }
     } else if (saved.entityType === 'habit' && saved.id) {
+      const restore = saved.prevHabit || { value: null, text: '', completed: false };
       await API.put(`/habits/${saved.id}/log`, {
         date: saved.date || getLocalToday(),
-        value: null,
-        text: '',
-        completed: false,
+        value: restore.value,
+        text: restore.text,
+        completed: restore.completed,
       });
     } else if (saved.entityType === 'routine' && saved.id) {
       await API.put(`/routines/${saved.id}/toggle`, {

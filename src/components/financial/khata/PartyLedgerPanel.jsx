@@ -37,6 +37,7 @@ const PartyLedgerPanel = ({
   savingEntry,
   onAddEntry,
   onDeleteEntry,
+  onLinkEntry,
   onEditParty,
   onDeleteParty,
   onOpenSettle,
@@ -47,6 +48,7 @@ const PartyLedgerPanel = ({
   const balance = Number(party?.balance) || 0;
   const isSettled = Math.abs(balance) <= 0.009;
   const isPayment = entryForm.entryType === 'payment_in' || entryForm.entryType === 'payment_out';
+  const canSyncFinance = entryForm.entryType !== 'payable';
   const waPhone = (party?.phone || '').replace(/[^\d]/g, '');
   const isOverdue =
     !isSettled &&
@@ -63,7 +65,7 @@ const PartyLedgerPanel = ({
     setEntryForm((prev) => ({
       ...prev,
       entryType: nextType,
-      recordInFinance: nextType === 'payment_in' || nextType === 'payment_out' ? prev.recordInFinance : false,
+      recordInFinance: nextType !== 'payable',
     }));
     setTimeout(() => {
       amountInputRef.current?.focus();
@@ -273,8 +275,8 @@ const PartyLedgerPanel = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
-          {isPayment ? (
-            <div className="flex flex-wrap items-center gap-3">
+          {canSyncFinance ? (
+            <div className="flex flex-wrap items-center gap-2.5">
               <label className="inline-flex items-center gap-2 text-[12px] text-ink-secondary cursor-pointer">
                 <input
                   type="checkbox"
@@ -282,8 +284,19 @@ const PartyLedgerPanel = ({
                   onChange={(e) => setEntryForm((prev) => ({ ...prev, recordInFinance: e.target.checked }))}
                   className="w-4 h-4 rounded accent-[var(--accent)]"
                 />
-                <span>Also record in Finance</span>
+                <span>{entryForm.entryType === 'payment_in' ? 'Also add to Bank / Cash' : 'Also deduct from Bank / Cash'}</span>
               </label>
+              {entryForm.recordInFinance && !isPayment && (
+                <select
+                  value={entryForm.paymentMode}
+                  onChange={(e) => setEntryForm((prev) => ({ ...prev, paymentMode: e.target.value }))}
+                  aria-label="Payment mode"
+                  className="h-8 px-2.5 rounded-[9px] bg-subtle border border-line text-[12px] text-ink outline-none focus:ring-2 focus:ring-accent"
+                >
+                  <option value="Bank">Bank</option>
+                  <option value="Cash">Cash</option>
+                </select>
+              )}
               {entryForm.recordInFinance && entryForm.paymentMode === 'Bank' && bankAccounts.length > 0 && (
                 <select
                   value={entryForm.bankAccountName || bankAccounts[0]}
@@ -297,7 +310,7 @@ const PartyLedgerPanel = ({
             </div>
           ) : (
             <span className="text-[11.5px] text-ink-muted">
-              Tracks receivable/payable without altering cash balance.
+              Tracks vendor bill payable without altering cash balance.
             </span>
           )}
 
@@ -348,8 +361,25 @@ const PartyLedgerPanel = ({
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <Badge tone={meta.tone}>{meta.label}</Badge>
                         </td>
-                        <td className="py-2.5 px-3 text-[12.5px] text-ink max-w-[180px] truncate" title={entry.note || ''}>
-                          {entry.note || <span className="text-ink-muted">—</span>}
+                        <td className="py-2.5 px-3 text-[12.5px] text-ink max-w-[200px]">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="truncate" title={entry.note || ''}>
+                              {entry.note || <span className="text-ink-muted">—</span>}
+                            </span>
+                            {entry.linkedTransactionId ? (
+                              <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-positive-soft text-positive text-[9.5px] font-bold">
+                                ✓ {entry.paymentMode === 'Cash' ? 'Cash' : (entry.bankAccountName || 'Bank')}
+                              </span>
+                            ) : entry.entryType !== 'payable' && onLinkEntry ? (
+                              <button
+                                type="button"
+                                onClick={() => onLinkEntry(entry)}
+                                className="shrink-0 px-2 py-0.5 rounded-full bg-accent-soft hover:bg-accent hover:text-white text-accent text-[9.5px] font-bold transition-colors"
+                              >
+                                {entry.entryType === 'payment_in' ? '+ Bank' : '− Bank'}
+                              </button>
+                            ) : null}
+                          </div>
                         </td>
                         <td className={`py-2.5 px-3 text-right num text-[13px] font-semibold whitespace-nowrap ${meta.amtClass}`}>
                           {meta.sign}{formatCurrency(entry.amount)}
@@ -397,7 +427,20 @@ const PartyLedgerPanel = ({
                         Bal: {rb > 0 ? '+' : rb < 0 ? '−' : ''}{formatCurrency(Math.abs(rb))}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {entry.linkedTransactionId ? (
+                        <span className="px-1.5 py-0.5 rounded-full bg-positive-soft text-positive text-[9.5px] font-bold">
+                          ✓ {entry.paymentMode === 'Cash' ? 'Cash' : (entry.bankAccountName || 'Bank')}
+                        </span>
+                      ) : entry.entryType !== 'payable' && onLinkEntry ? (
+                        <button
+                          type="button"
+                          onClick={() => onLinkEntry(entry)}
+                          className="px-2 py-0.5 rounded-full bg-accent-soft text-accent text-[9.5px] font-bold"
+                        >
+                          {entry.entryType === 'payment_in' ? '+ Bank' : '− Bank'}
+                        </button>
+                      ) : null}
                       <span className={`num text-[13.5px] font-semibold ${meta.amtClass}`}>
                         {meta.sign}{formatCurrency(entry.amount)}
                       </span>

@@ -45,6 +45,7 @@ const PartyLedgerDrawer = ({
   savingEntry,
   onAddEntry,
   onDeleteEntry,
+  onLinkEntry,
   onEditParty,
   onDeleteParty,
   onOpenSettle,
@@ -76,6 +77,7 @@ const PartyLedgerDrawer = ({
   );
 
   const isPayment = entryForm.entryType === 'payment_in' || entryForm.entryType === 'payment_out';
+  const canSyncFinance = entryForm.entryType !== 'payable';
 
   const openEntryComposer = (nextType) => {
     Haptics.light();
@@ -86,7 +88,7 @@ const PartyLedgerDrawer = ({
       note: '',
       dueDate: '',
       date: todayKey || prev.date,
-      recordInFinance: nextType === 'payment_in' || nextType === 'payment_out',
+      recordInFinance: nextType !== 'payable',
     }));
     setComposerOpen(true);
   };
@@ -246,19 +248,34 @@ const PartyLedgerDrawer = ({
                         <p className="text-[12.5px] text-ink leading-snug break-words">{entry.note}</p>
                       )}
 
-                      <div className="flex items-center justify-between gap-3 pt-1 text-[10.5px] text-ink-muted">
+                      <div className="flex items-center justify-between gap-2 pt-1 text-[10.5px] text-ink-muted">
                         <span className="num truncate">
                           {formatDate(entry.date)} · Bal {rb > 0 ? '+' : rb < 0 ? '−' : ''}
                           {formatCurrency(Math.abs(rb))}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => { Haptics.light(); onDeleteEntry(entry._id); }}
-                          aria-label="Delete entry"
-                          className="w-7 h-7 -mr-1 -my-1 rounded-full bg-surface/65 border border-line/60 text-ink-secondary hover:text-negative hover:bg-negative-soft inline-flex items-center justify-center shrink-0 active:scale-90 transition-all"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {entry.linkedTransactionId ? (
+                            <span className="px-2 py-0.5 rounded-full bg-positive-soft/80 border border-positive/25 text-positive text-[9.5px] font-bold">
+                              ✓ {entry.paymentMode === 'Cash' ? 'Cash' : (entry.bankAccountName || 'Bank')}
+                            </span>
+                          ) : entry.entryType !== 'payable' && onLinkEntry ? (
+                            <button
+                              type="button"
+                              onClick={() => { Haptics.light(); onLinkEntry(entry); }}
+                              className="px-2 py-0.5 rounded-full bg-accent-soft border border-accent/25 text-accent text-[9.5px] font-bold active:scale-95 transition-transform"
+                            >
+                              {entry.entryType === 'payment_in' ? '+ Bank' : '− Bank'}
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => { Haptics.light(); onDeleteEntry(entry._id); }}
+                            aria-label="Delete entry"
+                            className="w-7 h-7 -mr-1 -my-1 rounded-full bg-surface/65 border border-line/60 text-ink-secondary hover:text-negative hover:bg-negative-soft inline-flex items-center justify-center shrink-0 active:scale-90 transition-all"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -411,10 +428,12 @@ const PartyLedgerDrawer = ({
                 className="w-full h-12 px-4 rounded-2xl bg-surface border border-line text-[15px] text-ink placeholder:text-ink-muted outline-none focus:border-accent"
               />
 
-              {isPayment && (
+              {canSyncFinance && (
                 <div className="space-y-2.5">
                   <label className="flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-subtle/70 border border-line cursor-pointer">
-                    <span className="text-[13.5px] font-medium text-ink">Also record in Finance</span>
+                    <span className="text-[13.5px] font-medium text-ink">
+                      {entryForm.entryType === 'payment_in' ? 'Also add to Bank / Cash' : 'Also deduct from Bank / Cash'}
+                    </span>
                     <input
                       type="checkbox"
                       checked={entryForm.recordInFinance}
@@ -422,6 +441,28 @@ const PartyLedgerDrawer = ({
                       className="w-4 h-4 rounded accent-[var(--accent)]"
                     />
                   </label>
+
+                  {entryForm.recordInFinance && !isPayment && (
+                    <div className="grid grid-cols-2 p-1 rounded-2xl bg-subtle border border-line h-11">
+                      {['Bank', 'Cash'].map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => {
+                            Haptics.selection();
+                            setEntryForm((prev) => ({ ...prev, paymentMode: mode }));
+                          }}
+                          className={`rounded-xl text-[12.5px] font-semibold ${
+                            entryForm.paymentMode === mode
+                              ? 'bg-surface text-ink shadow-xs border border-line'
+                              : 'text-ink-muted'
+                          }`}
+                        >
+                          {mode}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {entryForm.recordInFinance && entryForm.paymentMode === 'Bank' && bankAccounts.length > 0 && (
                     <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">

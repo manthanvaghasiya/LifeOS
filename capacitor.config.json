@@ -21,7 +21,7 @@
       "overlaysWebView": false
     },
     "LocalNotifications": {
-      "smallIcon": "ic_stat_icon_config_sample",
+      "smallIcon": "ic_stat_lifeos",
       "iconColor": "#2563EB"
     }
   }

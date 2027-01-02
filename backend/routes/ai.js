@@ -1401,4 +1401,211 @@ router.post('/scan-receipt', protect, aiLimiter, async (req, res) => {
   }
 });
 
+// --- UNIFIED JARVIS 2.0 BRAIN (Actions + Q&A + Mixed + Navigate + Clarify + Multi-Turn Memory) ---
+const JarvisResponseSchema = z.object({
+  mode: z.enum(['actions', 'answer', 'mixed', 'navigate', 'clarify']),
+  detectedLanguage: z.enum(['en', 'hi', 'hinglish', 'gu', 'mixed']).default('en'),
+  spokenReply: z.string().min(1).max(320),
+  items: z.array(MultiItemSchema).max(8).default([]),
+  answer: AskResponseSchema.nullable().optional(),
+  navigateTo: z.string().max(80).nullable().optional(),
+  clarifyQuestion: z.string().max(240).nullable().optional(),
+});
+
+const JARVIS_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    mode: {
+      type: 'string',
+      enum: ['actions', 'answer', 'mixed', 'navigate', 'clarify'],
+      description: 'Best execution mode: actions (logging only), answer (Q&A only), mixed (both log & answer in one turn), navigate (open a screen), or clarify (genuinely ambiguous critical detail missing).',
+    },
+    detectedLanguage: { type: 'string', enum: ['en', 'hi', 'hinglish', 'gu', 'mixed'] },
+    spokenReply: {
+      type: 'string',
+      description: 'Natural 1-2 short conversational sentences for voice TTS in the requested reply language. No markdown, bullets, or symbols.',
+    },
+    items: {
+      ...MULTI_CAPTURE_JSON_SCHEMA.properties.items,
+      description: '0 to 8 concrete LifeOS actions to save when mode is actions or mixed.',
+    },
+    answer: {
+      type: ['object', 'null'],
+      properties: ASK_JSON_SCHEMA.properties,
+      required: ASK_JSON_SCHEMA.required,
+    },
+    navigateTo: { type: ['string', 'null'], description: 'Route from allowlist when mode is navigate.' },
+    clarifyQuestion: { type: ['string', 'null'], description: 'Short clarifying question when mode is clarify.' },
+  },
+  required: ['mode', 'detectedLanguage', 'spokenReply', 'items'],
+};
+
+router.post('/jarvis', protect, aiLimiter, async (req, res) => {
+  try {
+    const poolStatus = await getPoolStatus(req.user.id);
+    if (!poolStatus.configured) {
+      return res.status(503).json({
+        configured: false,
+        message: 'No Gemini API keys configured yet. Add one in Settings → AI Keys.',
+      });
+    }
+
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!rawText) return res.status(400).json({ message: 'Please speak or type a command.' });
+    if (rawText.length > 2000) return res.status(400).json({ message: 'Input is too long (max 2000 characters).' });
+
+    const todayStr = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.contextDate) ? req.body.contextDate : getLocalToday();
+    const replyLang = ['en-IN', 'hi-IN', 'gu-IN'].includes(req.body?.language) ? req.body.language : 'en-IN';
+    const langInstruction =
+      replyLang === 'gu-IN'
+        ? 'Write spokenReply in natural simple Gujarati (Gujarati script). Keep structured item titles concise in English (proper nouns intact).'
+        : replyLang === 'hi-IN'
+        ? 'Write spokenReply in natural simple Hindi (Devanagari script). Keep structured item titles concise in English (proper nouns intact).'
+        : 'Write spokenReply in natural crisp English (with Indian rupees wording).';
+
+    const rawHistory = Array.isArray(req.body?.conversationHistory) ? req.body.conversationHistory : [];
+    const historyTurns = rawHistory
+      .slice(-6)
+      .map((t) => {
+        const userTxt = String(t?.user || '').trim().slice(0, 260);
+        const botTxt = String(t?.assistant || '').trim().slice(0, 260);
+        if (!userTxt && !botTxt) return '';
+        return `User: ${userTxt}\nJarvis: ${botTxt}`;
+      })
+      .filter(Boolean)
+      .join('\n---\n');
+
+    const [snapshot, user, habits, goals, parties, projects, routines, merchantHints] = await Promise.all([
+      buildLifeOsAiContext(req.user.id, todayStr),
+      User.findById(req.user.id).select('customCategories').lean(),
+      Habit.find({ user: req.user.id }).select('_id title trackingType dailyTarget unit').lean(),
+      Goal.find({ user: req.user.id, isCompleted: false }).select('_id title').lean(),
+      KhataParty.find({ user: req.user.id }).select('_id name partyType').lean(),
+      Project.find({ user: req.user.id, status: { $ne: 'completed' } }).select('_id name type').lean(),
+      BusinessRoutine.find({ user: req.user.id, kind: 'daily' }).select('_id title category').lean(),
+      getLearnedMerchantHints(req.user.id),
+    ]);
+
+    const bankAccounts = user?.customCategories?.bankAccounts || [];
+    const expenseCategories = [...new Set([
+      'Food', 'Shopping', 'Transport', 'Travel', 'Bills', 'Health',
+      'Education', 'Grocery', 'Entertainment', 'Fuel', 'Other',
+      ...(user?.customCategories?.expense || []),
+    ])];
+    const incomeCategories = [...new Set([
+      'Salary', 'Business', 'Freelance', 'Investment', 'Gift', 'Rental', 'Other',
+      ...(user?.customCategories?.income || []),
+    ])];
+    const routeList = Array.from(ALLOWED_ROUTES).join(', ');
+
+    const systemInstruction = [
+      `You are JARVIS, the unified voice & command assistant for ${snapshot.meta.userName}'s LifeOS (Indian personal & business OS).`,
+      'Understand English, Hindi, Hinglish, Gujarati (script & Romanized), and mixed voice transcripts.',
+      `Today's local date (IST) is ${todayStr}. Resolve relative dates ("today", "tomorrow", "kal", "aaj", "aavti kale") accurately.`,
+      langInstruction,
+      'Choose the exact best mode:',
+      '- "actions": user wants to log/add 1-8 items (expense, income, khata, task, habit, health, routine, goal, note). Populate items[] and set answer=null.',
+      '- "answer": user is asking a question about their real data (balances, Khata, spends, habits, tasks, flat, SIPs, IPOs, health, notes). Set items=[] and populate answer{}.',
+      '- "mixed": user BOTH logs an action AND asks a question in the same sentence (e.g., "I paid 500 to Rahul, now how much is left?"). Populate BOTH items[] AND answer{}. Factor the new action into spokenReply/answer if helpful!',
+      `- "navigate": user only wants to open a page. Pick navigateTo strictly from: ${routeList}. Set items=[] and answer=null.`,
+      '- "clarify": ONLY if a critical detail is truly missing (e.g., "paid 500" with zero clue what/who it was for). Ask 1 short question in clarifyQuestion & spokenReply.',
+      'MULTI-TURN PRONOUN RULE: Use recent conversation history to resolve pronouns ("he", "she", "him", "that", "same", "usko", "ene", "te"). E.g., if previous turn discussed Kishor and user says "he gave me 500 cash", resolve partyName="Kishor"!',
+      'GROUNDING RULES:',
+      '- NEVER fabricate numbers, balances, tasks, or names not present in the LIVE SNAPSHOT below.',
+      '- Every item in items[] must populate ONLY its matching sub-object (set the other 7 to null).',
+      '- UPI/GPay/PhonePe/Paytm/ICICI/JIO/Kotak/HDFC/SBI/bank/card => paymentMode="Bank". Cash/rokda/nagad => paymentMode="Cash".',
+      '- Khata: "gave 2000 to X udhar" => entryType="receivable" (recordInFinance=false unless cash/bank clearly changed hands). "X paid me 5000" => "payment_in", recordInFinance=true. "paid vendor X 3000" => "payment_out", recordInFinance=true.',
+      '- Health: 1 glass water = 250ml, 1L = 1000ml => waterAddMl. Gym/walk/run duration => workoutMin.',
+      `User bank accounts: ${bankAccounts.length ? bankAccounts.join(', ') : '(none)'}.`,
+      `Expense categories: ${expenseCategories.join(', ')}.`,
+      `Income categories: ${incomeCategories.join(', ')}.`,
+      merchantHints ? `Learned merchant patterns: ${merchantHints}.` : '',
+      `Khata parties: ${parties.length ? parties.map((p) => `[id=${p._id}, name="${p.name}", type=${p.partyType}]`).join('; ') : '(none)'}.`,
+      `Habits: ${habits.length ? habits.map((h) => `[id=${h._id}, title="${h.title}", type=${h.trackingType}]`).join('; ') : '(none)'}.`,
+      `Active goals: ${goals.length ? goals.map((g) => `[id=${g._id}, title="${g.title}"]`).join('; ') : '(none)'}.`,
+      `Active projects: ${projects.length ? projects.map((p) => `[id=${p._id}, name="${p.name}"]`).join('; ') : '(none)'}.`,
+      `Daily routines: ${routines.length ? routines.map((r) => `[id=${r._id}, title="${r.title}"]`).join('; ') : '(none)'}.`,
+      historyTurns ? `\nRECENT CONVERSATION:\n${historyTurns}` : '',
+      `\nLIVE LIFEOS SNAPSHOT (exact verified numbers):\n${JSON.stringify(snapshot)}`,
+    ].filter(Boolean).join('\n');
+
+    const { result: interaction, model: usedModel } = await executeWithFailover(
+      req.user.id,
+      ({ ai, model }) =>
+        ai.interactions.create({
+          model,
+          store: false,
+          system_instruction: systemInstruction,
+          input: rawText,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: JARVIS_JSON_SCHEMA,
+          },
+        }),
+      { tier: 'smart' }
+    );
+
+    const outputText = interaction?.output_text;
+    if (!outputText) return res.status(502).json({ message: 'Jarvis returned an empty response.' });
+
+    let rawJson;
+    try {
+      rawJson = JSON.parse(outputText);
+    } catch {
+      return res.status(502).json({ message: 'Failed to decode Jarvis response JSON.' });
+    }
+
+    const validated = JarvisResponseSchema.safeParse(rawJson);
+    if (!validated.success) {
+      return res.status(502).json({
+        message: 'Jarvis output did not match expected format.',
+        issues: validated.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+      });
+    }
+
+    const validHabitIds = new Set(habits.map((h) => String(h._id)));
+    const validGoalIds = new Set(goals.map((g) => String(g._id)));
+    const validPartyIds = new Set(parties.map((p) => String(p._id)));
+    const validProjectIds = new Set(projects.map((p) => String(p._id)));
+    const validRoutineIds = new Set(routines.map((r) => String(r._id)));
+
+    const data = validated.data;
+    const groundedItems = (data.items || []).map((item) => {
+      if (item.habit?.habitId && !validHabitIds.has(item.habit.habitId)) item.habit.habitId = null;
+      if (item.task?.linkedGoalId && !validGoalIds.has(item.task.linkedGoalId)) item.task.linkedGoalId = null;
+      if (item.khata?.partyId && !validPartyIds.has(item.khata.partyId)) item.khata.partyId = null;
+      if (item.transaction?.projectId && !validProjectIds.has(item.transaction.projectId)) item.transaction.projectId = null;
+      if (item.routine?.routineId && !validRoutineIds.has(item.routine.routineId)) item.routine.routineId = null;
+      if (item.transaction?.paymentMode === 'Bank' && !item.transaction.bankAccountName && bankAccounts.length > 0) {
+        item.transaction.bankAccountName = bankAccounts[0];
+      }
+      if (item.khata?.paymentMode === 'Bank' && !item.khata.bankAccountName && bankAccounts.length > 0) {
+        item.khata.bankAccountName = bankAccounts[0];
+      }
+      return item;
+    });
+
+    res.json({
+      configured: true,
+      model: usedModel || MODEL_ID,
+      mode: data.mode,
+      detectedLanguage: data.detectedLanguage,
+      spokenReply: data.spokenReply,
+      items: groundedItems,
+      answer: data.answer
+        ? {
+            ...data.answer,
+            links: (data.answer.links || []).map((l) => ({ label: l.label, path: sanitizeRoute(l.path) })),
+          }
+        : null,
+      navigateTo: data.navigateTo ? sanitizeRoute(data.navigateTo) : null,
+      clarifyQuestion: data.clarifyQuestion || null,
+    });
+  } catch (err) {
+    console.error('AI jarvis error:', err.message);
+    res.status(err.status || 500).json({ message: err.message || 'Jarvis failed.' });
+  }
+});
+
 module.exports = router;

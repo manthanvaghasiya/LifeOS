@@ -14,6 +14,7 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Rock-solid native Android Voice Recognizer & Text-to-Speech plugin for Jarvis.
@@ -63,6 +64,10 @@ class VoiceRecognizerPlugin : Plugin() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 600L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
             putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
@@ -119,28 +124,49 @@ class VoiceRecognizerPlugin : Plugin() {
                 call.resolve(JSObject().put("spoken", false))
                 return@ensureTts
             }
+            val resolved = AtomicBoolean(false)
+            fun finish(ok: Boolean) {
+                if (resolved.compareAndSet(false, true)) {
+                    call.resolve(JSObject().put("spoken", ok))
+                }
+            }
             try {
                 val parts = lang.split("-", "_")
-                val locale = if (parts.size >= 2) Locale(parts[0], parts[1]) else Locale(parts[0])
-                engine.language = locale
-                engine.setSpeechRate(1.04f)
+                val requested = if (parts.size >= 2) Locale(parts[0], parts[1]) else Locale(parts[0])
+                val candidates = listOf(requested, Locale("hi", "IN"), Locale("en", "IN"), Locale.US)
+                var chosen: Locale? = null
+                for (loc in candidates) {
+                    val code = engine.isLanguageAvailable(loc)
+                    if (code >= TextToSpeech.LANG_AVAILABLE) {
+                        engine.language = loc
+                        chosen = loc
+                        break
+                    }
+                }
+                if (chosen == null) {
+                    engine.language = Locale.getDefault()
+                }
+                engine.setSpeechRate(1.03f)
                 val utteranceId = UUID.randomUUID().toString()
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
                     override fun onDone(id: String?) {
-                        if (id == utteranceId) call.resolve(JSObject().put("spoken", true))
+                        if (id == utteranceId) finish(true)
                     }
                     @Deprecated("Deprecated in Java")
                     override fun onError(id: String?) {
-                        if (id == utteranceId) call.resolve(JSObject().put("spoken", false))
+                        if (id == utteranceId) finish(false)
                     }
                     override fun onError(id: String?, errorCode: Int) {
-                        if (id == utteranceId) call.resolve(JSObject().put("spoken", false))
+                        if (id == utteranceId) finish(false)
                     }
                 })
-                engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                val res = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                if (res != TextToSpeech.SUCCESS) {
+                    finish(false)
+                }
             } catch (_: Exception) {
-                call.resolve(JSObject().put("spoken", false))
+                finish(false)
             }
         }
     }

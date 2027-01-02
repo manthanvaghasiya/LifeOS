@@ -1,9 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight, ArrowDownLeft, ArrowLeftRight, ChevronRight, Receipt,
+  Pencil, Copy, Trash2,
 } from 'lucide-react';
-import { formatCurrency } from '../../../../utils/helpers';
+import ModalBottomSheet from '../../../ui/ModalBottomSheet';
+import { Badge } from '../../../ui/ds';
+import { formatCurrency, formatDate } from '../../../../utils/helpers';
 import { Haptics } from '../../../../utils/haptics';
 
 const toLocalKey = (dateInput) => {
@@ -23,7 +26,12 @@ const TodayTransactionsCard = ({
   transactions = [],
   todayStr,
   privacyBlur = false,
+  onEdit,
+  onDuplicate,
+  onDelete,
 }) => {
+  const [selected, setSelected] = useState(null);
+
   const blurCls = privacyBlur
     ? 'blur-[5px] select-none transition-[filter] duration-200'
     : 'transition-[filter] duration-200';
@@ -95,7 +103,7 @@ const TodayTransactionsCard = ({
         </Link>
       </div>
 
-      {/* Rows */}
+      {/* Interactive Rows — tap any row to Edit / Copy / Delete right from Home! */}
       {displayList.length === 0 ? (
         <div className="px-4 py-7 flex flex-col items-center text-center">
           <div className="w-9 h-9 rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-ink-muted inline-flex items-center justify-center mb-2">
@@ -112,7 +120,7 @@ const TodayTransactionsCard = ({
         <div className="divide-y divide-[#0B0F19]/[0.05] dark:divide-white/[0.06]">
           {showingRecent && (
             <div className="px-4 py-2 bg-[#F8F9FB]/70 dark:bg-white/[0.02] text-[11px] font-medium text-ink-muted">
-              Nothing logged today yet — showing latest entries
+              Tap any entry to Edit or Delete
             </div>
           )}
           {displayList.map((tx) => {
@@ -124,11 +132,14 @@ const TodayTransactionsCard = ({
               : (tx.paymentMode || 'Cash');
 
             return (
-              <Link
+              <button
                 key={tx._id}
-                to="/transactions"
-                onClick={() => Haptics.light()}
-                className="px-4 py-3 flex items-center gap-3 active:bg-[#F4F5F8]/70 dark:active:bg-white/[0.03] transition-colors"
+                type="button"
+                onClick={() => {
+                  Haptics.light();
+                  setSelected(tx);
+                }}
+                className="w-full px-4 py-3 flex items-center gap-3 text-left active:bg-[#F4F5F8]/70 dark:active:bg-white/[0.03] transition-colors"
               >
                 <div className="w-9 h-9 rounded-full bg-[#F1F3F7] dark:bg-white/[0.08] text-[#0B0F19] dark:text-white inline-flex items-center justify-center shrink-0">
                   <Icon
@@ -165,7 +176,7 @@ const TodayTransactionsCard = ({
                   {isIncome ? '+' : isTransfer ? '' : '−'}
                   {formatCurrency(Number(tx.amount) || 0)}
                 </div>
-              </Link>
+              </button>
             );
           })}
 
@@ -180,6 +191,95 @@ const TodayTransactionsCard = ({
           )}
         </div>
       )}
+
+      {/* Mobile Home Transaction Edit / Copy / Delete Sheet */}
+      <ModalBottomSheet
+        isOpen={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected?.title || 'Transaction'}
+        subtitle={selected ? formatDate(selected.date) : ''}
+        maxHeight="max-h-[80dvh]"
+      >
+        {selected && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-subtle/80 border border-line flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Amount
+                </div>
+                <div
+                  className={`num text-[28px] font-bold leading-tight mt-0.5 ${
+                    selected.type === 'income'
+                      ? 'text-positive'
+                      : selected.type === 'expense'
+                      ? 'text-ink'
+                      : 'text-accent'
+                  }`}
+                >
+                  {selected.type === 'income' ? '+' : selected.type === 'expense' ? '−' : ''}
+                  {formatCurrency(selected.amount)}
+                </div>
+              </div>
+              <Badge tone={selected.type === 'income' ? 'success' : selected.type === 'expense' ? 'danger' : 'accent'}>
+                {selected.type}
+              </Badge>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="neutral">{selected.category}</Badge>
+              <Badge tone="outline">
+                {selected.paymentMode === 'Bank' ? (selected.bankAccountName || 'Bank') : (selected.paymentMode || 'Cash')}
+              </Badge>
+              {selected.scope && <Badge tone={selected.scope === 'business' ? 'warning' : 'neutral'}>{selected.scope}</Badge>}
+              {selected.investmentType && <Badge tone="accent">{selected.investmentType}</Badge>}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  Haptics.light();
+                  const target = selected;
+                  setSelected(null);
+                  onEdit?.(target);
+                }}
+                className="min-h-[48px] rounded-2xl bg-subtle border border-line text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+              >
+                <Pencil className="w-4 h-4" />
+                <span>Edit</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  Haptics.light();
+                  const target = selected;
+                  setSelected(null);
+                  onDuplicate?.(target);
+                }}
+                className="min-h-[48px] rounded-2xl bg-subtle border border-line text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+              >
+                <Copy className="w-4 h-4" />
+                <span>Copy</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  Haptics.medium();
+                  const target = selected;
+                  setSelected(null);
+                  onDelete?.(target._id);
+                }}
+                className="min-h-[48px] rounded-2xl bg-negative-soft border border-negative/25 text-negative text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalBottomSheet>
     </section>
   );
 };

@@ -161,15 +161,20 @@ export const registerHealthActionTypes = async () => {
 export const scheduleSnoozeWaterReminder = async (minutes = 15, amountMl = 250) => {
   if (!isNativePlatform()) return;
   try {
+    const exact = await LocalNotifications.checkExactNotificationSetting?.().catch(() => ({ exact_alarm: 'denied' }));
     await LocalNotifications.schedule({
       notifications: [
         {
           id: SNOOZE_NOTIF_ID,
-          title: 'Water Reminder (Snoozed)',
+          title: '💧 LifeOS · Water Reminder (Snoozed)',
           body: `Time for ${amountMl}ml of water — tap to auto-fill LifeOS!`,
+          channelId: 'lifeos_hydration_v2',
+          foreground: true,
+          autoCancel: true,
+          isExactNotification: exact?.exact_alarm === 'granted',
           actionTypeId: 'HEALTH_WATER',
-          schedule: { at: new Date(Date.now() + minutes * 60 * 1000) },
-          extra: { kind: 'water', amountMl },
+          schedule: { at: new Date(Date.now() + minutes * 60 * 1000), allowWhileIdle: true },
+          extra: { kind: 'water', amountMl, category: 'water', route: '/health' },
         },
       ],
     });
@@ -194,6 +199,8 @@ export const syncHealthSchedules = async (settings) => {
   }
 
   await registerHealthActionTypes();
+  const exactRes = await LocalNotifications.checkExactNotificationSetting?.().catch(() => ({ exact_alarm: 'denied' }));
+  const useExact = exactRes?.exact_alarm === 'granted';
 
   // Clear old health reminder IDs before rescheduling
   await LocalNotifications.cancel({
@@ -208,15 +215,19 @@ export const syncHealthSchedules = async (settings) => {
     for (let h = startH; h <= endH; h += 1) {
       notifications.push({
         id: 500 + h,
-        title: 'Drink Water',
+        title: '💧 LifeOS · Drink Water',
         body: `Hourly hydration check — tap +${settings.waterTapMl || 250}ml to auto-fill LifeOS.`,
+        channelId: 'lifeos_hydration_v2',
+        foreground: true,
+        autoCancel: true,
+        isExactNotification: useExact,
         actionTypeId: 'HEALTH_WATER',
         schedule: {
-          on: { hour: h, minute: 0 },
+          on: { hour: h, minute: 0, second: 0 },
           allowWhileIdle: true,
           repeats: true,
         },
-        extra: { kind: 'water', amountMl: settings.waterTapMl || 250 },
+        extra: { kind: 'water', amountMl: settings.waterTapMl || 250, category: 'water', route: '/health' },
       });
     }
   }
@@ -227,28 +238,36 @@ export const syncHealthSchedules = async (settings) => {
 
     notifications.push({
       id: BED_NOTIF_ID,
-      title: 'Wind Down & Bedtime',
+      title: '💧 LifeOS · Wind Down & Bedtime',
       body: 'Tap "Going to Sleep" to start automatic sleep tracking until morning.',
+      channelId: 'lifeos_hydration_v2',
+      foreground: true,
+      autoCancel: true,
+      isExactNotification: useExact,
       actionTypeId: 'HEALTH_BED',
       schedule: {
-        on: { hour: bH, minute: bM },
+        on: { hour: bH, minute: bM, second: 0 },
         allowWhileIdle: true,
         repeats: true,
       },
-      extra: { kind: 'sleep_bed' },
+      extra: { kind: 'sleep_bed', category: 'water', route: '/health' },
     });
 
     notifications.push({
       id: WAKE_NOTIF_ID,
-      title: 'Good Morning! Wake-Up Check',
+      title: '💧 LifeOS · Good Morning! Wake-Up Check',
       body: "Tap \"I'm Awake\" to auto-log your sleep hours into LifeOS.",
+      channelId: 'lifeos_hydration_v2',
+      foreground: true,
+      autoCancel: true,
+      isExactNotification: useExact,
       actionTypeId: 'HEALTH_WAKE',
       schedule: {
-        on: { hour: wH, minute: wM },
+        on: { hour: wH, minute: wM, second: 0 },
         allowWhileIdle: true,
         repeats: true,
       },
-      extra: { kind: 'sleep_wake' },
+      extra: { kind: 'sleep_wake', category: 'water', route: '/health' },
     });
   }
 
@@ -290,11 +309,14 @@ export const sendTestWaterAlert = async (amountMl = 250) => {
       notifications: [
         {
           id: 599,
-          title: 'Drink Water (Test)',
+          title: '💧 LifeOS · Drink Water (Test)',
           body: `Tap +${amountMl}ml below to auto-fill LifeOS!`,
+          channelId: 'lifeos_hydration_v2',
+          foreground: true,
+          autoCancel: true,
+          isExactNotification: false,
           actionTypeId: 'HEALTH_WATER',
-          schedule: { at: new Date(Date.now() + 2000) },
-          extra: { kind: 'water', amountMl },
+          extra: { kind: 'water', amountMl, category: 'water', route: '/health', instant: true },
         },
       ],
     });

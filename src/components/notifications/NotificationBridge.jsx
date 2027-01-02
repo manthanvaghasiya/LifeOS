@@ -218,12 +218,26 @@ const NotificationBridge = () => {
 
     bootstrapNative();
 
-    // Keep native schedules synced whenever user saves reminders or changes config
+    // Keep native schedules synced whenever user saves reminders or returns from Android Settings
+    let lastSyncAt = Date.now();
     const onConfigChanged = () => {
       clearTimeout(resyncTimer);
-      resyncTimer = setTimeout(() => ensureNativeSchedulesSynced(), 400);
+      resyncTimer = setTimeout(() => {
+        lastSyncAt = Date.now();
+        ensureNativeSchedulesSynced();
+      }, 400);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncAt > 60 * 1000) {
+        clearTimeout(resyncTimer);
+        resyncTimer = setTimeout(() => {
+          lastSyncAt = Date.now();
+          ensureNativeSchedulesSynced();
+        }, 600);
+      }
     };
     window.addEventListener(NOTIF_CONFIG_EVENT, onConfigChanged);
+    document.addEventListener('visibilitychange', onVisibility);
 
     (async () => {
       actionHandle = await LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
@@ -253,6 +267,7 @@ const NotificationBridge = () => {
     return () => {
       clearTimeout(resyncTimer);
       window.removeEventListener(NOTIF_CONFIG_EVENT, onConfigChanged);
+      document.removeEventListener('visibilitychange', onVisibility);
       actionHandle?.remove?.();
       receivedHandle?.remove?.();
     };

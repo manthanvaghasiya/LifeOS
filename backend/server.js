@@ -256,7 +256,11 @@ app.use(async (req, res, next) => {
   }
 });
 
+// Automatic non-blocking date/time activity sequence logger across all /api write actions
+app.use('/api', require('./middleware/activityTracker').activityTracker);
+
 // ROUTES
+app.use('/api/activity', require('./routes/activity'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/transactions', require('./routes/transactions'));

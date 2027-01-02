@@ -4,6 +4,15 @@ const BIO_ANY_KEY = 'lifeos_bio_any_enabled';
 const bioUserKey = (userId) => `lifeos_bio_enabled_${userId || 'default'}`;
 const bioCredKey = (userId) => `lifeos_bio_cred_${userId || 'default'}`;
 
+let activeWebAuthnController = null;
+
+export const abortPendingBiometric = () => {
+  if (activeWebAuthnController) {
+    try { activeWebAuthnController.abort(); } catch { /* ignore */ }
+    activeWebAuthnController = null;
+  }
+};
+
 const hasNativeBiometric = () => {
   try {
     return Boolean(
@@ -143,9 +152,10 @@ export const enableBiometric = async (user) => {
       authenticatorSelection: {
         authenticatorAttachment: 'platform',
         userVerification: 'required',
-        residentKey: 'preferred',
+        residentKey: 'required',
       },
-      timeout: 60000,
+      hints: ['client-device'],
+      timeout: 30000,
     },
   });
 
@@ -180,6 +190,12 @@ export const promptBiometricUnlock = async (user) => {
   }
 
   // WebAuthn platform authenticator assertion (Windows Hello / Touch ID)
+  // Fast-path: explicit rpId + allowCredentials(internal) + hints:['client-device']
+  // jumps straight to the laptop fingerprint sensor instead of showing QR/Bluetooth pickers.
+  abortPendingBiometric();
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  activeWebAuthnController = controller;
+
   try {
     const storedCred =
       localStorage.getItem(bioCredKey(userId)) ||
@@ -187,8 +203,10 @@ export const promptBiometricUnlock = async (user) => {
 
     const publicKey = {
       challenge: randomChallenge(),
+      rpId: window.location.hostname,
       userVerification: 'required',
-      timeout: 60000,
+      hints: ['client-device'],
+      timeout: 30000,
     };
     if (storedCred) {
       publicKey.allowCredentials = [
@@ -200,14 +218,28 @@ export const promptBiometricUnlock = async (user) => {
       ];
     }
 
-    const assertion = await navigator.credentials.get({ publicKey });
+    const assertion = await navigator.credentials.get({
+      publicKey,
+      ...(controller ? { signal: controller.signal } : {}),
+    });
     return { authenticated: Boolean(assertion) };
   } catch (err) {
-    const isCancel = err?.name === 'NotAllowedError' || err?.name === 'AbortError';
+    const isAbort = err?.name === 'AbortError';
+    const isCancel = err?.name === 'NotAllowedError' || isAbort;
+    const needsReenroll = err?.name === 'NotFoundError' || err?.name === 'InvalidStateError';
     return {
       authenticated: false,
       cancelled: isCancel,
-      message: isCancel ? 'Cancelled — tap Fingerprint or enter PIN.' : (err?.message || 'Fingerprint check failed.'),
+      aborted: isAbort,
+      message: needsReenroll
+        ? 'Fingerprint key changed — disable & re-enable Fingerprint in Settings.'
+        : isCancel
+        ? 'Touch fingerprint sensor or tap Unlock.'
+        : (err?.message || 'Fingerprint check failed.'),
     };
+  } finally {
+    if (activeWebAuthnController === controller) {
+      activeWebAuthnController = null;
+    }
   }
 };

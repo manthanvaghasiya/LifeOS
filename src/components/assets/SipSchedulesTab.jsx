@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   Plus, Pencil, Trash2, CheckCircle2, Calendar, Landmark,
-  AlertCircle, Save, X, Repeat, Clock, Loader2
+  AlertCircle, Save, X, Repeat, Clock, Loader2, RotateCcw
 } from 'lucide-react';
 import API from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -46,6 +46,30 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], s
   const [saving, setSaving] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [quickConfirmId, setQuickConfirmId] = useState(null);
+  const [undoingId, setUndoingId] = useState(null);
+
+  const handleUnconfirmSip = async (sip) => {
+    if (!sip?._id || undoingId) return;
+    if (!window.confirm(`Reverse "${sip.title}" log for ${currentMonthStr}?\nThis deletes the logged transaction and resets this SIP to pending.`)) {
+      return;
+    }
+    setUndoingId(sip._id);
+    Haptics.medium();
+    try {
+      const res = await API.post(`/recurring/${sip._id}/unconfirm`, { month: currentMonthStr });
+      if (res.data?.item) {
+        setSips((prev) => prev.map((s) => (s._id === sip._id ? res.data.item : s)));
+      }
+      if (res.data?.updatedAsset) onAssetSynced?.(res.data.updatedAsset);
+      window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'transaction' } }));
+      Haptics.success();
+      toast.success(`Reversed "${sip.title}" for ${currentMonthStr}!`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not reverse SIP log.');
+    } finally {
+      setUndoingId(null);
+    }
+  };
 
   const [form, setForm] = useState({
     title: '',
@@ -667,7 +691,17 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], s
 
                         <td className="py-3 pl-3 pr-5">
                           <div className="flex items-center justify-end gap-1.5">
-                            {!isLogged && (
+                            {isLogged ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                loading={undoingId === sip._id}
+                                leftIcon={RotateCcw}
+                                onClick={() => handleUnconfirmSip(sip)}
+                              >
+                                Undo
+                              </Button>
+                            ) : (
                               <Button
                                 size="sm"
                                 variant={isOverdue || isDueToday ? 'primary' : 'secondary'}
@@ -786,7 +820,21 @@ const SipSchedulesTab = ({ sips = [], setSips, assets = [], bankAccounts = [], s
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      {!isLogged && (
+                      {isLogged ? (
+                        <button
+                          type="button"
+                          disabled={undoingId === sip._id}
+                          onClick={() => handleUnconfirmSip(sip)}
+                          className="min-h-[40px] px-4 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 bg-negative-soft text-negative border border-negative/25 disabled:opacity-60 active:scale-95 transition-all"
+                        >
+                          {undoingId === sip._id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          )}
+                          <span>Undo Log</span>
+                        </button>
+                      ) : (
                         <button
                           type="button"
                           disabled={quickConfirmId === sip._id}

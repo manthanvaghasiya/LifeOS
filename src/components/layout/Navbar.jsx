@@ -6,7 +6,7 @@ import {
   TrendingUp, Moon, Sun, Activity, Briefcase, Target,
   ClipboardList, Grid, BarChart3, Bell, Settings as SettingsIcon,
   Search, BookOpen, Plus, FolderKanban, Home, CheckSquare,
-  Wallet, LayoutGrid, Eye, EyeOff, Sparkles, ChevronRight, Mic,
+  Wallet, LayoutGrid, Eye, EyeOff, Sparkles, ChevronRight, Mic, Clock,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -133,6 +133,7 @@ const resolvePageMeta = (pathname, search) => {
   if (pathname.startsWith('/calendar')) return { eyebrow: 'SCHEDULE', title: 'Calendar' };
   if (pathname.startsWith('/review')) return { eyebrow: 'INSIGHTS', title: 'Weekly Review' };
   if (pathname.startsWith('/jarvis')) return { eyebrow: 'JARVIS AI', title: 'History & Undo' };
+  if (pathname.startsWith('/activity')) return { eyebrow: 'AUDIT', title: 'Activity Timeline' };
   if (pathname.startsWith('/settings')) return { eyebrow: 'SYSTEM', title: 'Settings' };
   return { eyebrow: 'LIFEOS', title: 'LifeOS' };
 };
@@ -527,17 +528,33 @@ const Navbar = ({ onQuickAdd }) => {
             <ChevronRight className="w-4 h-4 text-white/90 shrink-0" />
           </button>
 
-          <Link
-            to="/jarvis"
-            onClick={() => {
-              Haptics.light();
-              setMoreOpen(false);
-            }}
-            className="w-full rounded-2xl bg-[#F4F5F8] dark:bg-white/[0.05] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12.5px] font-semibold text-[#0B0F19] dark:text-white tap-scale"
-          >
-            <span>Jarvis History &amp; 1-Tap Undo</span>
-            <ChevronRight className="w-4 h-4 text-ink-muted shrink-0" />
-          </Link>
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              to="/jarvis"
+              onClick={() => {
+                Haptics.light();
+                setMoreOpen(false);
+              }}
+              className="rounded-2xl bg-[#F4F5F8] dark:bg-white/[0.05] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] px-3 py-2.5 flex items-center justify-between gap-1.5 text-[12px] font-semibold text-[#0B0F19] dark:text-white tap-scale min-w-0"
+            >
+              <span className="truncate">Jarvis Undo</span>
+              <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+            </Link>
+            <Link
+              to="/activity"
+              onClick={() => {
+                Haptics.light();
+                setMoreOpen(false);
+              }}
+              className="rounded-2xl bg-[#F4F5F8] dark:bg-white/[0.05] border border-[#0B0F19]/[0.06] dark:border-white/[0.08] px-3 py-2.5 flex items-center justify-between gap-1.5 text-[12px] font-semibold text-[#0B0F19] dark:text-white tap-scale min-w-0"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span className="truncate">Activity Log</span>
+              </span>
+              <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+            </Link>
+          </div>
 
           {/* 3-Tile Quick Control Center Strip */}
           <div className="grid grid-cols-3 gap-2">

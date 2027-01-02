@@ -10,11 +10,16 @@ import { Capacitor } from '@capacitor/core';
 import API from '../../services/api';
 import { queryClient } from '../../lib/queryClient';
 import { useToast } from '../../context/ToastContext';
+import { useTheme } from '../../context/ThemeContext';
+import usePrivacyBlur from '../../hooks/usePrivacyBlur';
 import { Haptics } from '../../utils/haptics';
 import { playLifeOsChime } from '../../utils/notificationSound';
 import {
   getLocalToday,
-  detectVoiceIntent,
+  detectInstantCommand,
+  loadJarvisPrefs,
+  saveJarvisPrefs,
+  loadJarvisHistory,
   saveAiItem,
   undoAiSavedItem,
   appendJarvisHistory,
@@ -28,13 +33,44 @@ const VOICE_LANGS = [
   { code: 'gu-IN', label: 'ગુજ' },
 ];
 
-const QUICK_PHRASES = [
-  'chai 40 cash, drank 500ml water',
-  'Who owes me money in Khata?',
-  'This month spend vs last month?',
-  'call Ganesh at 5pm urgent',
-  'gym 45 min, weight 72.4',
-];
+const getStarterPhrases = () => {
+  const hr = new Date().getHours();
+  if (hr < 12) {
+    return [
+      'drank 500ml water, morning exercise done',
+      'Who owes me money in Khata?',
+      'open Khata',
+      'chai 40 cash, call Ganesh 11am',
+      'undo last',
+    ];
+  }
+  if (hr < 18) {
+    return [
+      'lunch 180 icici, drank 250ml water',
+      'This month spend vs last month?',
+      'paid 500 to Rahul cash, how much left?',
+      'open My Flat',
+      'undo last',
+    ];
+  }
+  return [
+    'dinner 320 cash, gym 45 min',
+    'How did my habits go today?',
+    'Today total expense?',
+    'open Jarvis history',
+    'undo last',
+  ];
+};
+
+const MODE_BADGE = {
+  actions: { label: 'Action', cls: 'bg-emerald-500/18 text-emerald-300' },
+  answer: { label: 'Answer', cls: 'bg-cyan-500/18 text-cyan-300' },
+  mixed: { label: 'Action + Answer', cls: 'bg-violet-500/18 text-violet-300' },
+  navigate: { label: 'Nav', cls: 'bg-blue-500/18 text-blue-300' },
+  clarify: { label: 'Clarify', cls: 'bg-amber-500/18 text-amber-300' },
+  undo: { label: 'Undo', cls: 'bg-rose-500/18 text-rose-300' },
+  instant: { label: 'Instant', cls: 'bg-sky-500/18 text-sky-300' },
+};
 
 const STATE_META = {
   idle: {
@@ -91,35 +127,58 @@ const isNativeAndroid = () => {
 const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const toast = useToast();
+  const { setTheme } = useTheme();
+  const { setHideAmounts } = usePrivacyBlur();
 
   const [phase, setPhase] = useState('idle'); // idle | listening | thinking | speaking | confirm
-  const [voiceLang, setVoiceLang] = useState('en-IN');
-  const [speakReplies, setSpeakReplies] = useState(true);
-  const [autoLoop, setAutoLoop] = useState(true);
-  const [autoLog, setAutoLog] = useState(true);
+  const initialPrefs = useRef(loadJarvisPrefs({ isNative: isNativeAndroid() })).current;
+  const [voiceLang, setVoiceLang] = useState(initialPrefs.voiceLang);
+  const [speakReplies, setSpeakReplies] = useState(initialPrefs.speakReplies);
+  const [autoLoop, setAutoLoop] = useState(initialPrefs.autoLoop);
+  const [autoLog, setAutoLog] = useState(initialPrefs.autoLog);
+  const [reviewBeforeSend, setReviewBeforeSend] = useState(initialPrefs.reviewBeforeSend);
   const [transcript, setTranscript] = useState('');
   const [manualInput, setManualInput] = useState('');
   const [audioLevel, setAudioLevel] = useState(0); // 0..1 live mic energy
   const [pendingItems, setPendingItems] = useState([]);
+  const [pendingMeta, setPendingMeta] = useState(null); // { askResult, spokenReply, mode }
   const [history, setHistory] = useState([]); // latest first
   const [errorMsg, setErrorMsg] = useState('');
+  const quickPhrasesRef = useRef(getStarterPhrases());
 
   const recognitionRef = useRef(null);
   const streamRef = useRef(null);
   const audioCtxRef = useRef(null);
   const rafRef = useRef(null);
+  const inputRef = useRef(null);
+  const draftPrefixRef = useRef('');
   const isOpenRef = useRef(isOpen);
   const autoLoopRef = useRef(autoLoop);
   const speakRef = useRef(speakReplies);
   const autoLogRef = useRef(autoLog);
+  const reviewRef = useRef(reviewBeforeSend);
   const langRef = useRef(voiceLang);
+  const historyRef = useRef(history);
   const lastTranscriptRef = useRef('');
 
   useEffect(() => { isOpenRef.current = isOpen; }, [isOpen]);
   useEffect(() => { autoLoopRef.current = autoLoop; }, [autoLoop]);
   useEffect(() => { speakRef.current = speakReplies; }, [speakReplies]);
   useEffect(() => { autoLogRef.current = autoLog; }, [autoLog]);
+  useEffect(() => { reviewRef.current = reviewBeforeSend; }, [reviewBeforeSend]);
   useEffect(() => { langRef.current = voiceLang; }, [voiceLang]);
+  useEffect(() => { historyRef.current = history; }, [history]);
+  useEffect(() => {
+    saveJarvisPrefs({ voiceLang, speakReplies, autoLoop, autoLog, reviewBeforeSend });
+  }, [voiceLang, speakReplies, autoLoop, autoLog, reviewBeforeSend]);
+
+  // Auto-grow the chatbox textarea so long spoken commands are 100% readable before sending
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(120, Math.max(44, el.scrollHeight))}px`;
+  }, [manualInput]);
 
   const SpeechRecognition =
     typeof window !== 'undefined'
@@ -208,10 +267,11 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       return;
     }
     const nativeVoice = getNativeVoicePlugin();
+    const ttsLang = langRef.current || 'en-IN';
     if (nativeVoice?.speak) {
       setPhase('speaking');
       nativeVoice
-        .speak({ text: clean, language: langRef.current === 'hi-IN' ? 'hi-IN' : 'en-IN' })
+        .speak({ text: clean, language: ttsLang })
         .catch(() => {})
         .finally(() => {
           if (isOpenRef.current) {
@@ -228,7 +288,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(clean);
-      utter.lang = langRef.current === 'hi-IN' ? 'hi-IN' : 'en-IN';
+      utter.lang = ttsLang;
       utter.rate = 1.04;
       utter.pitch = 1.0;
       setPhase('speaking');
@@ -251,9 +311,10 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     }
   }, []);
 
-  const executeItems = useCallback(async (items, rawQuery) => {
+  const executeItems = useCallback(async (items, rawQuery, extra = {}) => {
     setPhase('thinking');
     setPendingItems([]);
+    setPendingMeta(null);
     const saved = [];
     const failed = [];
     for (const item of items) {
@@ -267,6 +328,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
           linkedTransactionId: res.linkedTransactionId,
           date: res.date,
           prevHealth: res.prevHealth,
+          prevHabit: res.prevHabit,
           label: res.label,
           query: rawQuery,
           route: res.route,
@@ -285,25 +347,39 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       Haptics.success();
     }
 
-    const spokenSummary =
+    const fallbackSpoken =
       saved.length === 0
         ? 'Sorry, I could not save those items.'
         : saved.length === 1
         ? `Done! Logged ${saved[0].spokenLabel}.`
         : `Done! Logged ${saved.length} items: ${saved.slice(0, 3).map((s) => s.spokenLabel).join(', ')}.`;
+    const spokenSummary = (extra.spokenReply && saved.length > 0 ? extra.spokenReply : fallbackSpoken).trim();
+    const mode = extra.askResult && saved.length > 0 ? 'mixed' : 'actions';
+
+    if (extra.askResult) {
+      appendJarvisHistory({
+        entityType: 'ask',
+        label: extra.askResult.headline,
+        query: rawQuery,
+        reply: extra.askResult.answer,
+        route: '',
+        undoable: false,
+      });
+    }
 
     setHistory((prev) => [
       {
         id: `${Date.now()}`,
-        kind: 'capture',
+        kind: mode,
         query: rawQuery,
         saved,
         failed,
+        askResult: extra.askResult || null,
         reply: spokenSummary,
         undone: false,
       },
       ...prev,
-    ].slice(0, 6));
+    ].slice(0, 10));
 
     speakText(spokenSummary, () => {
       if (autoLoopRef.current && isOpenRef.current && (getNativeVoicePlugin() || SpeechRecognition)) {
@@ -320,17 +396,128 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     }
     setTranscript(clean);
     setErrorMsg('');
+    setPendingItems([]);
+    setPendingMeta(null);
+
+    // 1. ZERO-LATENCY INSTANT LOCAL COMMANDS (<5ms, zero API cost!)
+    const instant = detectInstantCommand(clean);
+    if (instant) {
+      Haptics.light();
+      if (instant.type === 'undo_last') {
+        const lastUndoable = loadJarvisHistory().find((h) => h.undoable && !h.undone);
+        if (!lastUndoable) {
+          const msg = 'Nothing recent to undo.';
+          setHistory((prev) => [{ id: `${Date.now()}`, kind: 'undo', query: clean, reply: msg, note: msg }, ...prev].slice(0, 10));
+          speakText(msg);
+          return;
+        }
+        setPhase('thinking');
+        const ok = await undoAiSavedItem(lastUndoable);
+        if (ok) {
+          queryClient.invalidateQueries();
+          window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'undo' } }));
+          setHistory((prev) => [
+            { id: `${Date.now()}`, kind: 'undo', query: clean, reply: `Undid ${lastUndoable.label}.`, note: `Reverted: ${lastUndoable.label}` },
+            ...prev.map((h) =>
+              (h.saved || []).some((s) => s.historyId === lastUndoable.historyId || s.id === lastUndoable.id)
+                ? { ...h, undone: true }
+                : h
+            ),
+          ].slice(0, 10));
+          toast.success(`Undid: ${lastUndoable.label}`);
+          speakText(`Undid ${lastUndoable.label}.`);
+        } else {
+          const msg = `Could not undo ${lastUndoable.label}.`;
+          setErrorMsg(msg);
+          setPhase('idle');
+          speakText(msg);
+        }
+        return;
+      }
+
+      if (instant.type === 'navigate') {
+        playLifeOsChime('focus', 'gentle');
+        setHistory((prev) => [{ id: `${Date.now()}`, kind: 'navigate', query: clean, reply: instant.reply, note: `Opened ${instant.label}` }, ...prev].slice(0, 10));
+        speakText(instant.reply);
+        setTimeout(() => {
+          stopListening();
+          onClose?.();
+          navigate(instant.path);
+        }, 420);
+        return;
+      }
+
+      if (instant.type === 'theme') {
+        setTheme?.(instant.mode);
+        setHistory((prev) => [{ id: `${Date.now()}`, kind: 'instant', query: clean, reply: instant.reply, note: instant.reply }, ...prev].slice(0, 10));
+        speakText(instant.reply);
+        return;
+      }
+
+      if (instant.type === 'privacy') {
+        setHideAmounts(instant.blur);
+        setHistory((prev) => [{ id: `${Date.now()}`, kind: 'instant', query: clean, reply: instant.reply, note: instant.reply }, ...prev].slice(0, 10));
+        speakText(instant.reply);
+        return;
+      }
+
+      if (instant.type === 'info') {
+        setHistory((prev) => [{ id: `${Date.now()}`, kind: 'instant', query: clean, reply: instant.reply, note: instant.headline }, ...prev].slice(0, 10));
+        speakText(instant.reply);
+        return;
+      }
+    }
+
+    // 2. UNIFIED JARVIS 2.0 BRAIN (Actions + Q&A + Mixed + Navigate + Clarify + Multi-turn Memory)
     setPhase('thinking');
     Haptics.light();
 
-    const intent = detectVoiceIntent(clean);
-
     try {
-      if (intent === 'ask') {
-        const res = await API.post('/ai/ask', { question: clean, contextDate: getLocalToday() });
-        const ans = res.data?.result;
-        if (!ans) throw new Error('No answer received.');
+      const conversationHistory = historyRef.current
+        .slice(0, 6)
+        .reverse()
+        .map((t) => ({ user: t.query, assistant: t.reply }));
 
+      const res = await API.post('/ai/jarvis', {
+        text: clean,
+        contextDate: getLocalToday(),
+        language: langRef.current,
+        conversationHistory,
+      });
+
+      const data = res.data || {};
+      const mode = data.mode || 'answer';
+      const items = Array.isArray(data.items) ? data.items : [];
+      const ans = data.answer || null;
+      const spoken = String(data.spokenReply || ans?.headline || 'Done.').trim();
+
+      // Navigate
+      if (mode === 'navigate' && data.navigateTo) {
+        playLifeOsChime('focus', 'gentle');
+        setHistory((prev) => [{ id: `${Date.now()}`, kind: 'navigate', query: clean, reply: spoken, note: `Opening ${data.navigateTo}` }, ...prev].slice(0, 10));
+        speakText(spoken);
+        setTimeout(() => {
+          stopListening();
+          onClose?.();
+          navigate(data.navigateTo);
+        }, 450);
+        return;
+      }
+
+      // Clarify
+      if (mode === 'clarify') {
+        const q = data.clarifyQuestion || spoken;
+        setHistory((prev) => [{ id: `${Date.now()}`, kind: 'clarify', query: clean, reply: q, note: q }, ...prev].slice(0, 10));
+        speakText(q, () => {
+          if (autoLoopRef.current && isOpenRef.current && (getNativeVoicePlugin() || SpeechRecognition)) {
+            setTimeout(() => startListeningRef.current?.(), 350);
+          }
+        });
+        return;
+      }
+
+      // Pure Answer
+      if ((mode === 'answer' || items.length === 0) && ans) {
         playLifeOsChime('focus', 'signature');
         appendJarvisHistory({
           entityType: 'ask',
@@ -343,15 +530,15 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         setHistory((prev) => [
           {
             id: `${Date.now()}`,
-            kind: 'ask',
+            kind: 'answer',
             query: clean,
             askResult: ans,
-            reply: `${ans.headline}. ${ans.answer}`,
+            reply: spoken,
           },
           ...prev,
-        ].slice(0, 6));
+        ].slice(0, 10));
 
-        speakText(`${ans.headline}. ${ans.answer}`, () => {
+        speakText(spoken, () => {
           if (autoLoopRef.current && isOpenRef.current && (getNativeVoicePlugin() || SpeechRecognition)) {
             setTimeout(() => startListeningRef.current?.(), 400);
           }
@@ -359,13 +546,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         return;
       }
 
-      // Action capture mode
-      const res = await API.post('/ai/multi-capture', {
-        text: clean,
-        contextDate: getLocalToday(),
-        preferredMode: 'any',
-      });
-      const items = Array.isArray(res.data?.items) ? res.data.items : [];
+      // Actions or Mixed (Actions + Answer)
       if (items.length === 0) {
         setErrorMsg('No actionable items detected. Try phrasing it a bit more clearly.');
         setPhase('idle');
@@ -373,9 +554,10 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       }
 
       if (autoLogRef.current) {
-        await executeItems(items, clean);
+        await executeItems(items, clean, { askResult: ans, spokenReply: spoken });
       } else {
         setPendingItems(items);
+        setPendingMeta({ askResult: ans, spokenReply: spoken, mode });
         setPhase('confirm');
         speakText(`Found ${items.length} ${items.length === 1 ? 'item' : 'items'}. Tap Confirm to save.`);
       }
@@ -385,7 +567,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       setPhase('idle');
       speakText('Sorry, something went wrong.');
     }
-  }, [executeItems, speakText, SpeechRecognition]);
+  }, [executeItems, speakText, SpeechRecognition, navigate, onClose, stopListening, toast, setTheme, setHideAmounts]);
 
   const startListening = useCallback(async () => {
     const nativeVoice = getNativeVoicePlugin();
@@ -413,8 +595,15 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         if (!isOpenRef.current) return;
         const spoken = String(res?.text || '').trim();
         if (spoken) {
-          setTranscript(spoken);
-          handleUtterance(spoken);
+          if (reviewRef.current) {
+            setManualInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+            setTranscript(spoken);
+            setPhase('idle');
+            setTimeout(() => inputRef.current?.focus(), 60);
+          } else {
+            setTranscript(spoken);
+            handleUtterance(spoken);
+          }
         } else if (res?.unavailable || res?.error) {
           setErrorMsg(res.message || res.error || 'Voice input unavailable. Type below!');
           setPhase('idle');
@@ -439,7 +628,8 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     setErrorMsg('');
     setPendingItems([]);
     lastTranscriptRef.current = '';
-    setTranscript('');
+    draftPrefixRef.current = manualInput.trim();
+    if (!reviewRef.current) setTranscript('');
 
     try {
       const rec = new SpeechRecognition();
@@ -459,6 +649,10 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         const combined = (finalStr || interim).trim();
         lastTranscriptRef.current = combined;
         setTranscript(combined);
+        if (reviewRef.current) {
+          const prefix = draftPrefixRef.current;
+          setManualInput(prefix ? `${prefix} ${combined}` : combined);
+        }
       };
 
       rec.onerror = (event) => {
@@ -479,7 +673,14 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
         const captured = lastTranscriptRef.current.trim();
         lastTranscriptRef.current = '';
         if (captured && isOpenRef.current) {
-          handleUtterance(captured);
+          if (reviewRef.current) {
+            const prefix = draftPrefixRef.current;
+            setManualInput(prefix ? `${prefix} ${captured}` : captured);
+            setPhase('idle');
+            setTimeout(() => inputRef.current?.focus(), 60);
+          } else {
+            handleUtterance(captured);
+          }
         } else if (isOpenRef.current) {
           setPhase('idle');
         }
@@ -494,7 +695,7 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
       setErrorMsg('Could not access microphone. Check browser permissions.');
       setPhase('idle');
     }
-  }, [SpeechRecognition, stopSpeech, stopListening, stopAudioMeter, startAudioMeter, handleUtterance]);
+  }, [SpeechRecognition, manualInput, stopSpeech, stopListening, stopAudioMeter, startAudioMeter, handleUtterance]);
 
   useEffect(() => {
     startListeningRef.current = startListening;
@@ -511,9 +712,10 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
     document.body.style.overflow = 'hidden';
     playLifeOsChime('focus', 'gentle');
 
-    // On native Android, let the user tap the orb once (avoids jarring popup on open & double-check stability)
+    // Only auto-open mic on desktop when user switched to Auto-Send mode
     const t = setTimeout(() => {
-      if (!isNativeAndroid() && SpeechRecognition) startListening();
+      if (!isNativeAndroid() && !reviewRef.current && SpeechRecognition) startListening();
+      else inputRef.current?.focus();
     }, 260);
 
     return () => {
@@ -741,33 +943,49 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
             )}
           </div>
 
-          {/* Mode Toggle Pills: Auto-Log + Continuous Loop */}
-          <div className="flex items-center gap-2 mt-2.5 flex-wrap justify-center">
+          {/* Mode Toggle Pills: Review Draft + Approve First + Continuous Loop */}
+          <div className="flex items-center gap-1.5 mt-2.5 flex-wrap justify-center">
+            <button
+              type="button"
+              onClick={() => { Haptics.selection(); setReviewBeforeSend((v) => !v); }}
+              title="Draft spoken text in the chatbox so you can check & edit before sending"
+              className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+                reviewBeforeSend
+                  ? 'bg-sky-500/18 border-sky-400/40 text-sky-300'
+                  : 'bg-white/[0.06] border-white/15 text-white/70'
+              }`}
+            >
+              <Mic className="w-3 h-3" />
+              <span>{reviewBeforeSend ? 'Draft in Box' : 'Auto-Send'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => { Haptics.selection(); setAutoLog((v) => !v); }}
               className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors ${
                 autoLog
                   ? 'bg-emerald-500/18 border-emerald-400/40 text-emerald-300'
-                  : 'bg-white/[0.06] border-white/15 text-white/70'
+                  : 'bg-amber-500/18 border-amber-400/40 text-amber-300'
               }`}
             >
               {autoLog ? <Zap className="w-3 h-3" /> : <ShieldCheck className="w-3 h-3" />}
-              <span>{autoLog ? 'Auto-Log ON' : 'Confirm First'}</span>
+              <span>{autoLog ? 'Auto-Log ON' : 'Approve First'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => { Haptics.selection(); setAutoLoop((v) => !v); }}
-              className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-                autoLoop
-                  ? 'bg-cyan-500/18 border-cyan-400/40 text-cyan-300'
-                  : 'bg-white/[0.06] border-white/15 text-white/70'
-              }`}
-            >
-              <Repeat className="w-3 h-3" />
-              <span>{autoLoop ? 'Hands-Free Loop' : 'Single Turn'}</span>
-            </button>
+            {!reviewBeforeSend && (
+              <button
+                type="button"
+                onClick={() => { Haptics.selection(); setAutoLoop((v) => !v); }}
+                className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors ${
+                  autoLoop
+                    ? 'bg-cyan-500/18 border-cyan-400/40 text-cyan-300'
+                    : 'bg-white/[0.06] border-white/15 text-white/70'
+                }`}
+              >
+                <Repeat className="w-3 h-3" />
+                <span>{autoLoop ? 'Hands-Free Loop' : 'Single Turn'}</span>
+              </button>
+            )}
           </div>
 
           {errorMsg && (
@@ -779,32 +997,187 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
 
         {/* Middle Scrollable Feed: Confirm Cards, Live History, or Starter Chips */}
         <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-6 max-w-xl w-full mx-auto space-y-2.5 no-scrollbar">
-          {/* Pending Confirmation Card (when Auto-Log is OFF) */}
+          {/* Detailed Approval Card (Approve First) — shows exact DB fields, inline ₹ edit & bank toggle */}
           {phase === 'confirm' && pendingItems.length > 0 && (
-            <div className="rounded-2xl bg-amber-500/12 border border-amber-400/35 p-3.5 space-y-2.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                Confirm {pendingItems.length} {pendingItems.length === 1 ? 'item' : 'items'}
+            <div className="rounded-2xl bg-amber-500/12 border border-amber-400/40 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  Review &amp; Approve ({pendingItems.length} {pendingItems.length === 1 ? 'action' : 'actions'})
+                </span>
+                <span className="text-[10.5px] text-white/60">Edit ₹ or remove before saving</span>
               </div>
-              <div className="space-y-1.5">
-                {pendingItems.map((it, idx) => (
-                  <div key={idx} className="text-[13px] text-white/90 flex items-center gap-2">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span className="truncate">{it.summary}</span>
-                  </div>
-                ))}
+
+              {pendingMeta?.askResult && (
+                <div className="rounded-xl bg-white/[0.06] border border-white/10 p-2.5 text-[12px] text-white/85">
+                  <div className="font-bold text-white">{pendingMeta.askResult.headline}</div>
+                  <p className="mt-0.5 text-white/70">{pendingMeta.askResult.answer}</p>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {pendingItems.map((it, idx) => {
+                  const tx = it.transaction;
+                  const kh = it.khata;
+                  const tk = it.task;
+                  const hb = it.habit;
+                  const hl = it.health;
+                  const gl = it.goal;
+                  const rt = it.routine;
+                  const nt = it.note;
+                  const updateItem = (patchFn) => {
+                    setPendingItems((prev) => prev.map((row, i) => (i === idx ? patchFn(row) : row)));
+                  };
+
+                  return (
+                    <div key={idx} className="rounded-xl bg-[#0B1020]/80 border border-white/12 p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-2 py-0.5 rounded-full bg-[#5B67F1]/25 text-[#C7D2FE] text-[9.5px] font-bold uppercase shrink-0">
+                            {it.entityType}
+                          </span>
+                          <span className="text-[13px] font-semibold text-white truncate">
+                            {tx?.title || kh?.partyName || tk?.title || hb?.habitTitle || gl?.title || rt?.routineTitle || nt?.title || it.summary}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = pendingItems.filter((_, i) => i !== idx);
+                            setPendingItems(next);
+                            if (next.length === 0) {
+                              setPendingMeta(null);
+                              setPhase('idle');
+                            }
+                          }}
+                          aria-label="Remove item"
+                          className="w-6 h-6 rounded-full hover:bg-white/15 text-white/55 hover:text-white inline-flex items-center justify-center shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Exact field breakdown per type */}
+                      {tx && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+                          <label className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1">
+                            <span className="text-white/60">₹</span>
+                            <input
+                              type="number"
+                              min="0.01"
+                              step="0.01"
+                              value={tx.amount}
+                              onChange={(e) => updateItem((r) => ({ ...r, transaction: { ...r.transaction, amount: Number(e.target.value) || 0 } }))}
+                              className="w-20 bg-transparent num font-bold text-emerald-300 outline-none"
+                            />
+                          </label>
+                          <span className="px-2 py-1 rounded-lg bg-white/[0.06] text-white/80 capitalize">{tx.type}</span>
+                          <span className="px-2 py-1 rounded-lg bg-white/[0.06] text-white/80">{tx.category}</span>
+                          <span className="px-2 py-1 rounded-lg bg-white/[0.06] text-white/80">
+                            {tx.paymentMode === 'Cash' ? 'Cash' : (tx.bankAccountName || 'Bank')}
+                          </span>
+                          <span className="num px-2 py-1 rounded-lg bg-white/[0.06] text-white/65">{tx.date}</span>
+                        </div>
+                      )}
+
+                      {kh && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+                          <label className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1">
+                            <span className="text-white/60">₹</span>
+                            <input
+                              type="number"
+                              min="0.01"
+                              step="0.01"
+                              value={kh.amount}
+                              onChange={(e) => updateItem((r) => ({ ...r, khata: { ...r.khata, amount: Number(e.target.value) || 0 } }))}
+                              className="w-20 bg-transparent num font-bold text-amber-300 outline-none"
+                            />
+                          </label>
+                          <span className="px-2 py-1 rounded-lg bg-white/[0.06] text-white/80">
+                            {kh.entryType === 'receivable' ? 'Gave (Udhar)' : kh.entryType === 'payment_in' ? 'Got Payment' : kh.entryType === 'payment_out' ? 'Paid Vendor' : 'Vendor Bill'}
+                          </span>
+                          {kh.entryType !== 'payable' && (
+                            <button
+                              type="button"
+                              onClick={() => updateItem((r) => ({ ...r, khata: { ...r.khata, recordInFinance: !r.khata.recordInFinance } }))}
+                              className={`px-2 py-1 rounded-lg font-semibold border ${
+                                kh.recordInFinance
+                                  ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                                  : 'bg-white/[0.05] border-white/15 text-white/60'
+                              }`}
+                            >
+                              {kh.recordInFinance
+                                ? `✓ Sync ${kh.paymentMode === 'Cash' ? 'Cash' : (kh.bankAccountName || 'Bank')}`
+                                : 'Khata Only'}
+                            </button>
+                          )}
+                          <span className="num px-2 py-1 rounded-lg bg-white/[0.06] text-white/65">{kh.date}</span>
+                        </div>
+                      )}
+
+                      {tk && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-white/75">
+                          <span className="px-2 py-0.5 rounded-lg bg-white/[0.06]">{tk.priority} Priority</span>
+                          {tk.isUrgent && <span className="px-2 py-0.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Urgent</span>}
+                          <span className="num px-2 py-0.5 rounded-lg bg-white/[0.06]">Due {tk.dueDate}</span>
+                        </div>
+                      )}
+
+                      {hb && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-white/75">
+                          <span className="px-2 py-0.5 rounded-lg bg-white/[0.06]">
+                            {hb.completed ? 'Mark Done' : 'Update Log'}{hb.value != null ? ` · ${hb.value}` : ''}
+                          </span>
+                          <span className="num px-2 py-0.5 rounded-lg bg-white/[0.06]">{hb.date}</span>
+                        </div>
+                      )}
+
+                      {hl && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-white/75">
+                          {hl.waterAddMl ? <span className="px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-300">+{hl.waterAddMl}ml Water</span> : null}
+                          {hl.sleepHours ? <span className="px-2 py-0.5 rounded-lg bg-violet-500/20 text-violet-300">{hl.sleepHours}h Sleep</span> : null}
+                          {hl.steps ? <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300">{hl.steps} Steps</span> : null}
+                          {hl.workoutMin ? <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300">{hl.workoutMin}m {hl.workoutType || 'Workout'}</span> : null}
+                          {hl.weight ? <span className="px-2 py-0.5 rounded-lg bg-pink-500/20 text-pink-300">{hl.weight} kg</span> : null}
+                          <span className="num px-2 py-0.5 rounded-lg bg-white/[0.06]">{hl.date}</span>
+                        </div>
+                      )}
+
+                      {gl && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-white/75">
+                          <span className="px-2 py-0.5 rounded-lg bg-white/[0.06]">{gl.type}</span>
+                          {gl.lifeArea && <span className="px-2 py-0.5 rounded-lg bg-white/[0.06]">{gl.lifeArea}</span>}
+                          {gl.deadline && <span className="num px-2 py-0.5 rounded-lg bg-white/[0.06]">Due {gl.deadline}</span>}
+                        </div>
+                      )}
+
+                      {rt && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-white/75">
+                          <span className="px-2 py-0.5 rounded-lg bg-white/[0.06]">Toggle Done</span>
+                          <span className="num px-2 py-0.5 rounded-lg bg-white/[0.06]">{rt.date}</span>
+                        </div>
+                      )}
+
+                      {nt && (
+                        <p className="text-[11.5px] text-white/70 line-clamp-2">{nt.content}</p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
+
               <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => executeItems(pendingItems, transcript)}
-                  className="flex-1 h-9 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#060913] text-[12.5px] font-bold inline-flex items-center justify-center gap-1"
+                  onClick={() => executeItems(pendingItems, transcript, pendingMeta || {})}
+                  className="flex-1 h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#060913] text-[13px] font-bold inline-flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                  <Check className="w-4 h-4" /> Confirm &amp; Save
+                  <Check className="w-4 h-4" strokeWidth={2.8} />
+                  <span>Approve &amp; Save ({pendingItems.length})</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setPendingItems([]); setPhase('idle'); }}
-                  className="h-9 px-4 rounded-full bg-white/10 text-white/80 text-[12.5px] font-semibold"
+                  onClick={() => { setPendingItems([]); setPendingMeta(null); setPhase('idle'); }}
+                  className="h-10 px-4 rounded-full bg-white/10 text-white/80 text-[12.5px] font-semibold"
                 >
                   Cancel
                 </button>
@@ -812,10 +1185,10 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
             </div>
           )}
 
-          {/* Starter Quick Phrases (empty feed) */}
+          {/* Starter Quick Phrases (time-aware empty feed) */}
           {history.length === 0 && pendingItems.length === 0 && (
             <div className="flex flex-wrap justify-center gap-2 pt-2">
-              {QUICK_PHRASES.map((p) => (
+              {quickPhrasesRef.current.map((p) => (
                 <button
                   key={p}
                   type="button"
@@ -833,91 +1206,144 @@ const JarvisVoiceOverlay = ({ isOpen, onClose }) => {
           )}
 
           {/* Live Turn Feed */}
-          {history.map((turn) => (
-            <div
-              key={turn.id}
-              className="rounded-2xl bg-white/[0.07] border border-white/10 p-3.5 space-y-2"
-            >
-              <div className="text-[11.5px] text-white/55 truncate">You: “{turn.query}”</div>
+          {history.map((turn) => {
+            const badge = MODE_BADGE[turn.kind] || MODE_BADGE.actions;
+            return (
+              <div
+                key={turn.id}
+                className="rounded-2xl bg-white/[0.07] border border-white/10 p-3.5 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11.5px] text-white/55 truncate">You: “{turn.query}”</div>
+                  <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wide shrink-0 ${badge.cls}`}>
+                    {badge.label}
+                  </span>
+                </div>
 
-              {turn.kind === 'ask' && turn.askResult ? (
-                <div className="space-y-2">
-                  <div className="text-[14px] font-bold text-white">{turn.askResult.headline}</div>
-                  <p className="text-[12.5px] text-white/80 leading-relaxed">{turn.askResult.answer}</p>
-                  {turn.askResult.metrics?.length > 0 && (
+                {(turn.saved?.length > 0) && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-[12.5px] font-semibold ${turn.undone ? 'text-white/45 line-through' : 'text-emerald-300'}`}>
+                        {turn.undone ? 'Undone' : `Logged ${turn.saved.length} item${turn.saved.length === 1 ? '' : 's'}`}
+                      </span>
+                      {!turn.undone && turn.saved.some((s) => s.undoable) && (
+                        <button
+                          type="button"
+                          onClick={() => handleUndoTurn(turn)}
+                          className="h-6 px-2 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-white/80 inline-flex items-center gap-1"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Undo
+                        </button>
+                      )}
+                    </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {turn.askResult.metrics.map((m, mi) => (
-                        <span key={mi} className="px-2.5 py-1 rounded-xl bg-white/10 text-[11.5px] num">
-                          <span className="text-white/60 mr-1">{m.label}:</span>
-                          <span className="font-bold text-white">{m.value}</span>
+                      {turn.saved.map((s, si) => (
+                        <span
+                          key={si}
+                          className={`px-2.5 py-1 rounded-xl bg-white/[0.08] text-[11.5px] font-medium ${turn.undone ? 'text-white/40 line-through' : 'text-white/90'}`}
+                        >
+                          ✓ {s.label}
                         </span>
                       ))}
                     </div>
-                  )}
-                  {turn.askResult.links?.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {turn.askResult.links.map((l) => (
-                        <button
-                          key={l.path}
-                          type="button"
-                          onClick={() => {
-                            stopListening();
-                            stopSpeech();
-                            onClose?.();
-                            navigate(l.path);
-                          }}
-                          className="h-7 px-2.5 rounded-full bg-[#5B67F1]/25 border border-[#5B67F1]/45 text-[11px] font-semibold text-[#C7D2FE] inline-flex items-center gap-1"
-                        >
-                          {l.label} <ArrowUpRight className="w-3 h-3" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`text-[12.5px] font-semibold ${turn.undone ? 'text-white/45 line-through' : 'text-emerald-300'}`}>
-                      {turn.undone ? 'Undone' : `Logged ${turn.saved?.length || 0} item${turn.saved?.length === 1 ? '' : 's'}`}
-                    </span>
-                    {!turn.undone && turn.saved?.some((s) => s.undoable) && (
-                      <button
-                        type="button"
-                        onClick={() => handleUndoTurn(turn)}
-                        className="h-6 px-2 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-white/80 inline-flex items-center gap-1"
-                      >
-                        <RotateCcw className="w-3 h-3" /> Undo
-                      </button>
+                  </div>
+                )}
+
+                {turn.askResult && (
+                  <div className="space-y-2 pt-0.5">
+                    <div className="text-[14px] font-bold text-white">{turn.askResult.headline}</div>
+                    <p className="text-[12.5px] text-white/80 leading-relaxed">{turn.askResult.answer}</p>
+                    {turn.askResult.metrics?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {turn.askResult.metrics.map((m, mi) => (
+                          <span key={mi} className="px-2.5 py-1 rounded-xl bg-white/10 text-[11.5px] num">
+                            <span className="text-white/60 mr-1">{m.label}:</span>
+                            <span className="font-bold text-white">{m.value}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {turn.askResult.links?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {turn.askResult.links.map((l) => (
+                          <button
+                            key={l.path}
+                            type="button"
+                            onClick={() => {
+                              stopListening();
+                              stopSpeech();
+                              onClose?.();
+                              navigate(l.path);
+                            }}
+                            className="h-7 px-2.5 rounded-full bg-[#5B67F1]/25 border border-[#5B67F1]/45 text-[11px] font-semibold text-[#C7D2FE] inline-flex items-center gap-1"
+                          >
+                            {l.label} <ArrowUpRight className="w-3 h-3" />
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(turn.saved || []).map((s, si) => (
-                      <span
-                        key={si}
-                        className={`px-2.5 py-1 rounded-xl bg-white/[0.08] text-[11.5px] font-medium ${turn.undone ? 'text-white/40 line-through' : 'text-white/90'}`}
-                      >
-                        ✓ {s.label}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
+                )}
+
+                {!turn.askResult && !(turn.saved?.length > 0) && turn.note && (
+                  <p className="text-[13px] font-medium text-white/90 leading-snug">{turn.note}</p>
+                )}
+              </div>
+            );
+          })}
         </div>
 
-        {/* Bottom Text Input Fallback */}
+        {/* Bottom Dictate -> Edit -> Send Chatbox */}
         <form
           onSubmit={handleManualSubmit}
-          className="relative z-10 px-4 sm:px-6 pt-2.5 max-w-xl w-full mx-auto flex items-center gap-2 shrink-0"
+          className="relative z-10 px-4 sm:px-6 pt-2.5 max-w-xl w-full mx-auto flex items-end gap-2 shrink-0"
         >
-          <input
-            type="text"
-            value={manualInput}
-            onChange={(e) => setManualInput(e.target.value)}
-            placeholder="Or type command / question..."
-            className="flex-1 h-11 px-4 rounded-full bg-white/[0.08] border border-white/15 focus:border-[#5B67F1] text-[13.5px] text-white placeholder:text-white/45 outline-none"
-          />
+          <button
+            type="button"
+            onClick={handleOrbClick}
+            disabled={phase === 'thinking'}
+            aria-label={phase === 'listening' ? 'Stop speaking' : 'Speak into chatbox'}
+            title={phase === 'listening' ? 'Stop speaking' : 'Speak into chatbox'}
+            className={`w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 border transition-all tap-scale ${
+              phase === 'listening'
+                ? 'bg-cyan-500 border-cyan-300 text-[#060913] animate-pulse'
+                : 'bg-white/[0.08] border-white/15 text-white hover:bg-white/[0.15]'
+            }`}
+          >
+            <Mic className="w-4 h-4" />
+          </button>
+
+          <div className="relative flex-1 min-w-0 flex items-end rounded-2xl bg-white/[0.08] border border-white/15 focus-within:border-[#5B67F1] transition-colors">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={manualInput}
+              onChange={(e) => setManualInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleManualSubmit(e);
+                }
+              }}
+              placeholder={reviewBeforeSend ? 'Speak or type here, check & Send...' : 'Or type command / question...'}
+              className="flex-1 min-w-0 max-h-[120px] py-3 pl-4 pr-9 bg-transparent text-[14px] leading-snug text-white placeholder:text-white/45 outline-none resize-none"
+            />
+            {manualInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setManualInput('');
+                  draftPrefixRef.current = '';
+                  inputRef.current?.focus();
+                }}
+                aria-label="Clear draft"
+                className="absolute right-2 bottom-2.5 w-6 h-6 rounded-full hover:bg-white/15 text-white/55 hover:text-white inline-flex items-center justify-center"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
           <button
             type="submit"
             disabled={!manualInput.trim() || phase === 'thinking'}

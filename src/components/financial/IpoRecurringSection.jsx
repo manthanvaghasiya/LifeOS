@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Plus, Trash2, Pencil, Save, X, CheckCircle2, Landmark,
   Calendar, Repeat, Loader2, ArrowRight, AlertCircle, Banknote,
-  Briefcase, Clock, TrendingUp, Wallet
+  Briefcase, Clock, TrendingUp, Wallet, RotateCcw
 } from 'lucide-react';
 import API from '../../services/api';
 import { formatCurrency } from '../../utils/helpers';
@@ -57,6 +57,27 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
   });
   const [savingRec, setSavingRec] = useState(false);
   const [confirmingRecId, setConfirmingRecId] = useState(null);
+  const [undoingRecId, setUndoingRecId] = useState(null);
+
+  const handleUnconfirmRec = async (item) => {
+    if (!item?._id || undoingRecId) return;
+    if (!window.confirm(`Reverse "${item.title}" log for ${currentMonthStr}?`)) return;
+    setUndoingRecId(item._id);
+    Haptics.medium();
+    try {
+      const res = await API.post(`/recurring/${item._id}/unconfirm`, { month: currentMonthStr });
+      if (res.data?.item) {
+        setRecurring((prev) => prev.map((r) => (r._id === item._id ? res.data.item : r)));
+      }
+      window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'transaction' } }));
+      Haptics.success();
+      toast.success(`Reversed "${item.title}" for ${currentMonthStr}!`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not reverse bill log.');
+    } finally {
+      setUndoingRecId(null);
+    }
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -715,7 +736,17 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
 
                             <td className="py-3 pl-3 pr-5">
                               <div className="flex items-center justify-end gap-1.5">
-                                {!isLogged && (
+                                {isLogged ? (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    loading={undoingRecId === item._id}
+                                    leftIcon={RotateCcw}
+                                    onClick={() => handleUnconfirmRec(item)}
+                                  >
+                                    Undo
+                                  </Button>
+                                ) : (
                                   <Button
                                     size="sm"
                                     variant={isOverdue || isDueToday ? 'primary' : 'secondary'}
@@ -812,7 +843,21 @@ const IpoRecurringSection = ({ bankAccounts = [], expenseCategories = [], onTran
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          {!isLogged && (
+                          {isLogged ? (
+                            <button
+                              type="button"
+                              disabled={undoingRecId === item._id}
+                              onClick={() => handleUnconfirmRec(item)}
+                              className="min-h-[40px] px-4 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 bg-negative-soft text-negative border border-negative/25 disabled:opacity-60 active:scale-95 transition-all"
+                            >
+                              {undoingRecId === item._id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              )}
+                              <span>Undo Log</span>
+                            </button>
+                          ) : (
                             <button
                               type="button"
                               disabled={confirmingRecId === item._id}

@@ -89,8 +89,14 @@ const Routine = () => {
 
   const dailyItems = useMemo(() => routineItems.filter((i) => (i.kind || 'daily') === 'daily'), [routineItems]);
   const businessTasks = useMemo(() => routineItems.filter((i) => i.kind === 'general'), [routineItems]);
-  const shortTermGoals = useMemo(
-    () => goals.filter((g) => !g.isCompleted && g.type === 'Short Term'),
+  const linkableGoals = useMemo(
+    () =>
+      goals
+        .filter((g) => !g.isCompleted)
+        .sort((a, b) => {
+          const rank = { 'Short Term': 0, 'Long Term': 1, 'Life Development': 2 };
+          return (rank[a.type] ?? 9) - (rank[b.type] ?? 9);
+        }),
     [goals]
   );
 
@@ -302,7 +308,7 @@ const Routine = () => {
           setTasks={setTasks}
           businessTasks={businessTasks}
           setRoutineItems={setRoutineItems}
-          shortTermGoals={shortTermGoals}
+          shortTermGoals={linkableGoals}
           onRefreshUser={refreshUser}
           addSignal={taskAddSignal}
           horizon={taskHorizon}
@@ -314,6 +320,8 @@ const Routine = () => {
           goals={goals}
           setGoals={setGoals}
           tasks={tasks}
+          setTasks={setTasks}
+          onRefreshUser={refreshUser}
           formOpenProp={showGoalForm}
           setFormOpenProp={setShowGoalForm}
         />

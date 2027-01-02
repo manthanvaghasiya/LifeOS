@@ -183,8 +183,11 @@ router.post('/:id/entries', protect, async (req, res) => {
       if (!party) throw Object.assign(new Error('Party not found'), { status: 404 });
 
       let createdTx = null;
-      if (recordInFinance && (entryType === 'payment_in' || entryType === 'payment_out')) {
+      const canRecordInFinance =
+        entryType === 'payment_in' || entryType === 'payment_out' || entryType === 'receivable';
+      if (recordInFinance && canRecordInFinance) {
         const isIncome = entryType === 'payment_in';
+        const isUdharOut = entryType === 'receivable';
         const [tx] = await Transaction.create(
           [
             {
@@ -193,8 +196,9 @@ router.post('/:id/entries', protect, async (req, res) => {
               amount: numericAmount,
               amountPaise,
               type: isIncome ? 'income' : 'expense',
-              scope: 'business',
-              category: isIncome ? 'Business' : 'Bills',
+              scope: isUdharOut ? 'personal' : 'business',
+              category: isIncome ? 'Business' : isUdharOut ? 'Khata / Udhar' : 'Bills',
+              isCapex: isUdharOut, // Reduces real bank/cash balance without inflating monthly spend charts
               paymentMode: safeMode,
               bankAccountName: safeBank,
               date: entryDate,
@@ -214,7 +218,7 @@ router.post('/:id/entries', protect, async (req, res) => {
         dueDate: dueDate ? new Date(dueDate) : null,
         note: cleanNote,
         paymentMode: createdTx ? safeMode : (paymentMode ? safeMode : null),
-        bankAccountName: safeBank,
+        bankAccountName: createdTx ? safeBank : null,
         linkedTransactionId: createdTx ? createdTx._id : null,
       });
 
@@ -299,21 +303,91 @@ router.post('/:id/settle', protect, async (req, res) => {
   }
 });
 
-// 7. DELETE A SINGLE ENTRY
+// 6b. LINK / DEDUCT AN EXISTING UNLINKED KHATA ENTRY IN FINANCE (Atomic ACID, prevents double-deduct)
+router.post('/:id/entries/:entryId/link-finance', protect, async (req, res) => {
+  try {
+    const { paymentMode, bankAccountName } = req.body;
+    const safeMode = paymentMode === 'Cash' ? 'Cash' : 'Bank';
+    const safeBank = safeMode === 'Bank' && bankAccountName ? String(bankAccountName).trim().slice(0, 60) : null;
+
+    const result = await withTransaction(async (session) => {
+      const party = await KhataParty.findOne({ _id: req.params.id, user: req.user.id }).session(session);
+      if (!party) throw Object.assign(new Error('Party not found'), { status: 404 });
+
+      const entry = party.entries.id(req.params.entryId);
+      if (!entry) throw Object.assign(new Error('Entry not found'), { status: 404 });
+      if (entry.linkedTransactionId) {
+        throw Object.assign(new Error('This entry is already linked to Finance.'), { status: 409 });
+      }
+      if (!['receivable', 'payment_in', 'payment_out'].includes(entry.entryType)) {
+        throw Object.assign(new Error('Vendor bills cannot be deducted before payment.'), { status: 400 });
+      }
+
+      const isIncome = entry.entryType === 'payment_in';
+      const isUdharOut = entry.entryType === 'receivable';
+      const amount = Number(entry.amount) || 0;
+      const amountPaise = entry.amountPaise || toPaise(amount);
+      const cleanNote = String(entry.note || '').trim();
+
+      const [tx] = await Transaction.create(
+        [
+          {
+            user: req.user.id,
+            title: cleanNote ? `Khata: ${party.name} — ${cleanNote}` : `Khata: ${party.name}`,
+            amount,
+            amountPaise,
+            type: isIncome ? 'income' : 'expense',
+            scope: isUdharOut ? 'personal' : 'business',
+            category: isIncome ? 'Business' : isUdharOut ? 'Khata / Udhar' : 'Bills',
+            isCapex: isUdharOut,
+            paymentMode: safeMode,
+            bankAccountName: safeBank,
+            date: entry.date || new Date(),
+            clientRequestId: `khata-link:${entry._id}`,
+          },
+        ],
+        { session }
+      );
+
+      entry.paymentMode = safeMode;
+      entry.bankAccountName = safeBank;
+      entry.linkedTransactionId = tx._id;
+      await party.save({ session });
+      return { party: formatParty(party), transaction: tx };
+    });
+
+    res.status(201).json(result);
+  } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      return res.status(409).json({ message: 'This entry is already linked to Finance.' });
+    }
+    res.status(err.status || 500).json({ message: err.message });
+  }
+});
+
+// 7. DELETE A SINGLE ENTRY (Atomic ACID: removes linked Finance transaction if any)
 router.delete('/:id/entries/:entryId', protect, async (req, res) => {
   try {
-    const party = await KhataParty.findById(req.params.id);
-    if (!party) return res.status(404).json({ message: 'Party not found' });
-    if (party.user.toString() !== req.user.id) return res.status(401).json({ message: 'Not authorized' });
+    const result = await withTransaction(async (session) => {
+      const party = await KhataParty.findOne({ _id: req.params.id, user: req.user.id }).session(session);
+      if (!party) throw Object.assign(new Error('Party not found'), { status: 404 });
 
-    const entry = party.entries.id(req.params.entryId);
-    if (!entry) return res.status(404).json({ message: 'Entry not found' });
+      const entry = party.entries.id(req.params.entryId);
+      if (!entry) throw Object.assign(new Error('Entry not found'), { status: 404 });
 
-    entry.deleteOne();
-    await party.save();
-    res.json(formatParty(party));
+      const deletedTxId = entry.linkedTransactionId ? String(entry.linkedTransactionId) : null;
+      if (deletedTxId) {
+        await Transaction.deleteOne({ _id: deletedTxId, user: req.user.id }).session(session);
+      }
+
+      entry.deleteOne();
+      await party.save({ session });
+      return { party: formatParty(party), deletedTransactionId: deletedTxId };
+    });
+
+    res.json(result);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 

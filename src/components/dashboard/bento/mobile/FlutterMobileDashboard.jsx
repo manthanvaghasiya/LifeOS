@@ -7,6 +7,9 @@ import {
   StickyNote, Activity, BarChart3, Target, Plus,
 } from 'lucide-react';
 import ModalBottomSheet from '../../../ui/ModalBottomSheet';
+import TransactionForm from '../../../financial/TransactionForm';
+import API from '../../../../services/api';
+import { useToast } from '../../../../context/ToastContext';
 import CrmTechPulseCard from '../CrmTechPulseCard';
 import MobileHeader from './MobileHeader';
 import ObsidianHeroCard from './ObsidianHeroCard';
@@ -87,6 +90,8 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
   const [quickTask, setQuickTask] = useState('');
   const [addingTask, setAddingTask] = useState(false);
   const [confirmingCp, setConfirmingCp] = useState(false);
+  const [editingTx, setEditingTx] = useState(null);
+  const toast = useToast();
 
   const {
     transactions = [],
@@ -171,6 +176,12 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
 
   const confirmCheckpoint = async () => {
     if (!nextCheckpoint || confirmingCp) return;
+    if (nextCheckpoint.kind === 'sip' || nextCheckpoint.kind === 'bill') {
+      const ok = window.confirm(
+        `Log ${nextCheckpoint.kind === 'sip' ? 'SIP' : 'bill'} "${nextCheckpoint.title}"?\n${nextCheckpoint.subtitle || ''}`
+      );
+      if (!ok) return;
+    }
     setConfirmingCp(true);
     try {
       await handleConfirmCheckpoint?.(nextCheckpoint);
@@ -178,6 +189,26 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
     } finally {
       setConfirmingCp(false);
     }
+  };
+
+  const handleDeleteTx = async (txId) => {
+    if (!txId || !window.confirm('Delete this transaction permanently?')) return;
+    try {
+      await API.delete(`/transactions/${txId}`);
+      if (data.setTransactions) data.setTransactions((prev) => prev.filter((t) => t._id !== txId));
+      window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'transaction' } }));
+      Haptics.success();
+      toast.success('Transaction deleted.');
+    } catch {
+      toast.error('Could not delete transaction.');
+    }
+  };
+
+  const handleDuplicateTx = (tx) => {
+    const copy = { ...tx };
+    delete copy._id;
+    copy.title = `${tx.title || 'Entry'} (Copy)`;
+    setEditingTx(copy);
   };
 
   return (
@@ -494,12 +525,26 @@ const FlutterMobileDashboard = ({ user, data, onOpenQuickAdd, onOpenCheckin }) =
           privacyBlur={privacyBlur}
         />
 
-        {/* 6. Daily / Today's Transactions Feed */}
+        {/* 6. Daily / Today's Transactions Feed — tap any row to Edit / Copy / Delete */}
         <TodayTransactionsCard
           transactions={transactions}
           todayStr={todayStr}
           privacyBlur={privacyBlur}
+          onEdit={(tx) => setEditingTx(tx)}
+          onDuplicate={handleDuplicateTx}
+          onDelete={handleDeleteTx}
         />
+
+        {editingTx && (
+          <TransactionForm
+            initialData={editingTx}
+            onClose={() => setEditingTx(null)}
+            onSuccess={() => {
+              setEditingTx(null);
+              window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'transaction' } }));
+            }}
+          />
+        )}
 
         {/* 7. My Flat & Projects (Imp Work + Today Payments + Upcoming Due) */}
         <FlatProjectPulseCard

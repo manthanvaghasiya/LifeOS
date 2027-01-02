@@ -18,7 +18,8 @@ export const CATEGORY_META = {
     id: 'water',
     label: 'Water & Health',
     eyebrow: 'LIFEOS · HYDRATION',
-    channelId: 'lifeos_hydration',
+    channelId: 'lifeos_hydration_v2',
+    legacyChannelId: 'lifeos_hydration',
     channelName: 'LifeOS Hydration & Sleep',
     emoji: '💧',
     color: '#0EA5E9',
@@ -32,7 +33,8 @@ export const CATEGORY_META = {
     id: 'habit',
     label: 'Habits',
     eyebrow: 'LIFEOS · HABITS',
-    channelId: 'lifeos_habits',
+    channelId: 'lifeos_habits_v2',
+    legacyChannelId: 'lifeos_habits',
     channelName: 'LifeOS Habits & Streaks',
     emoji: '🔥',
     color: '#8B5CF6',
@@ -46,7 +48,8 @@ export const CATEGORY_META = {
     id: 'finance',
     label: 'Finance & Khata',
     eyebrow: 'LIFEOS · FINANCE',
-    channelId: 'lifeos_finance',
+    channelId: 'lifeos_finance_v2',
+    legacyChannelId: 'lifeos_finance',
     channelName: 'LifeOS Finance, Khata & Budgets',
     emoji: '💰',
     color: '#10B981',
@@ -60,7 +63,8 @@ export const CATEGORY_META = {
     id: 'invest',
     label: 'SIPs & IPOs',
     eyebrow: 'LIFEOS · INVEST',
-    channelId: 'lifeos_invest',
+    channelId: 'lifeos_invest_v2',
+    legacyChannelId: 'lifeos_invest',
     channelName: 'LifeOS SIPs, Stocks & IPOs',
     emoji: '📈',
     color: '#5B67F1',
@@ -74,7 +78,8 @@ export const CATEGORY_META = {
     id: 'focus',
     label: 'Tasks & Routine',
     eyebrow: 'LIFEOS · FOCUS',
-    channelId: 'lifeos_focus',
+    channelId: 'lifeos_focus_v2',
+    legacyChannelId: 'lifeos_focus',
     channelName: 'LifeOS Tasks & Daily Routine',
     emoji: '✅',
     color: '#2563EB',
@@ -88,7 +93,8 @@ export const CATEGORY_META = {
     id: 'alert',
     label: 'Smart Alerts',
     eyebrow: 'LIFEOS · ALERT',
-    channelId: 'lifeos_alerts',
+    channelId: 'lifeos_alerts_v2',
+    legacyChannelId: 'lifeos_alerts',
     channelName: 'LifeOS Urgent & Budget Alerts',
     emoji: '⚡',
     color: '#F43F5E',
@@ -279,13 +285,71 @@ export const requestNotificationPermission = async () => {
   return false;
 };
 
-// Register branded Android notification channels so LifeOS alerts pop up as true Heads-Up banners
-// with sound, vibration & lock-screen visibility even when the app is completely closed.
+export const checkExactAlarmStatus = async () => {
+  if (!isNativePlatform()) return 'web';
+  try {
+    const res = await LocalNotifications.checkExactNotificationSetting?.();
+    return res?.exact_alarm || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+};
+
+export const openExactAlarmSettings = async () => {
+  if (!isNativePlatform()) return 'web';
+  try {
+    const res = await LocalNotifications.changeExactNotificationSetting?.();
+    return res?.exact_alarm || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+};
+
+export const getNativeNotificationDiagnostics = async () => {
+  if (!isNativePlatform()) {
+    return {
+      native: false,
+      display: getNotificationPermission(),
+      exactAlarm: 'web',
+      pendingCount: 0,
+      channelsCount: 0,
+    };
+  }
+  try {
+    const [perm, exact, pending, channels] = await Promise.all([
+      LocalNotifications.checkPermissions().catch(() => ({ display: 'unknown' })),
+      LocalNotifications.checkExactNotificationSetting?.().catch(() => ({ exact_alarm: 'unknown' })) || { exact_alarm: 'unknown' },
+      LocalNotifications.getPending().catch(() => ({ notifications: [] })),
+      LocalNotifications.listChannels().catch(() => ({ channels: [] })),
+    ]);
+    return {
+      native: true,
+      display: perm?.display || 'unknown',
+      exactAlarm: exact?.exact_alarm || 'unknown',
+      pendingCount: Array.isArray(pending?.notifications) ? pending.notifications.length : 0,
+      channelsCount: Array.isArray(channels?.channels) ? channels.channels.length : 0,
+    };
+  } catch {
+    return {
+      native: true,
+      display: 'unknown',
+      exactAlarm: 'unknown',
+      pendingCount: 0,
+      channelsCount: 0,
+    };
+  }
+};
+
+// Register fresh v2 high-importance Android notification channels (deleting old v1 channels
+// because Android 8+ permanently locks a channel's importance once created!).
 export const ensureAndroidChannels = async () => {
   if (!isNativePlatform()) return;
   try {
     const defs = Object.values(CATEGORY_META);
     for (const c of defs) {
+      if (c.legacyChannelId) {
+        await LocalNotifications.deleteChannel({ id: c.legacyChannelId }).catch(() => {});
+      }
       await LocalNotifications.createChannel({
         id: c.channelId,
         name: c.channelName,
@@ -313,8 +377,8 @@ export const ensureNativeSchedulesSynced = async () => {
       if (req?.display !== 'granted') return { mode: 'native', scheduled: 0, denied: true };
     }
     return await syncNativeNotificationSchedules(cfg, { persist: false });
-  } catch {
-    return { mode: 'native', scheduled: 0, error: true };
+  } catch (err) {
+    return { mode: 'native', scheduled: 0, error: true, message: err?.message };
   }
 };
 
@@ -335,17 +399,23 @@ export const syncNativeNotificationSchedules = async (config, { persist = true }
 
   await ensureAndroidChannels();
 
+  // Check exact alarm permission first — NEVER let Capacitor silently redirect to Settings
+  // on boot when exact alarms aren't enabled yet; fall back cleanly to inexact alarms so
+  // every reminder STILL registers inside Android AlarmManager!
+  const exactStatus = await checkExactAlarmStatus();
+  const useExact = exactStatus === 'granted';
+
   // Clear old v1 & v2 scheduled IDs cleanly before rescheduling
   const cancelIds = [
     ...Array.from({ length: 12 }, (_, i) => ({ id: 101 + i })),
     ...Array.from({ length: 60 }, (_, i) => ({ id: 200 + i })),
     ...Array.from({ length: 24 }, (_, i) => ({ id: 500 + i })),
-    { id: 550 }, { id: 551 },
+    { id: 550 }, { id: 551 }, { id: 552 }, { id: 599 },
     ...config.rules.filter((r) => r.isCustom).map((r) => ({ id: r.id })),
   ];
   await LocalNotifications.cancel({ notifications: cancelIds }).catch(() => {});
 
-  if (!config.masterEnabled) return { mode: 'native', scheduled: 0 };
+  if (!config.masterEnabled) return { mode: 'native', scheduled: 0, exact: useExact };
 
   const notifications = [];
   for (const r of config.rules) {
@@ -363,9 +433,11 @@ export const syncNativeNotificationSchedules = async (config, { persist = true }
           body: 'Tap +250ml below to auto-fill today’s hydration.',
           channelId: meta.channelId,
           actionTypeId: 'HEALTH_WATER',
+          foreground: true,
           autoCancel: true,
-          schedule: { on: { hour: h, minute: 0 }, allowWhileIdle: true, repeats: true },
-          extra: { kind: 'water', amountMl: 250, route: '/health' },
+          isExactNotification: useExact,
+          schedule: { on: { hour: h, minute: 0, second: 0 }, allowWhileIdle: true, repeats: true },
+          extra: { kind: 'water', amountMl: 250, route: '/health', category: 'water' },
         });
       }
       continue;
@@ -374,7 +446,7 @@ export const syncNativeNotificationSchedules = async (config, { persist = true }
     const [hourStr, minStr] = String(r.time || '09:00').split(':');
     const hour = Math.min(23, Math.max(0, Number(hourStr) || 9));
     const minute = Math.min(59, Math.max(0, Number(minStr) || 0));
-    const onSchedule = r.weekday ? { weekday: r.weekday, hour, minute } : { hour, minute };
+    const onSchedule = r.weekday ? { weekday: r.weekday, hour, minute, second: 0 } : { hour, minute, second: 0 };
 
     const actionTypeId = r.key === 'sleep_bed' ? 'HEALTH_BED' : r.key === 'sleep_wake' ? 'HEALTH_WAKE' : undefined;
 
@@ -383,7 +455,9 @@ export const syncNativeNotificationSchedules = async (config, { persist = true }
       title: brandedTitle,
       body: r.body,
       channelId: meta.channelId,
+      foreground: true,
       autoCancel: true,
+      isExactNotification: useExact,
       ...(actionTypeId ? { actionTypeId } : {}),
       schedule: { on: onSchedule, allowWhileIdle: true, repeats: true },
       extra: { key: r.key, route: r.route || meta.route, category: r.category },
@@ -393,19 +467,23 @@ export const syncNativeNotificationSchedules = async (config, { persist = true }
   if (notifications.length > 0) {
     await LocalNotifications.schedule({ notifications });
   }
-  return { mode: 'native', scheduled: notifications.length };
+  return { mode: 'native', scheduled: notifications.length, exact: useExact };
 };
 
 export const fireOsNotification = ({ title, body, category = 'focus', route = '/' }) => {
   const meta = CATEGORY_META[category] || CATEGORY_META.focus;
 
-  // On native Android/iOS, NEVER rely on window.Notification — always post through
-  // Capacitor LocalNotifications so real system tray/lock-screen heads-up banners appear.
+  // On native Android/iOS, post directly via notificationManager.notify() (omit `schedule`
+  // AND set `isExactNotification: false`) so it pops up immediately as a real Heads-Up
+  // banner with zero AlarmManager delay and zero Exact Alarm settings redirect!
   if (isNativePlatform()) {
     (async () => {
       try {
         const perm = await LocalNotifications.checkPermissions();
-        if (perm?.display !== 'granted') return;
+        if (perm?.display !== 'granted') {
+          const req = await LocalNotifications.requestPermissions();
+          if (req?.display !== 'granted') return;
+        }
         await ensureAndroidChannels();
         const instantId = 80000 + Math.floor(Math.random() * 19000);
         const actionTypeId = category === 'water' ? 'HEALTH_WATER' : undefined;
@@ -416,15 +494,16 @@ export const fireOsNotification = ({ title, body, category = 'focus', route = '/
               title: `${meta.emoji} LifeOS · ${title}`,
               body,
               channelId: meta.channelId,
+              foreground: true,
               autoCancel: true,
+              isExactNotification: false,
               ...(actionTypeId ? { actionTypeId } : {}),
-              schedule: { at: new Date(Date.now() + 250), allowWhileIdle: true },
               extra: { route, category, instant: true },
             },
           ],
         });
-      } catch {
-        // non-blocking
+      } catch (err) {
+        console.warn('Native notification failed:', err?.message || err);
       }
     })();
     return null;
@@ -455,6 +534,46 @@ export const fireOsNotification = ({ title, body, category = 'focus', route = '/
   } catch {
     return null;
   }
+};
+
+export const sendNativeTestNotification = async ({ delaySeconds = 0, category = 'habit' } = {}) => {
+  const granted = await requestNotificationPermission();
+  if (!granted) {
+    throw new Error('Notifications are blocked. Enable LifeOS notifications in Android App Info.');
+  }
+  const meta = CATEGORY_META[category] || CATEGORY_META.habit;
+
+  if (!isNativePlatform()) {
+    fireOsNotification({
+      title: 'Live Notification Active!',
+      body: 'Desktop alerts are working cleanly.',
+      category,
+      route: meta.route,
+    });
+    return { mode: 'web', delayed: false };
+  }
+
+  await ensureAndroidChannels();
+  const exactStatus = await checkExactAlarmStatus();
+  const useExact = delaySeconds > 0 && exactStatus === 'granted';
+  const testId = delaySeconds > 0 ? 79002 : 79001;
+  const payload = {
+    id: testId,
+    title: `${meta.emoji} LifeOS · ${delaySeconds > 0 ? 'Background Alarm Works!' : 'Live Notification Active!'}`,
+    body: delaySeconds > 0
+      ? `Delivered after ${delaySeconds}s — alarms work even when the app is closed!`
+      : 'Heads-up banner, icon & channel are working on your phone.',
+    channelId: meta.channelId,
+    foreground: true,
+    autoCancel: true,
+    isExactNotification: useExact,
+    extra: { route: meta.route, category, instant: true },
+  };
+  if (delaySeconds > 0) {
+    payload.schedule = { at: new Date(Date.now() + delaySeconds * 1000), allowWhileIdle: true };
+  }
+  await LocalNotifications.schedule({ notifications: [payload] });
+  return { mode: 'native', delayed: delaySeconds > 0, exact: useExact };
 };
 
 export const triggerLivePreviewNotification = (category = 'habit') => {

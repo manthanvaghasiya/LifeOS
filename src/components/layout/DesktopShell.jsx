@@ -6,7 +6,7 @@ import {
   ClipboardList, Target, Activity, StickyNote, FolderKanban,
   Settings, Search, Sun, Moon, Bell, Plus, Eye, EyeOff, Mic,
   LayoutGrid, Grid3x3, BarChart3, Receipt, BookOpen, Repeat, Coins, CheckSquare,
-  User, LogOut, Sparkles
+  User, LogOut, Sparkles, Clock
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -520,6 +520,26 @@ const DesktopShell = ({ onQuickAdd }) => {
                   >
                     <User className="w-4 h-4 text-ink-muted" />
                     <span>Profile &amp; Account</span>
+                  </Link>
+
+                  <Link
+                    to="/activity"
+                    role="menuitem"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium text-ink hover:bg-subtle transition-colors"
+                  >
+                    <Clock className="w-4 h-4 text-accent" />
+                    <span>Activity Timeline</span>
+                  </Link>
+
+                  <Link
+                    to="/jarvis"
+                    role="menuitem"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium text-ink hover:bg-subtle transition-colors"
+                  >
+                    <Mic className="w-4 h-4 text-ink-muted" />
+                    <span>Jarvis History &amp; Undo</span>
                   </Link>
 
                   <Link

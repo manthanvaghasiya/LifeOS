@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  Target, Calendar, Pencil, Trash2, Clock, Check, AlertCircle, CheckSquare
+  Target, Calendar, Pencil, Trash2, Clock, Check, AlertCircle,
+  CheckSquare, ChevronDown, ChevronUp, Plus,
 } from 'lucide-react';
 import { ProgressBar } from '../ui/ds';
 import { formatDate } from '../../utils/helpers';
@@ -19,7 +20,22 @@ const getRemovalLabel = (goal) => {
   return `Removes in ${mins}m`;
 };
 
-const GoalCard = ({ goal, linkedStats = null, handleEdit, handleDelete, handleToggle }) => {
+const GoalCard = ({
+  goal,
+  linkedTasks = [],
+  onToggleTask,
+  onQuickAddTask,
+  handleEdit,
+  handleDelete,
+  handleToggle,
+}) => {
+  const pendingTasks = linkedTasks.filter((t) => !t.isCompleted);
+  const doneTasks = linkedTasks.filter((t) => t.isCompleted);
+  const totalTasks = linkedTasks.length;
+  const [expanded, setExpanded] = useState(totalTasks > 0 && pendingTasks.length > 0 && totalTasks <= 5);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [adding, setAdding] = useState(false);
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const dueDate = new Date(goal.deadline);
@@ -32,8 +48,26 @@ const GoalCard = ({ goal, linkedStats = null, handleEdit, handleDelete, handleTo
   const removalLabel = getRemovalLabel(goal);
 
   // Honest progress percentage: derived from linked tasks when present, else binary completion
-  const progressPct = isCompleted ? 100 : (linkedStats ? linkedStats.pct : 0);
+  const progressPct = isCompleted
+    ? 100
+    : totalTasks > 0
+    ? Math.round((doneTasks.length / totalTasks) * 100)
+    : 0;
   const progressTone = isCompleted ? 'positive' : isOverdue ? 'negative' : 'accent';
+
+  const handleQuickAdd = async (e) => {
+    e.preventDefault();
+    const clean = draftTitle.trim();
+    if (!clean || !onQuickAddTask || adding) return;
+    setAdding(true);
+    try {
+      await onQuickAddTask(goal._id, clean);
+      setDraftTitle('');
+      setExpanded(true);
+    } finally {
+      setAdding(false);
+    }
+  };
 
   let containerClasses = 'bg-surface border-line hover:border-accent/40 hover:shadow-elevated';
   let typeBadgeClasses = isLongTerm ? 'bg-accent-soft text-accent' : 'bg-warning-soft text-warning';
@@ -132,24 +166,100 @@ const GoalCard = ({ goal, linkedStats = null, handleEdit, handleDelete, handleTo
         </div>
       </div>
 
-      {/* Bottom Progress & Deadline Footer */}
+      {/* Bottom Progress, Linked Tasks Breakdown & Deadline Footer */}
       <div className="space-y-3 pt-1">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11.5px]">
-            <span className="inline-flex items-center gap-1.5 text-ink-secondary font-medium">
-              <CheckSquare className="w-3.5 h-3.5 text-ink-muted" />
-              {linkedStats ? (
-                <span className="num">{linkedStats.done}/{linkedStats.total} linked tasks</span>
+          <div className="flex items-center justify-between text-[11.5px] gap-2">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-ink-secondary hover:text-accent font-semibold transition-colors min-w-0"
+            >
+              <CheckSquare className="w-3.5 h-3.5 text-accent shrink-0" />
+              {totalTasks > 0 ? (
+                <span className="num truncate">
+                  {pendingTasks.length} left · {doneTasks.length} done
+                </span>
               ) : (
-                <span>{isCompleted ? 'Milestone reached' : 'No linked tasks'}</span>
+                <span>Add action tasks</span>
               )}
-            </span>
-            <span className={`num font-semibold ${isCompleted ? 'text-positive' : 'text-ink'}`}>
+              {expanded ? (
+                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              )}
+            </button>
+            <span className={`num font-semibold shrink-0 ${isCompleted ? 'text-positive' : 'text-ink'}`}>
               {progressPct}%
             </span>
           </div>
           <ProgressBar value={progressPct} tone={progressTone} label={`${goal.title} progress`} />
         </div>
+
+        {/* Expandable Need-to-Do vs Completed Linked Tasks */}
+        {expanded && (
+          <div className="rounded-xl bg-subtle/60 border border-line/80 p-2.5 space-y-2">
+            {pendingTasks.length > 0 && (
+              <div className="space-y-1">
+                <div className="text-[9.5px] font-bold uppercase tracking-wider text-warning px-1">
+                  Need to do ({pendingTasks.length})
+                </div>
+                {pendingTasks.map((t) => (
+                  <button
+                    key={t._id}
+                    type="button"
+                    onClick={() => onToggleTask?.(t._id)}
+                    className="w-full flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-surface text-left transition-colors"
+                  >
+                    <span className="w-4 h-4 rounded-md border border-line bg-surface shrink-0 inline-flex items-center justify-center" />
+                    <span className="text-[12px] font-medium text-ink truncate flex-1">{t.title}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {doneTasks.length > 0 && (
+              <div className="space-y-1">
+                <div className="text-[9.5px] font-bold uppercase tracking-wider text-positive px-1">
+                  Completed ({doneTasks.length})
+                </div>
+                {doneTasks.map((t) => (
+                  <button
+                    key={t._id}
+                    type="button"
+                    onClick={() => onToggleTask?.(t._id)}
+                    className="w-full flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-surface text-left transition-colors opacity-80"
+                  >
+                    <span className="w-4 h-4 rounded-md bg-positive text-white shrink-0 inline-flex items-center justify-center">
+                      <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                    </span>
+                    <span className="text-[12px] text-ink-muted line-through truncate flex-1">{t.title}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {onQuickAddTask && !isCompleted && (
+              <form onSubmit={handleQuickAdd} className="flex items-center gap-1.5 pt-0.5">
+                <input
+                  type="text"
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  placeholder="+ Add task for this goal..."
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-surface border border-line text-[12px] text-ink placeholder:text-ink-muted outline-none focus:border-accent"
+                />
+                <button
+                  type="submit"
+                  disabled={!draftTitle.trim() || adding}
+                  aria-label="Add task to goal"
+                  className="w-8 h-8 rounded-lg bg-accent text-white inline-flex items-center justify-center shrink-0 disabled:opacity-40"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center justify-between pt-2.5 border-t border-line/70">
           <div className="num flex items-center gap-1.5 text-[11.5px] text-ink-muted font-medium">

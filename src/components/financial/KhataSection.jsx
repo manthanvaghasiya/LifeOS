@@ -47,9 +47,14 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
   const [settleBank, setSettleBank] = useState(defaultBank);
   const [settling, setSettling] = useState(false);
 
+  const [linkEntryModal, setLinkEntryModal] = useState(null); // { partyId, partyName, entry }
+  const [linkMode, setLinkMode] = useState('Bank');
+  const [linkBank, setLinkBank] = useState(defaultBank);
+  const [linkingEntry, setLinkingEntry] = useState(false);
+
   const [entryForm, setEntryForm] = useState({
     entryType: 'receivable', amount: '', date: todayKey, dueDate: '',
-    note: '', recordInFinance: true, paymentMode: 'Bank', bankAccountName: defaultBank,
+    note: '', recordInFinance: false, paymentMode: 'Bank', bankAccountName: defaultBank,
   });
   const [savingEntry, setSavingEntry] = useState(false);
 
@@ -208,22 +213,29 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
     const targetParty = mobileDrawerParty || selectedParty;
     if (!targetParty || !entryForm.amount || Number(entryForm.amount) <= 0 || savingEntry) return;
     setSavingEntry(true);
-    const isPayment = entryForm.entryType === 'payment_in' || entryForm.entryType === 'payment_out';
+    const canSyncFinance = entryForm.entryType !== 'payable';
     try {
       const res = await API.post(`/khata/${targetParty._id}/entries`, {
         entryType: entryForm.entryType,
         amount: Number(entryForm.amount),
         date: entryForm.date || todayKey,
-        dueDate: !isPayment ? (entryForm.dueDate || null) : null,
+        dueDate: (entryForm.entryType === 'receivable' || entryForm.entryType === 'payable') ? (entryForm.dueDate || null) : null,
         note: entryForm.note.trim(),
-        recordInFinance: isPayment ? entryForm.recordInFinance : false,
+        recordInFinance: canSyncFinance ? Boolean(entryForm.recordInFinance) : false,
         paymentMode: entryForm.paymentMode,
         bankAccountName: entryForm.paymentMode === 'Bank' ? (entryForm.bankAccountName || defaultBank) : null,
       });
       setParties((prev) => prev.map((p) => (p._id === targetParty._id ? res.data.party : p)));
-      if (res.data.transaction) onTransactionCreated?.(res.data.transaction);
+      if (res.data.transaction) {
+        onTransactionCreated?.(res.data.transaction);
+        window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'transaction' } }));
+      }
       setEntryForm((prev) => ({ ...prev, amount: '', dueDate: '', note: '' }));
-      toast.success(res.data.transaction ? 'Recorded in Khata & Finance.' : 'Entry added.');
+      toast.success(
+        res.data.transaction
+          ? `Recorded in Khata & ${entryForm.paymentMode === 'Bank' ? (entryForm.bankAccountName || defaultBank || 'Bank') : 'Cash'}.`
+          : 'Entry added.'
+      );
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to add entry.');
     } finally {
@@ -233,13 +245,46 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
 
   const handleDeleteEntry = async (entryId) => {
     const targetParty = mobileDrawerParty || selectedParty;
-    if (!targetParty || !window.confirm('Remove this entry?')) return;
+    if (!targetParty || !window.confirm('Remove this entry? If linked to a bank/cash entry, that will also be removed.')) return;
     try {
       const res = await API.delete(`/khata/${targetParty._id}/entries/${entryId}`);
-      setParties((prev) => prev.map((p) => (p._id === targetParty._id ? res.data : p)));
-      toast.success('Entry removed.');
+      const updatedParty = res.data?.party || res.data;
+      setParties((prev) => prev.map((p) => (p._id === targetParty._id ? updatedParty : p)));
+      if (res.data?.deletedTransactionId) {
+        window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'transaction' } }));
+      }
+      toast.success(res.data?.deletedTransactionId ? 'Entry & linked Finance debit removed.' : 'Entry removed.');
     } catch {
       toast.error('Failed to remove entry.');
+    }
+  };
+
+  const handleOpenLinkEntry = (party, entry) => {
+    setLinkEntryModal({ partyId: party._id, partyName: party.name, entry });
+    setLinkMode(entry.paymentMode || 'Bank');
+    setLinkBank(entry.bankAccountName || defaultBank);
+  };
+
+  const handleConfirmLinkEntry = async () => {
+    if (!linkEntryModal || linkingEntry) return;
+    setLinkingEntry(true);
+    try {
+      const bank = linkMode === 'Bank' ? (linkBank || defaultBank) : null;
+      const res = await API.post(`/khata/${linkEntryModal.partyId}/entries/${linkEntryModal.entry._id}/link-finance`, {
+        paymentMode: linkMode,
+        bankAccountName: bank,
+      });
+      setParties((prev) => prev.map((p) => (p._id === linkEntryModal.partyId ? res.data.party : p)));
+      if (res.data.transaction) {
+        onTransactionCreated?.(res.data.transaction);
+        window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'transaction' } }));
+      }
+      toast.success(`Synced with ${bank || 'Cash'}!`);
+      setLinkEntryModal(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not link entry to bank.');
+    } finally {
+      setLinkingEntry(false);
     }
   };
 
@@ -386,6 +431,7 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
                   savingEntry={savingEntry}
                   onAddEntry={handleAddEntry}
                   onDeleteEntry={handleDeleteEntry}
+                  onLinkEntry={(entry) => handleOpenLinkEntry(selectedParty, entry)}
                   onEditParty={handleEditParty}
                   onDeleteParty={handleDeleteParty}
                   onOpenSettle={handleOpenSettle}
@@ -462,11 +508,79 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
         savingEntry={savingEntry}
         onAddEntry={handleAddEntry}
         onDeleteEntry={handleDeleteEntry}
+        onLinkEntry={(entry) => handleOpenLinkEntry(mobileDrawerParty, entry)}
         onEditParty={handleEditParty}
         onDeleteParty={handleDeleteParty}
         onOpenSettle={handleOpenSettle}
         todayKey={todayKey}
       />
+
+      {/* 1-Click Deduct / Sync Existing Khata Entry to Bank or Cash */}
+      {linkEntryModal && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+          onClick={() => !linkingEntry && setLinkEntryModal(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl bg-surface border border-line p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="text-[16px] font-bold text-ink">
+                {linkEntryModal.entry.entryType === 'payment_in' ? 'Add to Bank / Cash' : 'Deduct from Bank / Cash'}
+              </h3>
+              <p className="text-[12.5px] text-ink-muted mt-0.5">
+                {linkEntryModal.partyName} · ₹{Number(linkEntryModal.entry.amount).toLocaleString('en-IN')}
+                {linkEntryModal.entry.note ? ` · ${linkEntryModal.entry.note}` : ''}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 p-1 rounded-2xl bg-subtle border border-line h-11">
+              {['Bank', 'Cash'].map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setLinkMode(mode)}
+                  className={`rounded-xl text-[13px] font-semibold transition-colors ${
+                    linkMode === mode ? 'bg-surface text-ink shadow-xs border border-line' : 'text-ink-muted'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+
+            {linkMode === 'Bank' && bankAccounts.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {bankAccounts.map((bank) => {
+                  const active = (linkBank || defaultBank) === bank;
+                  return (
+                    <button
+                      key={bank}
+                      type="button"
+                      onClick={() => setLinkBank(bank)}
+                      className={`h-10 px-4 rounded-xl text-[13px] font-semibold border transition-colors ${
+                        active ? 'bg-accent text-white border-accent' : 'bg-subtle border-line text-ink-secondary'
+                      }`}
+                    >
+                      {bank}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <Button variant="secondary" className="flex-1" onClick={() => setLinkEntryModal(null)} disabled={linkingEntry}>
+                Cancel
+              </Button>
+              <Button className="flex-1" loading={linkingEntry} onClick={handleConfirmLinkEntry}>
+                {linkEntryModal.entry.entryType === 'payment_in' ? 'Add Now' : 'Deduct Now'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

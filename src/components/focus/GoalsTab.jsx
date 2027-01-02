@@ -29,12 +29,16 @@ const safeDeadlineLabel = (deadline) => {
   return Number.isNaN(d.getTime()) ? 'Ongoing' : `Due ${formatDate(deadline)}`;
 };
 
-const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenProp }) => {
+const GoalsTab = ({ goals = [], setGoals, tasks = [], setTasks, onRefreshUser, formOpenProp, setFormOpenProp }) => {
   const toast = useToast();
   const [filter, setFilter] = useState('all'); // 'all' | 'short' | 'long' | 'life' | 'completed'
   const [localShowForm, setLocalShowForm] = useState(false);
   const [editGoal, setEditGoal] = useState(null);
   const [sheetGoal, setSheetGoal] = useState(null);
+  const [sheetTaskDraft, setSheetTaskDraft] = useState('');
+  const [addingTask, setAddingTask] = useState(false);
+  const [expandedLifeIds, setExpandedLifeIds] = useState(() => new Set());
+  const [lifeDrafts, setLifeDrafts] = useState({});
   const [showStarters, setShowStarters] = useState(false);
   const [addingStarter, setAddingStarter] = useState(null);
 
@@ -173,11 +177,69 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
     }
   };
 
+  const getLinkedTasks = (goalId) =>
+    tasks
+      .filter((t) => String(t.linkedGoal?._id || t.linkedGoal) === String(goalId))
+      .sort((a, b) => Number(Boolean(a.isCompleted)) - Number(Boolean(b.isCompleted)));
+
   const getLinkedStats = (goalId) => {
-    const linked = tasks.filter((t) => String(t.linkedGoal?._id || t.linkedGoal) === String(goalId));
+    const linked = getLinkedTasks(goalId);
     if (linked.length === 0) return null;
     const done = linked.filter((t) => t.isCompleted).length;
-    return { done, total: linked.length, pct: Math.round((done / linked.length) * 100) };
+    return { done, pending: linked.length - done, total: linked.length, pct: Math.round((done / linked.length) * 100) };
+  };
+
+  const handleToggleLinkedTask = async (taskId) => {
+    const target = tasks.find((t) => t._id === taskId);
+    if (!target || !setTasks) return;
+    const nextDone = !target.isCompleted;
+    setTasks((prev) => prev.map((t) => (t._id === taskId ? { ...t, isCompleted: nextDone } : t)));
+    if (nextDone) Haptics.success();
+    else Haptics.light();
+    try {
+      const res = await API.put(`/tasks/${taskId}/toggle`);
+      if (res?.data?._id) {
+        setTasks((prev) => prev.map((t) => (t._id === taskId ? res.data : t)));
+      }
+      if (nextDone) onRefreshUser?.();
+    } catch {
+      setTasks((prev) => prev.map((t) => (t._id === taskId ? { ...t, isCompleted: !nextDone } : t)));
+      toast.error('Could not update task.');
+    }
+  };
+
+  const handleQuickAddLinkedTask = async (goalId, rawTitle) => {
+    const clean = String(rawTitle || '').trim();
+    if (!clean || !setTasks) return;
+    setAddingTask(true);
+    Haptics.light();
+    try {
+      const res = await API.post('/tasks', {
+        title: clean,
+        priority: 'Medium',
+        isUrgent: false,
+        dueDate: new Date().toISOString().slice(0, 10),
+        linkedGoal: goalId,
+      });
+      if (res?.data?._id) {
+        setTasks((prev) => [res.data, ...prev]);
+        Haptics.success();
+        toast.success('Task linked to goal!');
+      }
+    } catch {
+      toast.error('Could not add task.');
+    } finally {
+      setAddingTask(false);
+    }
+  };
+
+  const toggleLifeExpanded = (id) => {
+    setExpandedLifeIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   const openNewLifeDev = () => {
@@ -271,7 +333,7 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
                       {goal.title}
                     </span>
                     <div className="flex items-center justify-between text-[11px] text-ink-muted num">
-                      <span>{linked ? `${linked.done}/${linked.total} completed` : (done ? 'Completed' : safeDeadlineLabel(goal.deadline))}</span>
+                      <span>{linked ? `${linked.pending} left · ${linked.done} done` : (done ? 'Completed' : safeDeadlineLabel(goal.deadline))}</span>
                       <span className="font-bold text-[#1A2138] dark:text-white">{pct}%</span>
                     </div>
                     <div className="w-full h-[6px] rounded-full bg-[#EEF0F6] dark:bg-[#28324E] overflow-hidden">
@@ -395,46 +457,137 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
         </div>
       </div>
 
-      {/* Goal Details & Quick Actions Sheet */}
+      {/* Goal Details, Linked Tasks Roadmap & Quick Actions Sheet */}
       <ModalBottomSheet
         isOpen={Boolean(sheetGoal)}
-        onClose={() => setSheetGoal(null)}
+        onClose={() => { setSheetGoal(null); setSheetTaskDraft(''); }}
         title={sheetGoal?.title || 'Goal'}
         subtitle={sheetGoal ? `${sheetGoal.type === 'Life Development' ? (sheetGoal.lifeArea || 'Life Development') : (sheetGoal.type || 'Short Term')} · ${safeDeadlineLabel(sheetGoal.deadline)}` : ''}
       >
-        {sheetGoal && (
-          <div className="space-y-3">
-            {sheetGoal.notes && (
-              <p className="text-[13px] text-ink-secondary bg-subtle p-3 rounded-2xl">
-                {sheetGoal.notes}
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => { handleToggle(sheetGoal._id); setSheetGoal(null); }}
-              className="w-full h-12 rounded-2xl bg-[#5B67F1] text-white text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 tap-scale"
-            >
-              <Check className="w-4 h-4" strokeWidth={2.8} />
-              <span>{sheetGoal.isCompleted ? 'Mark Incomplete' : 'Mark Completed'}</span>
-            </button>
-            <div className="grid grid-cols-2 gap-2.5">
+        {sheetGoal && (() => {
+          const sheetTasks = getLinkedTasks(sheetGoal._id);
+          const pending = sheetTasks.filter((t) => !t.isCompleted);
+          const doneList = sheetTasks.filter((t) => t.isCompleted);
+          const pct = sheetGoal.isCompleted
+            ? 100
+            : sheetTasks.length > 0
+            ? Math.round((doneList.length / sheetTasks.length) * 100)
+            : 0;
+          return (
+            <div className="space-y-4">
+              {sheetGoal.notes && (
+                <p className="text-[13px] text-ink-secondary bg-subtle p-3 rounded-2xl">
+                  {sheetGoal.notes}
+                </p>
+              )}
+
+              {/* Live Task Progress */}
+              <div className="rounded-2xl bg-subtle/70 border border-line p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="font-bold text-ink">
+                    {sheetTasks.length > 0 ? `${pending.length} to do · ${doneList.length} completed` : 'No linked tasks yet'}
+                  </span>
+                  <span className="num font-bold text-accent">{pct}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
+                  <div className="h-full rounded-full bg-accent transition-all duration-300" style={{ width: `${pct}%` }} />
+                </div>
+
+                {pending.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-warning">
+                      Need to do ({pending.length})
+                    </div>
+                    {pending.map((t) => (
+                      <button
+                        key={t._id}
+                        type="button"
+                        onClick={() => handleToggleLinkedTask(t._id)}
+                        className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-surface border border-line text-left active:scale-[0.985] transition-transform"
+                      >
+                        <span className="w-5 h-5 rounded-md border-2 border-line shrink-0" />
+                        <span className="text-[13px] font-medium text-ink truncate flex-1">{t.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {doneList.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-positive">
+                      Already Completed ({doneList.length})
+                    </div>
+                    {doneList.map((t) => (
+                      <button
+                        key={t._id}
+                        type="button"
+                        onClick={() => handleToggleLinkedTask(t._id)}
+                        className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-positive-soft/35 border border-positive/20 text-left"
+                      >
+                        <span className="w-5 h-5 rounded-md bg-positive text-white shrink-0 inline-flex items-center justify-center">
+                          <Check className="w-3 h-3" strokeWidth={3} />
+                        </span>
+                        <span className="text-[13px] text-ink-muted line-through truncate flex-1">{t.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {!sheetGoal.isCompleted && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!sheetTaskDraft.trim()) return;
+                      await handleQuickAddLinkedTask(sheetGoal._id, sheetTaskDraft);
+                      setSheetTaskDraft('');
+                    }}
+                    className="flex items-center gap-2 pt-1"
+                  >
+                    <input
+                      type="text"
+                      value={sheetTaskDraft}
+                      onChange={(e) => setSheetTaskDraft(e.target.value)}
+                      placeholder="Add a task for this goal..."
+                      className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-surface border border-line text-[13px] text-ink placeholder:text-ink-muted outline-none focus:border-accent"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!sheetTaskDraft.trim() || addingTask}
+                      className="h-10 px-3.5 rounded-xl bg-accent text-white text-[13px] font-bold disabled:opacity-45 shrink-0"
+                    >
+                      + Add
+                    </button>
+                  </form>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={() => { setEditGoal(sheetGoal); setSheetGoal(null); setShowForm(true); }}
-                className="h-11 rounded-2xl bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#EEF0F6] dark:border-[#28324E] text-[13.5px] font-semibold text-ink inline-flex items-center justify-center gap-1.5 tap-scale"
+                onClick={() => { handleToggle(sheetGoal._id); setSheetGoal(null); }}
+                className="w-full h-12 rounded-2xl bg-[#5B67F1] text-white text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 tap-scale"
               >
-                <Pencil className="w-4 h-4 text-[#5B67F1]" /> Edit
+                <Check className="w-4 h-4" strokeWidth={2.8} />
+                <span>{sheetGoal.isCompleted ? 'Mark Incomplete' : 'Mark Completed'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => { const id = sheetGoal._id; setSheetGoal(null); handleDelete(id); }}
-                className="h-11 rounded-2xl bg-[#FEF2F2] dark:bg-rose-500/18 text-rose-500 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 tap-scale"
-              >
-                <Trash2 className="w-4 h-4" /> Delete
-              </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => { setEditGoal(sheetGoal); setSheetGoal(null); setShowForm(true); }}
+                  className="h-11 rounded-2xl bg-[#F5F6FA] dark:bg-[#0F1423] border border-[#EEF0F6] dark:border-[#28324E] text-[13.5px] font-semibold text-ink inline-flex items-center justify-center gap-1.5 tap-scale"
+                >
+                  <Pencil className="w-4 h-4 text-[#5B67F1]" /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { const id = sheetGoal._id; setSheetGoal(null); handleDelete(id); }}
+                  className="h-11 rounded-2xl bg-[#FEF2F2] dark:bg-rose-500/18 text-rose-500 text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 tap-scale"
+                >
+                  <Trash2 className="w-4 h-4" /> Delete
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </ModalBottomSheet>
 
       {/* Desktop Toolbar (md+) */}
@@ -486,7 +639,9 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
               <GoalCard
                 key={goal._id}
                 goal={goal}
-                linkedStats={getLinkedStats(goal._id)}
+                linkedTasks={getLinkedTasks(goal._id)}
+                onToggleTask={handleToggleLinkedTask}
+                onQuickAddTask={handleQuickAddLinkedTask}
                 handleToggle={handleToggle}
                 handleEdit={(g) => { setEditGoal(g); setShowForm(true); }}
                 handleDelete={handleDelete}
@@ -608,17 +763,87 @@ const GoalsTab = ({ goals = [], setGoals, tasks = [], formOpenProp, setFormOpenP
                     </div>
 
                     <div className="space-y-2.5 pt-2 border-t border-line/70">
-                      {linked && (
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[11px] text-ink-muted num">
-                            <span>{linked.done}/{linked.total} linked tasks</span>
-                            <span className="font-bold text-ink">{linked.pct}%</span>
+                      {(() => {
+                        const lTasks = getLinkedTasks(goal._id);
+                        const lPending = lTasks.filter((t) => !t.isCompleted);
+                        const lDone = lTasks.filter((t) => t.isCompleted);
+                        const isOpen = expandedLifeIds.has(goal._id);
+                        return (
+                          <div className="space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleLifeExpanded(goal._id)}
+                              className="w-full flex items-center justify-between text-[11px] font-semibold text-ink-secondary hover:text-accent num"
+                            >
+                              <span>
+                                {lTasks.length > 0 ? `${lPending.length} left · ${lDone.length} done` : '+ Link action tasks'}
+                              </span>
+                              <span className="font-bold text-ink">
+                                {lTasks.length > 0 ? `${linked?.pct ?? 0}%` : (isOpen ? 'Hide' : 'Add')}
+                              </span>
+                            </button>
+                            {lTasks.length > 0 && (
+                              <div className="w-full h-1.5 rounded-full bg-surface overflow-hidden">
+                                <div className={`h-full rounded-full ${area.bar}`} style={{ width: `${linked?.pct ?? 0}%` }} />
+                              </div>
+                            )}
+                            {isOpen && (
+                              <div className="rounded-xl bg-surface/80 border border-line p-2 space-y-1.5 mt-1">
+                                {lPending.map((t) => (
+                                  <button
+                                    key={t._id}
+                                    type="button"
+                                    onClick={() => handleToggleLinkedTask(t._id)}
+                                    className="w-full flex items-center gap-2 text-left text-[11.5px] text-ink hover:text-accent"
+                                  >
+                                    <span className="w-3.5 h-3.5 rounded border border-line shrink-0" />
+                                    <span className="truncate">{t.title}</span>
+                                  </button>
+                                ))}
+                                {lDone.map((t) => (
+                                  <button
+                                    key={t._id}
+                                    type="button"
+                                    onClick={() => handleToggleLinkedTask(t._id)}
+                                    className="w-full flex items-center gap-2 text-left text-[11.5px] text-ink-muted line-through"
+                                  >
+                                    <span className="w-3.5 h-3.5 rounded bg-positive text-white shrink-0 inline-flex items-center justify-center">
+                                      <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                                    </span>
+                                    <span className="truncate">{t.title}</span>
+                                  </button>
+                                ))}
+                                {!done && (
+                                  <form
+                                    onSubmit={async (e) => {
+                                      e.preventDefault();
+                                      const val = (lifeDrafts[goal._id] || '').trim();
+                                      if (!val) return;
+                                      await handleQuickAddLinkedTask(goal._id, val);
+                                      setLifeDrafts((p) => ({ ...p, [goal._id]: '' }));
+                                    }}
+                                    className="flex items-center gap-1 pt-0.5"
+                                  >
+                                    <input
+                                      type="text"
+                                      value={lifeDrafts[goal._id] || ''}
+                                      onChange={(e) => setLifeDrafts((p) => ({ ...p, [goal._id]: e.target.value }))}
+                                      placeholder="Add task..."
+                                      className="flex-1 min-w-0 h-7 px-2 rounded-lg bg-subtle border border-line text-[11.5px] outline-none focus:border-accent"
+                                    />
+                                    <button
+                                      type="submit"
+                                      className="w-7 h-7 rounded-lg bg-accent text-white inline-flex items-center justify-center shrink-0"
+                                    >
+                                      <Plus className="w-3 h-3" />
+                                    </button>
+                                  </form>
+                                )}
+                              </div>
+                            )}
                           </div>
-                          <div className="w-full h-1.5 rounded-full bg-surface overflow-hidden">
-                            <div className={`h-full rounded-full ${area.bar}`} style={{ width: `${linked.pct}%` }} />
-                          </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-medium text-ink-muted">
                           {safeDeadlineLabel(goal.deadline)}
