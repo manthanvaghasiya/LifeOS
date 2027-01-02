@@ -73,17 +73,53 @@ const TaskSchema = new mongoose.Schema({
     trim: true,
     maxlength: 80
   },
+  // Optional unique meeting ID from CRM so 1 client can have multiple meetings (call + demo + close)
+  crmEventId: {
+    type: String,
+    default: null,
+    trim: true,
+    maxlength: 120
+  },
   crmUrl: {
     type: String,
     default: null,
     trim: true,
     maxlength: 300
   },
+  crmPhone: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 40
+  },
+  crmEmail: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 160
+  },
   meetingTime: {
     type: String,
     default: '',
     trim: true,
     maxlength: 20
+  },
+  meetingMode: {
+    type: String,
+    enum: ['call', 'meet', 'in_person', 'other', ''],
+    default: ''
+  },
+  meetingDurationMin: {
+    type: Number,
+    default: 30,
+    min: 10,
+    max: 480
+  },
+  meetingLocation: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 300
   },
   // Recurring weekly schedule (0=Sun..6=Sat) & smart follow-up reminder
   recurrenceDays: {
@@ -123,6 +159,7 @@ const TaskSchema = new mongoose.Schema({
 TaskSchema.index({ user: 1, isCompleted: 1, dueDate: 1 });
 TaskSchema.index({ user: 1, linkedGoal: 1 });
 TaskSchema.index({ user: 1, crmLeadId: 1 }, { sparse: true });
+TaskSchema.index({ user: 1, crmEventId: 1 }, { sparse: true });
 TaskSchema.index({ user: 1, googleEventId: 1 }, { sparse: true });
 TaskSchema.index({ user: 1, googleTaskId: 1 }, { sparse: true });
 

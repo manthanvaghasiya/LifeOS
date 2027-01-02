@@ -325,6 +325,8 @@ const buildGoogleEventPayload = ({
   attendees = [],
   addMeet = false,
   colorId,
+  reminders = null,
+  extendedPrivate = null,
   timeZone = 'Asia/Kolkata',
 }) => {
   const body = {
@@ -333,6 +335,29 @@ const buildGoogleEventPayload = ({
   if (description !== undefined) body.description = String(description || '');
   if (location !== undefined) body.location = String(location || '');
   if (colorId) body.colorId = String(colorId);
+
+  if (Array.isArray(reminders) && reminders.length > 0) {
+    const cleanOverrides = reminders
+      .map((m) => Number(m))
+      .filter((m) => Number.isFinite(m) && m >= 0 && m <= 40320)
+      .slice(0, 5)
+      .map((minutes) => ({ method: 'popup', minutes }));
+    if (cleanOverrides.length > 0) {
+      body.reminders = { useDefault: false, overrides: cleanOverrides };
+    }
+  }
+
+  if (extendedPrivate && typeof extendedPrivate === 'object') {
+    const cleanMeta = {};
+    Object.entries(extendedPrivate).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        cleanMeta[String(k).slice(0, 44)] = String(v).slice(0, 128);
+      }
+    });
+    if (Object.keys(cleanMeta).length > 0) {
+      body.extendedProperties = { private: cleanMeta };
+    }
+  }
 
   if (allDay) {
     const startDate = String(start).slice(0, 10);

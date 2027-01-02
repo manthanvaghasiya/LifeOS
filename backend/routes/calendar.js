@@ -13,6 +13,66 @@ const {
   pullGoogleTasksIntoLifeOS,
   runFullTaskSync,
 } = require('../services/taskCalendarSync');
+const { pullCrmMeetingsIntoLifeOS } = require('../services/crmMeetingSync');
+
+const buildTaskOverlay = (t, liveGoogleEvent = null) => {
+  const isCrm = Boolean(t.crmLeadId);
+  const key = toDateKey(t.dueDate);
+  if (!key && !liveGoogleEvent?.start) return null;
+
+  const hasTime = Boolean(t.meetingTime && /^\d{1,2}:\d{2}$/.test(t.meetingTime));
+  let start = liveGoogleEvent ? (liveGoogleEvent.allDay ? String(liveGoogleEvent.start).slice(0, 10) : liveGoogleEvent.start) : key;
+  let end = liveGoogleEvent ? liveGoogleEvent.end : addDaysKey(key, 1);
+  let allDay = liveGoogleEvent ? Boolean(liveGoogleEvent.allDay) : true;
+
+  if (!liveGoogleEvent && isCrm && hasTime && key) {
+    const [hh, mm] = t.meetingTime.split(':').map((n) => String(Number(n) || 0).padStart(2, '0'));
+    const startObj = new Date(`${key}T${hh}:${mm}:00+05:30`);
+    const durMin = Math.min(480, Math.max(10, Number(t.meetingDurationMin) || 30));
+    const endObj = new Date(startObj.getTime() + durMin * 60 * 1000);
+    start = startObj.toISOString();
+    end = endObj.toISOString();
+    allDay = false;
+  }
+
+  return {
+    id: `${isCrm ? 'crm' : 'task'}-${t._id}`,
+    source: isCrm ? 'crm' : 'task',
+    sourceId: String(t._id),
+    title: t.title,
+    priority: t.priority,
+    isUrgent: Boolean(t.isUrgent),
+    isCompleted: Boolean(t.isCompleted),
+    googleEventId: liveGoogleEvent?.id || t.googleEventId || null,
+    googleCalendarId: liveGoogleEvent?.calendarId || t.googleCalendarId || null,
+    googleTaskId: t.googleTaskId || null,
+    htmlLink: liveGoogleEvent?.htmlLink || '',
+    meetLink: liveGoogleEvent?.meetLink || (/^https?:\/\/meet\.google\.com/i.test(t.meetingLocation || '') ? t.meetingLocation : ''),
+    location: isCrm ? (t.meetingLocation || liveGoogleEvent?.location || '') : '',
+    synced: Boolean(liveGoogleEvent || t.googleEventId || t.googleTaskId),
+    syncSource: t.syncSource || 'lifeos',
+    crmLeadId: t.crmLeadId || null,
+    crmEventId: t.crmEventId || null,
+    crmUrl: t.crmUrl || (t.crmLeadId ? `https://leads.webiox.tech/leads/${t.crmLeadId}` : ''),
+    crmPhone: t.crmPhone || '',
+    crmEmail: t.crmEmail || '',
+    meetingMode: t.meetingMode || (isCrm ? 'call' : ''),
+    meetingDurationMin: t.meetingDurationMin || 30,
+    color: t.isCompleted
+      ? '#94A3B8'
+      : isCrm
+      ? '#7C3AED'
+      : t.isUrgent || t.priority === 'High'
+      ? '#E11D48'
+      : '#2563EB',
+    description: t.notes || `${t.priority || 'Medium'} priority${t.linkedGoal?.title ? ` · Goal: ${t.linkedGoal.title}` : ''}`,
+    start,
+    end,
+    allDay,
+    readOnly: true,
+    linkTo: isCrm ? '/routine?tab=tasks' : '/routine?tab=tasks',
+  };
+};
 
 const toDateKey = (date) => {
   const d = new Date(date);
@@ -90,28 +150,8 @@ const buildLifeOsOverlays = async (userId, minDate, maxDate, prefs) => {
   ]);
 
   tasks.forEach((t) => {
-    const key = toDateKey(t.dueDate);
-    if (!key) return;
-    overlays.push({
-      id: `task-${t._id}`,
-      source: 'task',
-      sourceId: String(t._id),
-      title: t.title,
-      priority: t.priority,
-      isUrgent: Boolean(t.isUrgent),
-      isCompleted: Boolean(t.isCompleted),
-      googleEventId: t.googleEventId || null,
-      googleTaskId: t.googleTaskId || null,
-      synced: Boolean(t.googleEventId || t.googleTaskId),
-      syncSource: t.syncSource || 'lifeos',
-      color: t.isCompleted ? '#94A3B8' : (t.isUrgent || t.priority === 'High' ? '#E11D48' : '#2563EB'),
-      description: t.notes || `${t.priority || 'Medium'} priority${t.linkedGoal?.title ? ` · Goal: ${t.linkedGoal.title}` : ''}`,
-      start: key,
-      end: addDaysKey(key, 1),
-      allDay: true,
-      readOnly: true,
-      linkTo: '/routine?tab=tasks',
-    });
+    const item = buildTaskOverlay(t);
+    if (item) overlays.push(item);
   });
 
   const filteredRec = recurring.filter((r) => {
@@ -442,11 +482,18 @@ router.get('/events', protect, async (req, res) => {
     let tasksSyncInfo = { needsTasksReconnect: false };
 
     if (conn && conn.mode === 'oauth') {
-      // 1. Pull latest Google Tasks into LifeOS MongoDB first (so newly created Google Calendar Tasks appear!)
-      tasksSyncInfo = await pullGoogleTasksIntoLifeOS(req.user.id, {
-        throttleMs: 30_000,
-        existingConn: conn,
-      });
+      // 1. Auto catch-up pull from Google Tasks + Webiox Tech CRM (throttled, non-blocking on errors)
+      const [tasksInfo] = await Promise.all([
+        pullGoogleTasksIntoLifeOS(req.user.id, {
+          throttleMs: 30_000,
+          existingConn: conn,
+        }),
+        pullCrmMeetingsIntoLifeOS({
+          userId: req.user.id,
+          throttleMs: 120_000,
+        }).catch(() => {}),
+      ]);
+      tasksSyncInfo = tasksInfo;
 
       // 2. Fetch live Google Calendar Events across selected calendars
       if (prefs.showGoogleEvents !== false) {
@@ -500,36 +547,10 @@ router.get('/events', protect, async (req, res) => {
       const linkedTask = taskByEventId.get(ev.id);
       if (linkedTask) {
         mergedTaskIds.add(String(linkedTask._id));
-        if (prefs.showTasks !== false) {
-          // Emit ONCE as a unified synced task carrying Google's live htmlLink/meetLink
-          dedupedGoogleEvents.push({
-            id: `task-${linkedTask._id}`,
-            source: 'task',
-            sourceId: String(linkedTask._id),
-            title: linkedTask.title,
-            priority: linkedTask.priority,
-            isUrgent: Boolean(linkedTask.isUrgent),
-            isCompleted: Boolean(linkedTask.isCompleted),
-            googleEventId: ev.id,
-            googleCalendarId: ev.calendarId,
-            htmlLink: ev.htmlLink || '',
-            meetLink: ev.meetLink || '',
-            synced: true,
-            syncSource: linkedTask.syncSource || 'lifeos',
-            color: linkedTask.isCompleted
-              ? '#94A3B8'
-              : linkedTask.isUrgent || linkedTask.priority === 'High'
-              ? '#E11D48'
-              : '#2563EB',
-            description:
-              linkedTask.notes ||
-              `${linkedTask.priority || 'Medium'} priority${linkedTask.linkedGoal?.title ? ` · Goal: ${linkedTask.linkedGoal.title}` : ''}`,
-            start: ev.allDay ? String(ev.start).slice(0, 10) : ev.start,
-            end: ev.end,
-            allDay: ev.allDay,
-            readOnly: true,
-            linkTo: '/routine?tab=tasks',
-          });
+        if (prefs.showTasks !== false || linkedTask.crmLeadId) {
+          // Emit ONCE as a unified synced CRM meeting or task carrying Google's live htmlLink/meetLink
+          const unified = buildTaskOverlay(linkedTask, ev);
+          if (unified) dedupedGoogleEvents.push(unified);
         }
       } else {
         dedupedGoogleEvents.push(ev);
@@ -537,7 +558,7 @@ router.get('/events', protect, async (req, res) => {
     }
 
     const dedupedOverlays = rawOverlays.filter(
-      (item) => !(item.source === 'task' && mergedTaskIds.has(String(item.sourceId)))
+      (item) => !((item.source === 'task' || item.source === 'crm') && mergedTaskIds.has(String(item.sourceId)))
     );
 
     res.json({

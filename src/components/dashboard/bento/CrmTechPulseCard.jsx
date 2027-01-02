@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { PhoneCall, ExternalLink, RefreshCw, Flame, AlertCircle, CheckCircle2, Briefcase, CalendarPlus, Star } from 'lucide-react';
+import { PhoneCall, ExternalLink, RefreshCw, Flame, AlertCircle, CheckCircle2, Briefcase, CalendarPlus, Star, Phone, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import API from '../../../services/api';
 import { Card, Badge, Button } from '../../ui/ds';
@@ -162,38 +162,72 @@ const CrmTechPulseCard = () => {
       {/* Top Priority Follow-ups */}
       {followUps.length > 0 ? (
         <div className="divide-y divide-line/60 border border-line/70 rounded-xl overflow-hidden bg-surface/60">
-          {followUps.map((f) => (
-            <a
-              key={f.id}
-              href={f.crmUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="px-3.5 py-3 min-h-[56px] flex items-center justify-between gap-2.5 hover:bg-accent/[0.04] dark:hover:bg-white/[0.03] active:bg-accent/[0.06] transition-colors"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[13px] font-semibold text-ink truncate max-w-[170px] sm:max-w-none">{f.name}</span>
-                  {f.followupImportant && (
-                    <Badge tone="warning">
-                      <span className="inline-flex items-center gap-0.5">
-                        <Star className="w-2.5 h-2.5 fill-current" /> Meeting
-                      </span>
+          {followUps.map((f) => {
+            const cleanPhone = (f.phone || '').replace(/[^\d]/g, '');
+            return (
+              <div
+                key={f.id}
+                className="px-3.5 py-3 min-h-[56px] flex items-center justify-between gap-2.5 hover:bg-accent/[0.04] dark:hover:bg-white/[0.03] transition-colors"
+              >
+                <a
+                  href={f.crmUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 flex-1"
+                >
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[13px] font-semibold text-ink truncate max-w-[170px] sm:max-w-none">{f.name}</span>
+                    {f.followupImportant && (
+                      <Badge tone="warning">
+                        <span className="inline-flex items-center gap-0.5">
+                          <Star className="w-2.5 h-2.5 fill-current" /> Meeting
+                        </span>
+                      </Badge>
+                    )}
+                    <Badge tone={f.isOverdue ? 'danger' : f.isDueToday ? 'warning' : 'neutral'}>
+                      {f.isOverdue ? 'Overdue' : f.isDueToday ? 'Today' : f.followupDate}
                     </Badge>
+                    {f.type === 'Hot' && <Badge tone="danger">Hot</Badge>}
+                  </div>
+                  <div className="text-[11px] text-ink-muted truncate mt-0.5">
+                    {[f.businessType, f.city, f.followupTime, f.followupLabel].filter(Boolean).join(' · ')}
+                  </div>
+                </a>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {cleanPhone && (
+                    <>
+                      <a
+                        href={`tel:${f.phone}`}
+                        aria-label={`Call ${f.name}`}
+                        title={`Call ${f.name}`}
+                        className="w-8 h-8 rounded-lg bg-accent-soft text-accent inline-flex items-center justify-center hover:bg-accent hover:text-white transition-colors"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                      </a>
+                      <a
+                        href={`https://wa.me/${cleanPhone}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`WhatsApp ${f.name}`}
+                        title={`WhatsApp ${f.name}`}
+                        className="w-8 h-8 rounded-lg bg-positive-soft text-positive inline-flex items-center justify-center hover:opacity-85 transition-opacity"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                      </a>
+                    </>
                   )}
-                  <Badge tone={f.isOverdue ? 'danger' : f.isDueToday ? 'warning' : 'neutral'}>
-                    {f.isOverdue ? 'Overdue' : f.isDueToday ? 'Today' : f.followupDate}
-                  </Badge>
-                  {f.type === 'Hot' && <Badge tone="danger">Hot</Badge>}
-                </div>
-                <div className="text-[11px] text-ink-muted truncate mt-0.5">
-                  {[f.businessType, f.city, f.followupTime, f.followupLabel].filter(Boolean).join(' · ')}
+                  <a
+                    href={f.crmUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="h-8 px-2.5 rounded-lg bg-subtle border border-line text-[11.5px] font-semibold text-ink-secondary hover:text-accent inline-flex items-center gap-1"
+                  >
+                    Open <ExternalLink className="w-3 h-3" />
+                  </a>
                 </div>
               </div>
-              <Button size="sm" variant="secondary" rightIcon={ExternalLink}>
-                Open
-              </Button>
-            </a>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="text-[12px] text-ink-muted py-1">

@@ -1,12 +1,14 @@
 import React, { useState, useMemo, useRef } from 'react';
 import {
   ChevronLeft, ChevronRight, Plus, RefreshCw, CheckCircle2,
-  Calendar as CalendarIcon, MapPin, Video, ChevronDown, UploadCloud, Loader2, ExternalLink
+  Calendar as CalendarIcon, MapPin, Video, ChevronDown, UploadCloud, Loader2, ExternalLink,
+  Phone, MessageCircle, Briefcase
 } from 'lucide-react';
 import { Haptics } from '../../utils/haptics';
 
 const EVENT_THEMES = {
   google: { bg: 'bg-[#EEF2FF] dark:bg-[#5B67F1]/18', border: 'border-l-[#5B67F1]', text: 'text-[#1A2138] dark:text-white' },
+  crm: { bg: 'bg-[#F5F3FF] dark:bg-violet-500/20', border: 'border-l-[#7C3AED]', text: 'text-[#1A2138] dark:text-white' },
   task: { bg: 'bg-[#FEF2F2] dark:bg-rose-500/16', border: 'border-l-[#EF4444]', text: 'text-[#1A2138] dark:text-white' },
   sip: { bg: 'bg-[#ECFDF5] dark:bg-emerald-500/16', border: 'border-l-[#10B981]', text: 'text-[#1A2138] dark:text-white' },
   bill: { bg: 'bg-[#FFF7ED] dark:bg-amber-500/16', border: 'border-l-[#F59E0B]', text: 'text-[#1A2138] dark:text-white' },
@@ -288,12 +290,43 @@ const MobileCalendarView = ({
                         target="_blank"
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="h-6 px-2.5 rounded-full bg-white/85 dark:bg-white/10 text-[10.5px] font-bold text-[#5B67F1] inline-flex items-center gap-1"
+                        className="h-7 px-2.5 rounded-full bg-white/85 dark:bg-white/10 text-[10.5px] font-bold text-[#5B67F1] inline-flex items-center gap-1"
                       >
                         Join Meet <ExternalLink className="w-2.5 h-2.5" />
                       </a>
                     )}
-                    {ev.source === 'task' && isOAuth && !(ev.synced || ev.googleEventId || ev.googleTaskId) && (
+                    {ev.source === 'crm' && ev.crmPhone && (
+                      <>
+                        <a
+                          href={`tel:${ev.crmPhone}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="h-7 px-2.5 rounded-full bg-white/85 dark:bg-white/10 text-[10.5px] font-bold text-[#2563EB] inline-flex items-center gap-1"
+                        >
+                          <Phone className="w-2.5 h-2.5" /> Call
+                        </a>
+                        <a
+                          href={`https://wa.me/${ev.crmPhone.replace(/[^\d]/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="h-7 px-2.5 rounded-full bg-white/85 dark:bg-white/10 text-[10.5px] font-bold text-[#059669] inline-flex items-center gap-1"
+                        >
+                          <MessageCircle className="w-2.5 h-2.5" /> WA
+                        </a>
+                      </>
+                    )}
+                    {ev.source === 'crm' && ev.crmUrl && (
+                      <a
+                        href={ev.crmUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="h-7 px-2.5 rounded-full bg-white/85 dark:bg-white/10 text-[10.5px] font-bold text-[#7C3AED] inline-flex items-center gap-1"
+                      >
+                        <Briefcase className="w-2.5 h-2.5" /> CRM
+                      </a>
+                    )}
+                    {(ev.source === 'task' || ev.source === 'crm') && isOAuth && !(ev.synced || ev.googleEventId || ev.googleTaskId) && (
                       <button
                         type="button"
                         disabled={syncingTaskId === ev.sourceId}

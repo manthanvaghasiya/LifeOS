@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ChevronLeft, ChevronRight, Plus, RefreshCw, Video, MapPin,
   Calendar as CalendarIcon, Settings as SettingsIcon, ExternalLink,
-  CheckCircle2, Loader2, List, LayoutGrid, Columns3, UploadCloud, Clock
+  CheckCircle2, Loader2, List, LayoutGrid, Columns3, UploadCloud, Clock,
+  Phone, MessageCircle, Briefcase
 } from 'lucide-react';
 import calendarApi from '../services/calendarApi';
 import { useToast } from '../context/ToastContext';
@@ -25,6 +26,7 @@ const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 6 AM – 11 PM
 
 const SOURCE_META = {
   google: { label: 'Google', dot: '#2563EB' },
+  crm: { label: 'CRM', dot: '#7C3AED' },
   task: { label: 'Tasks', dot: '#E11D48' },
   sip: { label: 'SIPs', dot: '#0D9488' },
   bill: { label: 'Bills', dot: '#D97706' },
@@ -96,6 +98,7 @@ const Calendar = () => {
 
   const [activeLayers, setActiveLayers] = useState({
     google: true,
+    crm: true,
     task: true,
     sip: true,
     bill: true,
@@ -353,6 +356,37 @@ const Calendar = () => {
               <Video className="w-3 h-3" /> Join Meet
             </a>
           )}
+          {item.source === 'crm' && item.crmPhone && (
+            <>
+              <a
+                href={`tel:${item.crmPhone}`}
+                onClick={(e) => e.stopPropagation()}
+                className="h-6 px-2.5 rounded-full bg-accent-soft text-accent text-[10.5px] font-semibold inline-flex items-center gap-1 hover:opacity-90"
+              >
+                <Phone className="w-2.5 h-2.5" /> Call
+              </a>
+              <a
+                href={`https://wa.me/${item.crmPhone.replace(/[^\d]/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="h-6 px-2.5 rounded-full bg-positive-soft text-positive text-[10.5px] font-semibold inline-flex items-center gap-1 hover:opacity-90"
+              >
+                <MessageCircle className="w-2.5 h-2.5" /> WhatsApp
+              </a>
+            </>
+          )}
+          {item.source === 'crm' && item.crmUrl && (
+            <a
+              href={item.crmUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="h-6 px-2.5 rounded-full bg-violet-500/12 text-violet-600 dark:text-violet-300 text-[10.5px] font-semibold inline-flex items-center gap-1 hover:opacity-90"
+            >
+              <Briefcase className="w-2.5 h-2.5" /> Open CRM
+            </a>
+          )}
           {item.htmlLink && (
             <a
               href={item.htmlLink}
@@ -364,7 +398,7 @@ const Calendar = () => {
               <ExternalLink className="w-2.5 h-2.5" /> Google
             </a>
           )}
-          {item.linkTo && (
+          {item.linkTo && item.source !== 'crm' && (
             <Link
               to={item.linkTo}
               onClick={(e) => e.stopPropagation()}
@@ -373,7 +407,7 @@ const Calendar = () => {
               Open
             </Link>
           )}
-          {item.source === 'task' && isOAuth && (
+          {(item.source === 'task' || item.source === 'crm') && isOAuth && (
             item.synced || item.googleEventId || item.googleTaskId ? (
               <span className="h-6 px-2.5 rounded-full bg-positive-soft text-positive text-[10.5px] font-semibold inline-flex items-center gap-1">
                 <CheckCircle2 className="w-2.5 h-2.5" /> Synced
