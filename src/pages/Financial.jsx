@@ -220,10 +220,11 @@ const Financial = () => {
   };
 
   const onTransactionSaved = (newData, isUpdate) => {
+    if (!newData) return;
     setAllTransactions((prev) => {
       if (Array.isArray(newData)) return [...newData, ...prev];
       if (isUpdate) return prev.map((t) => (t._id === newData._id ? newData : t));
-      return [newData, ...prev];
+      return [newData, ...prev.filter((t) => t._id !== newData._id)];
     });
     toast.success(isUpdate ? 'Transaction updated.' : 'Transaction added.');
   };

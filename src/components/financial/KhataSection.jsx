@@ -73,6 +73,18 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
     fetchParties();
   }, [fetchParties]);
 
+  // Keep Khata live when an entry is logged from + Add Transaction modal or Activity Undo
+  useEffect(() => {
+    const handleSync = (e) => {
+      const entity = e?.detail?.entityType;
+      if (!entity || entity === 'khata' || entity === 'transaction') {
+        fetchParties();
+      }
+    };
+    window.addEventListener('lifeos-data-updated', handleSync);
+    return () => window.removeEventListener('lifeos-data-updated', handleSync);
+  }, [fetchParties]);
+
   const stats = useMemo(() => {
     let totalGet = 0;
     let totalGive = 0;
@@ -211,7 +223,7 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
   const handleAddEntry = async (e) => {
     e.preventDefault();
     const targetParty = mobileDrawerParty || selectedParty;
-    if (!targetParty || !entryForm.amount || Number(entryForm.amount) <= 0 || savingEntry) return;
+    if (!targetParty || !entryForm.amount || Number(entryForm.amount) <= 0 || savingEntry) return false;
     setSavingEntry(true);
     const canSyncFinance = entryForm.entryType !== 'payable';
     try {
@@ -236,8 +248,10 @@ const KhataSection = ({ bankAccounts = [], onTransactionCreated }) => {
           ? `Recorded in Khata & ${entryForm.paymentMode === 'Bank' ? (entryForm.bankAccountName || defaultBank || 'Bank') : 'Cash'}.`
           : 'Entry added.'
       );
+      return true;
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to add entry.');
+      return false;
     } finally {
       setSavingEntry(false);
     }

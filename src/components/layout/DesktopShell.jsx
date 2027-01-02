@@ -428,20 +428,6 @@ const DesktopShell = ({ onQuickAdd }) => {
             <Bell className="w-4 h-4" />
           </Link>
 
-          {/* Settings (moved from sidebar to top navbar) */}
-          <Link
-            to="/settings"
-            aria-label="Settings"
-            title="Settings (G S)"
-            aria-current={isSettingsActive && !isRemindersActive ? 'page' : undefined}
-            className={`w-9 h-9 rounded-full border inline-flex items-center justify-center transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${isSettingsActive && !isRemindersActive
-              ? 'bg-accent-soft border-accent/25 text-accent'
-              : 'bg-surface border-line/90 hover:border-accent/40 hover:text-accent text-ink-secondary'
-              }`}
-          >
-            <Settings className="w-4 h-4" />
-          </Link>
-
           {/* Profile Avatar & Popover Menu (moved from sidebar to top navbar) */}
           <div ref={profileRef} className="relative">
             <button

@@ -67,12 +67,21 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
   const [customBank, setCustomBank] = useState('');
   const [loading, setLoading] = useState(false);
   const [autoFilledLabel, setAutoFilledLabel] = useState('');
+  const [khataParties, setKhataParties] = useState([]);
+  const [khataLoaded, setKhataLoaded] = useState(false);
+  const [khataLoading, setKhataLoading] = useState(false);
+  const [khataPartyId, setKhataPartyId] = useState('');
+  const [khataNewPartyName, setKhataNewPartyName] = useState('');
+  const [khataNewPartyType, setKhataNewPartyType] = useState('client');
+  const [khataEntryType, setKhataEntryType] = useState('receivable');
+  const [khataRecordInFinance, setKhataRecordInFinance] = useState(true);
+  const [khataDueDate, setKhataDueDate] = useState('');
   const isSubmittingRef = useRef(false);
   const formRef = useRef(null);
 
   const handleTitleChange = (val) => {
     setFormData((prev) => ({ ...prev, title: val }));
-    if (isEditing || txType === 'transfer') {
+    if (isEditing || txType === 'transfer' || txType === 'khata') {
       if (autoFilledLabel) setAutoFilledLabel('');
       return;
     }
@@ -100,6 +109,31 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
   };
 
   const isEditing = Boolean(initialData?._id);
+
+  // Lazy-load Khata parties only when the user selects the Khata tab
+  useEffect(() => {
+    if (txType !== 'khata' || khataLoaded || khataLoading) return;
+    let active = true;
+    setKhataLoading(true);
+    API.get('/khata')
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res.data) ? res.data : [];
+        setKhataParties(list);
+        setKhataLoaded(true);
+        setKhataPartyId((prev) => prev || (list.length > 0 ? list[0]._id : '__new__'));
+      })
+      .catch(() => {
+        if (!active) return;
+        setKhataLoaded(true);
+        setKhataPartyId('__new__');
+        toast.error('Could not load Khata parties.');
+      })
+      .finally(() => {
+        if (active) setKhataLoading(false);
+      });
+    return () => { active = false; };
+  }, [txType, khataLoaded, khataLoading, toast]);
 
   // Escape-to-close + body scroll lock
   useEffect(() => {
@@ -212,6 +246,51 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
     try {
       let finalCategory = formData.category;
 
+      // Dedicated Khata / Udhar mode — posts atomically to /api/khata/:id/entries
+      if (txType === 'khata') {
+        const isCreatingNew = khataPartyId === '__new__' || !khataPartyId;
+        if (isCreatingNew && !khataNewPartyName.trim()) {
+          toast.error('Please enter or select a Khata party.');
+          return;
+        }
+        let targetPartyId = khataPartyId;
+        let targetPartyName = khataParties.find((p) => p._id === khataPartyId)?.name || '';
+
+        if (isCreatingNew) {
+          const created = await API.post('/khata', {
+            name: khataNewPartyName.trim(),
+            partyType: khataNewPartyType,
+            openingAmount: 0,
+          });
+          targetPartyId = created.data._id;
+          targetPartyName = created.data.name;
+          setKhataParties((prev) => [created.data, ...prev]);
+        }
+
+        const canSync = khataEntryType !== 'payable';
+        const res = await API.post(`/khata/${targetPartyId}/entries`, {
+          entryType: khataEntryType,
+          amount: Number(formData.amount),
+          date: formData.date,
+          dueDate: (khataEntryType === 'receivable' || khataEntryType === 'payable') ? (khataDueDate || null) : null,
+          note: formData.title.trim(),
+          recordInFinance: canSync ? Boolean(khataRecordInFinance) : false,
+          paymentMode: formData.paymentMode,
+          bankAccountName: formData.paymentMode === 'Bank' ? (formData.bankAccountName || bankAccounts[0] || null) : null,
+        });
+
+        Haptics.success?.();
+        if (res.data?.transaction) {
+          onSuccess?.(res.data.transaction, false);
+          window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'transaction' } }));
+        } else {
+          toast.success(`Saved to ${targetPartyName}'s Khata.`);
+        }
+        window.dispatchEvent(new CustomEvent('lifeos-data-updated', { detail: { entityType: 'khata' } }));
+        onClose();
+        return;
+      }
+
       if (txType === 'transfer' && formData.paymentMode === 'Investment' && isWithdrawalWithProfit) {
         const total = Number(formData.amount);
         const profit = Number(formData.profitAmount);
@@ -290,23 +369,50 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
   };
 
   const currentCategories = txType === 'income' ? incomeCategories : expenseCategories;
+  const canSyncKhata = khataEntryType !== 'payable';
   const amountColor =
-    txType === 'income'
+    txType === 'income' || (txType === 'khata' && khataEntryType === 'payment_in')
       ? 'text-positive'
       : txType === 'transfer'
       ? 'text-accent'
+      : txType === 'khata' && khataEntryType === 'payable'
+      ? 'text-warning'
       : 'text-ink';
   const currencyColor =
-    txType === 'income'
+    txType === 'income' || (txType === 'khata' && khataEntryType === 'payment_in')
       ? 'text-positive/55'
       : txType === 'transfer'
       ? 'text-accent/55'
+      : txType === 'khata' && khataEntryType === 'payable'
+      ? 'text-warning/60'
       : 'text-ink-muted';
+  const modeTabs = isEditing
+    ? [
+        { id: 'expense', label: 'Expense', activeText: 'text-negative', activeClass: 'bg-surface text-negative shadow-xs border border-line/80' },
+        { id: 'income', label: 'Income', activeText: 'text-positive', activeClass: 'bg-surface text-positive shadow-xs border border-line/80' },
+        { id: 'transfer', label: 'Transfer', activeText: 'text-accent', activeClass: 'bg-surface text-accent shadow-xs border border-line/80' },
+      ]
+    : [
+        { id: 'expense', label: 'Expense', activeText: 'text-negative', activeClass: 'bg-surface text-negative shadow-xs border border-line/80' },
+        { id: 'income', label: 'Income', activeText: 'text-positive', activeClass: 'bg-surface text-positive shadow-xs border border-line/80' },
+        { id: 'transfer', label: 'Transfer', activeText: 'text-accent', activeClass: 'bg-surface text-accent shadow-xs border border-line/80' },
+        { id: 'khata', label: 'Khata', activeText: 'text-warning', activeClass: 'bg-surface text-warning shadow-xs border border-line/80' },
+      ];
+  const khataTypes = [
+    { id: 'receivable', short: 'Gave / Udhar', label: "Gave / Udhar (+ You'll Get)" },
+    { id: 'payment_in', short: 'Got Back', label: 'Got Back (− Received)' },
+    { id: 'payment_out', short: 'Paid Vendor', label: 'Paid Vendor (+ Paid)' },
+    { id: 'payable', short: 'Owe / Bill', label: "Owe / Bill (− You'll Give)" },
+  ];
   const submitDisabled =
     loading ||
     !formData.amount ||
-    (formData.paymentMode === 'Bank' && !formData.bankAccountName) ||
-    (txType === 'transfer' && formData.transferTo === 'Bank' && !formData.transferToAccountName);
+    Number(formData.amount) <= 0 ||
+    (txType === 'khata'
+      ? ((khataPartyId === '__new__' || !khataPartyId) && !khataNewPartyName.trim()) ||
+        (canSyncKhata && khataRecordInFinance && formData.paymentMode === 'Bank' && !formData.bankAccountName)
+      : (formData.paymentMode === 'Bank' && !formData.bankAccountName) ||
+        (txType === 'transfer' && formData.transferTo === 'Bank' && !formData.transferToAccountName));
 
   // Mobile-only native Flutter bottom sheet (< lg)
   if (!isDesktop) {
@@ -329,7 +435,9 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
           <>
             <Check className="w-[18px] h-[18px]" strokeWidth={2.5} />
             <span>
-              {isEditing ? 'Update Transaction' : `Save ${txType === 'income' ? 'Income' : txType === 'transfer' ? 'Transfer' : 'Expense'}`}
+              {isEditing
+                ? 'Update Transaction'
+                : `Save ${txType === 'income' ? 'Income' : txType === 'transfer' ? 'Transfer' : txType === 'khata' ? 'Khata Entry' : 'Expense'}`}
               {Number(formData.amount) > 0 ? ` · ₹${Number(formData.amount).toLocaleString('en-IN')}` : ''}
             </span>
           </>
@@ -342,7 +450,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
         isOpen
         onClose={onClose}
         title={isEditing ? 'Edit Transaction' : initialData ? 'Duplicate Transaction' : 'New Transaction'}
-        subtitle="Log income, expenses, transfers, or investments"
+        subtitle="Log income, expenses, transfers, or khata udhar"
         footer={mobileFooter}
         maxHeight="max-h-[94dvh]"
       >
@@ -352,20 +460,16 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
           onSubmit={handleSubmit}
           className="space-y-4"
         >
-          {/* Smooth Segmented Expense / Income / Transfer Switcher */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-subtle border border-line rounded-2xl">
-            {[
-              { id: 'expense', label: 'Expense', activeText: 'text-negative' },
-              { id: 'income', label: 'Income', activeText: 'text-positive' },
-              { id: 'transfer', label: 'Transfer', activeText: 'text-accent' },
-            ].map((item) => {
+          {/* Smooth Segmented Expense / Income / Transfer / Khata Switcher */}
+          <div className={`grid ${isEditing ? 'grid-cols-3' : 'grid-cols-4'} gap-1 p-1 bg-subtle border border-line rounded-2xl`}>
+            {modeTabs.map((item) => {
               const active = txType === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => { Haptics.selection(); setTxType(item.id); }}
-                  className={`relative min-h-[44px] rounded-xl text-[13px] font-semibold transition-colors ${
+                  className={`relative min-h-[44px] rounded-xl text-[12.5px] font-semibold transition-colors ${
                     active ? item.activeText : 'text-ink-muted'
                   }`}
                 >
@@ -404,24 +508,30 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
               />
             </div>
 
-            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-surface border border-line mt-1">
-              {['personal', 'business'].map((sc) => (
-                <button
-                  key={sc}
-                  type="button"
-                  onClick={() => { Haptics.selection(); setFormData((prev) => ({ ...prev, scope: sc })); }}
-                  className={`min-h-[34px] px-4 rounded-full text-[12px] font-semibold transition-all ${
-                    formData.scope === sc
-                      ? sc === 'business'
-                        ? 'bg-warning-soft text-warning'
-                        : 'bg-accent-soft text-accent'
-                      : 'text-ink-muted'
-                  }`}
-                >
-                  {sc === 'business' ? 'Business' : 'Personal'}
-                </button>
-              ))}
-            </div>
+            {txType !== 'khata' ? (
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-surface border border-line mt-1">
+                {['personal', 'business'].map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    onClick={() => { Haptics.selection(); setFormData((prev) => ({ ...prev, scope: sc })); }}
+                    className={`min-h-[34px] px-4 rounded-full text-[12px] font-semibold transition-all ${
+                      formData.scope === sc
+                        ? sc === 'business'
+                          ? 'bg-warning-soft text-warning'
+                          : 'bg-accent-soft text-accent'
+                        : 'text-ink-muted'
+                    }`}
+                  >
+                    {sc === 'business' ? 'Business' : 'Personal'}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="mt-1 px-3 py-1 rounded-full bg-warning-soft text-warning text-[11.5px] font-semibold">
+                {khataTypes.find((k) => k.id === khataEntryType)?.label}
+              </span>
+            )}
           </div>
 
           {/* Description */}
@@ -429,7 +539,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
             <Tag className="w-4 h-4 text-ink-muted shrink-0" />
             <input
               type="text"
-              placeholder="What is this for?"
+              placeholder={txType === 'khata' ? 'Reason, udhar note, invoice #...' : 'What is this for?'}
               className="flex-1 min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted"
               value={formData.title}
               onChange={(e) => handleTitleChange(e.target.value)}
@@ -442,7 +552,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
           </div>
 
           {/* Horizontally Scrollable Quick Category Chips + More Expand */}
-          {txType !== 'transfer' && (
+          {txType !== 'transfer' && txType !== 'khata' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between px-0.5">
                 <span className="text-[11.5px] font-semibold uppercase tracking-wider text-ink-muted">
@@ -515,7 +625,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
           )}
 
           {/* 2-Col Date & Payment Mode + Bank Pills */}
-          {txType !== 'transfer' && (
+          {txType !== 'transfer' && txType !== 'khata' && (
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 <input
@@ -595,6 +705,196 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                       </button>
                     </div>
                   )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Mobile Khata / Udhar Flow */}
+          {txType === 'khata' && (
+            <div className="space-y-3.5">
+              {/* Entry Type 2x2 */}
+              <div className="space-y-1.5">
+                <span className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
+                  Khata Entry Type
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {khataTypes.map((kt) => {
+                    const active = khataEntryType === kt.id;
+                    return (
+                      <button
+                        key={kt.id}
+                        type="button"
+                        onClick={() => {
+                          Haptics.selection();
+                          setKhataEntryType(kt.id);
+                          setKhataRecordInFinance(kt.id !== 'payable');
+                        }}
+                        className={`min-h-[44px] px-3 rounded-2xl text-[12.5px] font-semibold border transition-all active:scale-95 ${
+                          active
+                            ? kt.id === 'payment_in'
+                              ? 'bg-positive-soft border-positive/40 text-positive'
+                              : kt.id === 'payable'
+                              ? 'bg-warning-soft border-warning/40 text-warning'
+                              : 'bg-negative-soft border-negative/40 text-negative'
+                            : 'bg-surface border-line text-ink-secondary'
+                        }`}
+                      >
+                        {kt.short}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Party Picker */}
+              <div className="space-y-2">
+                <span className="block text-[11.5px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">
+                  Party (Client / Friend / Vendor)
+                </span>
+                <select
+                  aria-label="Khata party"
+                  className="w-full h-12 px-3.5 rounded-2xl bg-surface border border-line text-[14px] font-medium text-ink outline-none focus:border-accent"
+                  value={khataPartyId}
+                  onChange={(e) => setKhataPartyId(e.target.value)}
+                  disabled={khataLoading}
+                >
+                  {khataLoading && <option value="">Loading parties...</option>}
+                  {khataParties.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.name} ({p.partyType === 'vendor' ? 'Vendor' : 'Client'})
+                    </option>
+                  ))}
+                  <option value="__new__">+ New party...</option>
+                </select>
+
+                {(khataPartyId === '__new__' || (!khataLoading && !khataPartyId)) && (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="New party name (e.g. Utkarsh)"
+                      className="flex-1 h-11 px-3.5 rounded-2xl bg-surface border border-line text-[14px] text-ink outline-none focus:border-accent"
+                      value={khataNewPartyName}
+                      onChange={(e) => setKhataNewPartyName(e.target.value)}
+                    />
+                    <select
+                      aria-label="New party type"
+                      className="h-11 px-3 rounded-2xl bg-surface border border-line text-[13px] font-medium text-ink outline-none"
+                      value={khataNewPartyType}
+                      onChange={(e) => setKhataNewPartyType(e.target.value)}
+                    >
+                      <option value="client">Client</option>
+                      <option value="vendor">Vendor</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Date + Optional Due Date */}
+              <div className={`grid ${khataEntryType === 'receivable' || khataEntryType === 'payable' ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5`}>
+                <div className="space-y-1">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">Date</span>
+                  <input
+                    type="date"
+                    aria-label="Khata entry date"
+                    className="w-full h-12 px-3.5 rounded-2xl bg-surface border border-line text-[14px] num font-medium text-ink outline-none focus:border-accent"
+                    value={formData.date}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, date: e.target.value }))}
+                  />
+                </div>
+                {(khataEntryType === 'receivable' || khataEntryType === 'payable') && (
+                  <div className="space-y-1">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted px-0.5">Due Date</span>
+                    <input
+                      type="date"
+                      aria-label="Khata due date"
+                      className="w-full h-12 px-3.5 rounded-2xl bg-surface border border-line text-[14px] num font-medium text-ink outline-none focus:border-accent"
+                      value={khataDueDate}
+                      onChange={(e) => setKhataDueDate(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Always-visible Bank | Cash | No Bank picker */}
+              {canSyncKhata && (
+                <div className="p-3.5 rounded-2xl bg-subtle/60 border border-line space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+                      {khataEntryType === 'payment_in' ? 'Received Into' : 'Paid From'}
+                    </span>
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-surface border border-line gap-0.5">
+                      {[
+                        { id: 'Bank', label: 'Bank' },
+                        { id: 'Cash', label: 'Cash' },
+                        { id: 'None', label: 'No Bank' },
+                      ].map((opt) => {
+                        const active = opt.id === 'None'
+                          ? !khataRecordInFinance
+                          : khataRecordInFinance && formData.paymentMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              Haptics.selection();
+                              if (opt.id === 'None') {
+                                setKhataRecordInFinance(false);
+                              } else {
+                                setKhataRecordInFinance(true);
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  paymentMode: opt.id,
+                                  bankAccountName: opt.id === 'Bank' ? (prev.bankAccountName || bankAccounts[0] || '') : prev.bankAccountName,
+                                }));
+                              }
+                            }}
+                            className={`h-8 px-3 rounded-lg text-[12px] font-semibold transition-colors ${
+                              active ? 'bg-accent text-white shadow-xs' : 'text-ink-secondary'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {khataRecordInFinance && formData.paymentMode === 'Bank' && bankAccounts.length > 0 && (
+                    <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
+                      {bankAccounts.map((bank) => {
+                        const active = (formData.bankAccountName || bankAccounts[0]) === bank;
+                        return (
+                          <button
+                            key={bank}
+                            type="button"
+                            onClick={() => { Haptics.selection(); setFormData((prev) => ({ ...prev, bankAccountName: bank })); }}
+                            className={`shrink-0 min-h-[40px] px-3.5 rounded-xl text-[12.5px] font-semibold border transition-all ${
+                              active
+                                ? 'bg-accent-soft border-accent text-accent shadow-xs'
+                                : 'bg-surface border-line text-ink-secondary'
+                            }`}
+                          >
+                            {bank}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <p className={`text-[11.5px] font-medium ${
+                    !khataRecordInFinance
+                      ? 'text-ink-muted'
+                      : khataEntryType === 'payment_in'
+                      ? 'text-positive'
+                      : 'text-negative'
+                  }`}>
+                    {!khataRecordInFinance
+                      ? 'Khata record only — no bank or cash balance will change.'
+                      : khataEntryType === 'payment_in'
+                      ? `↑ ${Number(formData.amount) > 0 ? `₹${Number(formData.amount).toLocaleString('en-IN')}` : 'Amount'} will be ADDED to ${formData.paymentMode === 'Cash' ? 'Cash' : (formData.bankAccountName || bankAccounts[0] || 'Bank')}.`
+                      : `↓ ${Number(formData.amount) > 0 ? `₹${Number(formData.amount).toLocaleString('en-IN')}` : 'Amount'} will be DEDUCTED from ${formData.paymentMode === 'Cash' ? 'Cash' : (formData.bankAccountName || bankAccounts[0] || 'Bank')}.`}
+                  </p>
                 </div>
               )}
             </div>
@@ -773,7 +1073,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                 {isEditing ? 'Edit Transaction' : initialData ? 'Duplicate Transaction' : 'New Transaction'}
               </h2>
               <p className="text-[12px] text-ink-muted mt-0.5">
-                Log income, expenses, transfers, or investments.
+                Log income, expenses, transfers, or khata udhar.
               </p>
             </div>
             <button
@@ -786,13 +1086,9 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
             </button>
           </div>
 
-          {/* Expense | Income | Transfer Segmented Switcher */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-subtle/85 border border-line/80 rounded-xl">
-            {[
-              { id: 'expense', label: 'Expense', activeClass: 'bg-surface text-negative shadow-xs border border-line/80' },
-              { id: 'income', label: 'Income', activeClass: 'bg-surface text-positive shadow-xs border border-line/80' },
-              { id: 'transfer', label: 'Transfer', activeClass: 'bg-surface text-accent shadow-xs border border-line/80' },
-            ].map((item) => (
+          {/* Expense | Income | Transfer | Khata Segmented Switcher */}
+          <div className={`grid ${isEditing ? 'grid-cols-3' : 'grid-cols-4'} gap-1 p-1 bg-subtle/85 border border-line/80 rounded-xl`}>
+            {modeTabs.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -835,38 +1131,44 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
             </div>
 
             {/* Scope Toggle inside hero card */}
-            <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-surface border border-line mt-1">
-              {['personal', 'business'].map((sc) => (
-                <button
-                  key={sc}
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, scope: sc }))}
-                  className={`px-3.5 py-1 rounded-full text-[11.5px] font-semibold transition-all ${
-                    formData.scope === sc
-                      ? sc === 'business'
-                        ? 'bg-warning-soft text-warning'
-                        : 'bg-accent-soft text-accent'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {sc === 'business' ? 'Business' : 'Personal'}
-                </button>
-              ))}
-            </div>
+            {txType !== 'khata' ? (
+              <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-surface border border-line mt-1">
+                {['personal', 'business'].map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, scope: sc }))}
+                    className={`px-3.5 py-1 rounded-full text-[11.5px] font-semibold transition-all ${
+                      formData.scope === sc
+                        ? sc === 'business'
+                          ? 'bg-warning-soft text-warning'
+                          : 'bg-accent-soft text-accent'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {sc === 'business' ? 'Business' : 'Personal'}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="mt-1 px-3 py-1 rounded-full bg-warning-soft text-warning text-[11.5px] font-semibold">
+                {khataTypes.find((k) => k.id === khataEntryType)?.label}
+              </span>
+            )}
           </div>
 
           {/* 2. Title & Date (2-col on desktop) */}
           <div className="grid grid-cols-1 lg:grid-cols-[1fr,172px] gap-3.5">
             <div className="space-y-1.5">
               <label htmlFor="tx-title-input" className="block text-[12px] font-medium text-ink-secondary">
-                Description
+                {txType === 'khata' ? 'Note' : 'Description'}
               </label>
               <div className="flex items-center gap-2 h-11 md:h-10 px-3 rounded-[10px] bg-surface border border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
                 <Tag className="w-4 h-4 text-ink-muted shrink-0" />
                 <input
                   id="tx-title-input"
                   type="text"
-                  placeholder="What is this for?"
+                  placeholder={txType === 'khata' ? 'Reason, udhar note, invoice #...' : 'What is this for?'}
                   className="flex-1 min-w-0 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted"
                   value={formData.title}
                   onChange={(e) => handleTitleChange(e.target.value)}
@@ -894,7 +1196,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
           </div>
 
           {/* 3. Category Pills (Income / Expense) */}
-          {txType !== 'transfer' && (
+          {txType !== 'transfer' && txType !== 'khata' && (
             <div className="space-y-2.5">
               <div className="flex justify-between items-center">
                 <label className="text-[12px] font-medium text-ink-secondary">Category</label>
@@ -953,7 +1255,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
           )}
 
           {/* 4. Payment Mode & Bank (2-col on desktop) */}
-          {txType !== 'transfer' && (
+          {txType !== 'transfer' && txType !== 'khata' && (
             <div className="space-y-3">
               <label className="block text-[12px] font-medium text-ink-secondary">
                 Account &amp; Payment Mode
@@ -1023,6 +1325,177 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Desktop Khata / Udhar Flow */}
+          {txType === 'khata' && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <label htmlFor="tx-khata-party" className="block text-[12px] font-medium text-ink-secondary">
+                    Party (Client / Friend / Vendor)
+                  </label>
+                  <select
+                    id="tx-khata-party"
+                    className="ds-input font-medium"
+                    value={khataPartyId}
+                    onChange={(e) => setKhataPartyId(e.target.value)}
+                    disabled={khataLoading}
+                  >
+                    {khataLoading && <option value="">Loading parties...</option>}
+                    {khataParties.map((p) => (
+                      <option key={p._id} value={p._id}>
+                        {p.name} ({p.partyType === 'vendor' ? 'Vendor' : 'Client'})
+                      </option>
+                    ))}
+                    <option value="__new__">+ New party...</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="tx-khata-type" className="block text-[12px] font-medium text-ink-secondary">
+                    Entry Type
+                  </label>
+                  <select
+                    id="tx-khata-type"
+                    className="ds-input font-medium"
+                    value={khataEntryType}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setKhataEntryType(next);
+                      setKhataRecordInFinance(next !== 'payable');
+                    }}
+                  >
+                    {khataTypes.map((kt) => (
+                      <option key={kt.id} value={kt.id}>{kt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {(khataPartyId === '__new__' || (!khataLoading && !khataPartyId)) && (
+                <div className="grid grid-cols-[1fr,140px] gap-2.5 animate-fade-in">
+                  <input
+                    type="text"
+                    placeholder="New party name (e.g. Utkarsh)"
+                    className="ds-input"
+                    value={khataNewPartyName}
+                    onChange={(e) => setKhataNewPartyName(e.target.value)}
+                  />
+                  <select
+                    aria-label="New party type"
+                    className="ds-input font-medium"
+                    value={khataNewPartyType}
+                    onChange={(e) => setKhataNewPartyType(e.target.value)}
+                  >
+                    <option value="client">Client</option>
+                    <option value="vendor">Vendor</option>
+                  </select>
+                </div>
+              )}
+
+              {/* Always-visible Bank | Cash | No Bank Picker */}
+              {canSyncKhata && (
+                <div className="p-3.5 rounded-2xl bg-subtle/60 border border-line space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+                      {khataEntryType === 'payment_in' ? 'Received Into Account' : 'Paid From Account'}
+                    </span>
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-surface border border-line gap-0.5">
+                      {[
+                        { id: 'Bank', label: 'Bank' },
+                        { id: 'Cash', label: 'Cash' },
+                        { id: 'None', label: 'No Bank' },
+                      ].map((opt) => {
+                        const active = opt.id === 'None'
+                          ? !khataRecordInFinance
+                          : khataRecordInFinance && formData.paymentMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              if (opt.id === 'None') {
+                                setKhataRecordInFinance(false);
+                              } else {
+                                setKhataRecordInFinance(true);
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  paymentMode: opt.id,
+                                  bankAccountName: opt.id === 'Bank' ? (prev.bankAccountName || bankAccounts[0] || '') : prev.bankAccountName,
+                                }));
+                              }
+                            }}
+                            className={`h-8 px-3 rounded-lg text-[12px] font-semibold transition-colors ${
+                              active ? 'bg-accent text-white shadow-xs' : 'text-ink-secondary hover:text-ink'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {khataRecordInFinance && formData.paymentMode === 'Bank' && bankAccounts.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {bankAccounts.map((bank) => {
+                        const active = (formData.bankAccountName || bankAccounts[0]) === bank;
+                        return (
+                          <button
+                            key={bank}
+                            type="button"
+                            onClick={() => setFormData((prev) => ({ ...prev, bankAccountName: bank }))}
+                            className={`h-8 px-3 rounded-lg text-[12px] font-semibold border transition-all ${
+                              active
+                                ? 'bg-accent-soft border-accent text-accent shadow-xs'
+                                : 'bg-surface border-line text-ink-secondary hover:border-accent/40 hover:text-ink'
+                            }`}
+                          >
+                            {bank}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <p className={`text-[11.5px] font-medium ${
+                    !khataRecordInFinance
+                      ? 'text-ink-muted'
+                      : khataEntryType === 'payment_in'
+                      ? 'text-positive'
+                      : 'text-negative'
+                  }`}>
+                    {!khataRecordInFinance
+                      ? 'Khata record only — no bank or cash balance will change.'
+                      : khataEntryType === 'payment_in'
+                      ? `↑ ${Number(formData.amount) > 0 ? `₹${Number(formData.amount).toLocaleString('en-IN')}` : 'Amount'} will be ADDED to ${formData.paymentMode === 'Cash' ? 'Cash' : (formData.bankAccountName || bankAccounts[0] || 'Bank')}.`
+                      : `↓ ${Number(formData.amount) > 0 ? `₹${Number(formData.amount).toLocaleString('en-IN')}` : 'Amount'} will be DEDUCTED from ${formData.paymentMode === 'Cash' ? 'Cash' : (formData.bankAccountName || bankAccounts[0] || 'Bank')}.`}
+                  </p>
+                </div>
+              )}
+
+              {(khataEntryType === 'receivable' || khataEntryType === 'payable') && (
+                <div className="space-y-1.5 max-w-[220px]">
+                  <label htmlFor="tx-khata-due" className="block text-[12px] font-medium text-ink-secondary">
+                    Due Date (optional)
+                  </label>
+                  <input
+                    id="tx-khata-due"
+                    type="date"
+                    className="ds-input num font-medium"
+                    value={khataDueDate}
+                    onChange={(e) => setKhataDueDate(e.target.value)}
+                  />
+                </div>
+              )}
+
+              <p className="text-[11.5px] text-ink-muted">
+                {canSyncKhata
+                  ? 'Udhar deducts bank balance without inflating monthly spend charts.'
+                  : 'Tracks vendor bill payable without altering cash balance.'}
+              </p>
             </div>
           )}
 
@@ -1187,7 +1660,7 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
               ) : (
                 <>
                   <Check className="w-4 h-4" />
-                  <span>{isEditing ? 'Update' : 'Save Transaction'}</span>
+                  <span>{isEditing ? 'Update' : txType === 'khata' ? 'Save Khata Entry' : 'Save Transaction'}</span>
                   <kbd className="inline-flex px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-semibold ml-1 leading-none">
                     ⌘↵
                   </kbd>
