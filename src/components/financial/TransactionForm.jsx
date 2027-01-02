@@ -68,16 +68,23 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
   const [loading, setLoading] = useState(false);
   const [autoFilledLabel, setAutoFilledLabel] = useState('');
   const [khataParties, setKhataParties] = useState([]);
-  const [khataLoaded, setKhataLoaded] = useState(false);
   const [khataLoading, setKhataLoading] = useState(false);
+  const [khataError, setKhataError] = useState('');
   const [khataPartyId, setKhataPartyId] = useState('');
   const [khataNewPartyName, setKhataNewPartyName] = useState('');
   const [khataNewPartyType, setKhataNewPartyType] = useState('client');
   const [khataEntryType, setKhataEntryType] = useState('receivable');
   const [khataRecordInFinance, setKhataRecordInFinance] = useState(true);
   const [khataDueDate, setKhataDueDate] = useState('');
+  const khataFetchedRef = useRef(false);
+  const mountedRef = useRef(true);
   const isSubmittingRef = useRef(false);
   const formRef = useRef(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const handleTitleChange = (val) => {
     setFormData((prev) => ({ ...prev, title: val }));
@@ -112,28 +119,28 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
 
   // Lazy-load Khata parties only when the user selects the Khata tab
   useEffect(() => {
-    if (txType !== 'khata' || khataLoaded || khataLoading) return;
-    let active = true;
+    if (txType !== 'khata' || khataFetchedRef.current) return;
+    khataFetchedRef.current = true;
     setKhataLoading(true);
+    setKhataError('');
+
     API.get('/khata')
       .then((res) => {
-        if (!active) return;
+        if (!mountedRef.current) return;
         const list = Array.isArray(res.data) ? res.data : [];
         setKhataParties(list);
-        setKhataLoaded(true);
         setKhataPartyId((prev) => prev || (list.length > 0 ? list[0]._id : '__new__'));
       })
       .catch(() => {
-        if (!active) return;
-        setKhataLoaded(true);
-        setKhataPartyId('__new__');
-        toast.error('Could not load Khata parties.');
+        if (!mountedRef.current) return;
+        khataFetchedRef.current = false;
+        setKhataError('Could not load parties. You can retry or create a new one.');
+        setKhataPartyId((prev) => prev || '__new__');
       })
       .finally(() => {
-        if (active) setKhataLoading(false);
+        if (mountedRef.current) setKhataLoading(false);
       });
-    return () => { active = false; };
-  }, [txType, khataLoaded, khataLoading, toast]);
+  }, [txType]);
 
   // Escape-to-close + body scroll lock
   useEffect(() => {
@@ -759,14 +766,17 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                   onChange={(e) => setKhataPartyId(e.target.value)}
                   disabled={khataLoading}
                 >
-                  {khataLoading && <option value="">Loading parties...</option>}
+                  {khataLoading && <option value="" className="bg-surface text-ink">Loading parties...</option>}
                   {khataParties.map((p) => (
-                    <option key={p._id} value={p._id}>
+                    <option key={p._id} value={p._id} className="bg-surface text-ink">
                       {p.name} ({p.partyType === 'vendor' ? 'Vendor' : 'Client'})
                     </option>
                   ))}
-                  <option value="__new__">+ New party...</option>
+                  <option value="__new__" className="bg-surface text-ink">+ New party...</option>
                 </select>
+                {khataError && (
+                  <p className="text-[11.5px] text-negative px-0.5">{khataError}</p>
+                )}
 
                 {(khataPartyId === '__new__' || (!khataLoading && !khataPartyId)) && (
                   <div className="flex gap-2">
@@ -1343,14 +1353,17 @@ const TransactionForm = ({ onClose, onSuccess, initialData }) => {
                     onChange={(e) => setKhataPartyId(e.target.value)}
                     disabled={khataLoading}
                   >
-                    {khataLoading && <option value="">Loading parties...</option>}
+                    {khataLoading && <option value="" className="bg-surface text-ink">Loading parties...</option>}
                     {khataParties.map((p) => (
-                      <option key={p._id} value={p._id}>
+                      <option key={p._id} value={p._id} className="bg-surface text-ink">
                         {p.name} ({p.partyType === 'vendor' ? 'Vendor' : 'Client'})
                       </option>
                     ))}
-                    <option value="__new__">+ New party...</option>
+                    <option value="__new__" className="bg-surface text-ink">+ New party...</option>
                   </select>
+                  {khataError && (
+                    <p className="text-[11.5px] text-negative">{khataError}</p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
